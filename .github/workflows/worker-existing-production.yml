@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'public/**'
+      - 'tests/**'
       - 'wrangler.jsonc'
       - 'package.json'
       - 'tests/current-deployment.test.cjs'
