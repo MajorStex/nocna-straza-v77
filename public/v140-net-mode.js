@@ -1541,7 +1541,7 @@ function stop(notify=false){
  N.phase='idle';N.solo=false;N.soloCrowd=null;N.soloMobs=[];N.mpMobs=[];N.mobHistory=[];N.mobRenderTick=null;N.ticket='';N.retry=0;N.players.clear();N.looks.clear();N.presence.clear();N.lastLookSignature='';N.lastLookCheck=0;N.lookSyncEnabled=false;N.me=null;N.pending.length=0;N.keys.clear();N.stick.x=N.stick.y=0;N.stick.ptr=null;
  if(el('ns140Pad')){el('ns140Pad').classList.remove('active');el('ns140Knob').style.transform='translate(0px,0px)'};
  if(el('ns140Root'))el('ns140Root').hidden=true;
- if(wasSolo)try{if(!window.NS252_SOLO_SHARE?.onSoloEnd?.())window.__nightWatch?.showPreRun?.()}catch{}
+ if(wasSolo)try{if(!window.NS252_SOLO_SHARE?.onSoloEnd?.())window.__nightWatch?.showPreRun?.();queueMicrotask(()=>window.NS252_NOTICE?.maybeDeferred?.())}catch{}
  else if(B().NET?.phase==='lobby')try{if(exitPlan.releaseWaiters)B().ns249ArenaFinished?.();B().renderLobby?.()}catch{}
  return true;
 }
