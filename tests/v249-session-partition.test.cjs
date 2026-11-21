@@ -27,7 +27,7 @@ check(html.includes("NET.waitingHostPeer"),'host succession hint');
 check(arena.includes('if(ns249SharedClassicVoice())return;'),'no duplicate voice room in combat');
 check(arena.includes('b.ns249MoveUnreadyToVillage?.(roster)'),'Arena moves nonparticipants to Village');
 check(arena.includes("B().ns249ArenaFinished?.()"),'Arena returns queued guests to normal lobby');
-check(voice.includes("return session?.classic?.72:.16"),'Village-to-combat voice audible');
+check(voice.includes("return session&&testSeat(id)?.86:0;"),'Village-to-combat voice has constant level');
 const i=html.indexOf('/* V249: keep battle membership'),j=html.indexOf('/* V248: social waitlist',i);
 check(i>=0&&j>i,'session state functions boundaries');
 const connected=new Map(),waiting=new Map(),statuses=[],notes=[],world={busy:false};
