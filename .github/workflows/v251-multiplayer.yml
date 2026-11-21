@@ -1,0 +1,24 @@
+name: V251 Multiplayer rules QA on development branch
+on:
+  push:
+    branches: [feature/v251-multiplayer-room-decisions]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - run: node tests/v251-multiplayer-policy.test.cjs
+      - run: node tests/v250-safe-arena-exit.test.cjs
+      - run: node tests/current-deployment.test.cjs
+      - run: node tests/v199-development-log.test.cjs
+      - run: node tests/v248-live-waiting-room.test.cjs
+      - run: node tests/v249-session-partition.test.cjs
+      - run: node tests/v159-voice.test.cjs

@@ -1,5 +1,5 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 250 -->
+<!-- current-release: 251 -->
 <!-- reviewed: 2026-11-21 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
 
@@ -32,6 +32,15 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+### V251 — 21.11.2026 (RAZVOJNA GRANA; LIVE još nije potvrđen)
+- Automatski ulazak novih igrača u Village tokom aktivne cele partije, bez odobravanja hosta. Nespremni članovi ostaju u Village-u.
+- Uklonjen automatski READY start, kao i FORCE START bez READY; član koji je READY može zahtevati START, host validira zahtev i ostaje odgovoran za kretanje meča. Nespreman host trenutno i dalje ne može da bude izostavljen iz prvog roster mesta.
+- Classic reconnect skraćen na 120 sekundi; Nova zona čuva istog borca, HP i opremu tokom serverom verifikovanog povratka do 120 sekundi.
+- Village Spectate opcija za Novu zonu: samo za gledanje, zaseban nasumični token, video sinhronizovan kao 5 Hz mrežni prikaz sa istom grafikom, bez upliva u borbu, bez napada, upravljanja ili nagrada; može se vratiti u Village. Potrebna je kompatibilna objava relay servera V251.
+- Host migracija prvo daje prednost borcima, pa čekaocima iz Village-a. Isti glasovni nivo za ceo room i bez prostornog utišavanja, gde god bili.
+- Odlazak hosta više nikada nije sam po sebi signal za oslobađanje Village waitlist-a: to radi samo verifikovan server-kraj meča.
+- Produkcija i test sa 6 stvarnih telefona zahtevaju posebnu proveru; ova feature grana ne objavljuje automatski Cloudflare.
+
 ### V250 — 21.11.2026 (KOD u pripremi; LIVE zasebna potvrda)
 - Opravka V249 race condition: završetak lokalne Arena sesije (ručnim izlaskom, prekidom) nije isto što i serverom potvrđen završetak multiplayer partije. `ns250ExitPlan` izričito dozvoljava oslobađanje čekalaca samo na `phase==='ended'` uz serverski `mpResult`; ranije je `stop(false)` mogao preuranjeno da pozove `ns249ArenaFinished`.
 - Ručni izlazak domaćina iz još aktivne Nove zone automatski inicira postojeći `NS155_LOBBY.prepareLeave` pre prekida njegovog Arena kanala. Ako postoji drugi aktivni borac, novi lobby domaćin preuzima isti kod sobe, a čekanje traje do serverskog kraja meča. Ako je domaćin jedini borac i nema rezervnog aktivnog borca, partija se predaje kao odustajanje (nije moguće nastaviti isti svet) i svi mogu u novu rundu.

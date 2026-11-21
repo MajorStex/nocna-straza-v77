@@ -6,8 +6,8 @@ let checks=0;const ok=(c,m)=>{assert.ok(c,m);checks++};
 new vm.Script(arena);checks++;
 for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi))if(!/\bsrc=/.test(m[1])){new vm.Script(m[2]);checks++;}
 const version=Number(html.match(/name="ns-release" content="(\d+)"/)?.[1]||0);
-ok(version===250,'current release V250');
-ok(html.includes('v140-net-mode.js?v=250&amp;release=250'),'arena script cache is updated');
+ok(version>=250,'current release at least V250');
+ok(html.includes('v140-net-mode.js?v='+version+'&amp;release='+version),'arena script cache is updated');
 ok(html.includes('ns250TransferLobbyHost'),'host exit handoff exposed to Arena');
 const start=arena.indexOf('function ns250ExitPlan('),end=arena.indexOf('function stop(notify=false)',start);
 ok(start>0&&end>start,'pure exit decision boundary');
@@ -25,7 +25,7 @@ decision({solo:false,phase:'ended',mpResult:{team:[]},notify:false,host:true,roo
 decision({solo:false,phase:'running',mpResult:null,notify:true,host:true,roomLobby:true,transferResult:true},
  {releaseWaiters:false,handoff:true,verifiedEnd:false,calls:1},'host leaves while allies continue');
 decision({solo:false,phase:'running',mpResult:null,notify:true,host:true,roomLobby:true,transferResult:false},
- {releaseWaiters:true,handoff:false,verifiedEnd:false,calls:1},'only active host forfeits combat');
+ {releaseWaiters:false,handoff:false,verifiedEnd:false,calls:1},'no host handoff must still wait for authoritative end');
 decision({solo:false,phase:'running',notify:true,host:false,roomLobby:true},
  {releaseWaiters:false,handoff:false,verifiedEnd:false,calls:0},'guest cannot unlock queue');
 decision({solo:false,phase:'running',notify:false,host:true,roomLobby:true},
