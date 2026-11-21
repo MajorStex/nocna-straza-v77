@@ -35,6 +35,8 @@ jobs:
         run: node tests/current-deployment.test.cjs
       - name: V251 weapon, key and cave regression
         run: node tests/v251-keys-weapons-cave.test.cjs
+      - name: V252 online friend and solo-to-waitlist regression
+        run: node tests/v252-friend-online-solo-invite.test.cjs
       - name: Multiplayer performance regression
         run: node tests/v128-multiplayer-performance.test.cjs
       - name: Visible build badge regression
