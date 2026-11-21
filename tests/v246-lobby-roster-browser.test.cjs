@@ -69,7 +69,15 @@ const {chromium}=require('playwright-core');
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
       await page.waitForTimeout(120);
       const after=await sc.evaluate(el=>el.scrollTop);
-      assert(goUp?after>before+12:after<before-12,width+'x'+height+': '+count+' players, swipe over '+targetKind+' must scroll lobby ('+before+' -> '+after+', max '+metrics.max+')');
+      if(!(goUp?after>before+12:after<before-12)){
+       const trace=await page.evaluate(({x,y})=>{
+        const hit=document.elementFromPoint(x,y),el=document.querySelector('#coopPanel .lobbyBox');
+        const stack=[];for(let a=hit,n=0;a&&n<9;n++,a=a.parentElement){const st=getComputedStyle(a);stack.push({id:a.id,cls:String(a.className).slice(0,50),tag:a.tagName,touch:st.touchAction,overflow:st.overflowY})}
+        return {hit:hit?.outerHTML.slice(0,220),stack,panelScroll:el.scrollTop};
+       },{x,y});
+       console.error('LOBBY_TOUCH_TRACE',JSON.stringify({targetKind,count,point:[x,y],box,trace}));
+      }
+            assert(goUp?after>before+12:after<before-12,width+'x'+height+': '+count+' players, swipe over '+targetKind+' must scroll lobby ('+before+' -> '+after+', max '+metrics.max+')');
       checks++;
       await cdp.detach();
      }
