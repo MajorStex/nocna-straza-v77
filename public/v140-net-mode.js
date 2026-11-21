@@ -195,7 +195,7 @@ function createArenaCrowdSteering(world,move){
  return {step,advance,field,nearestOpen,walkable,clearPath,refreshObstacles(){indexObstacles()},get cachedFields(){return flows.size},get fieldBuilds(){return builds},get lastFieldWork(){return lastWork},get pendingFields(){return pending.size},clear(){indexObstacles()}};
 }
 
-const N={phase:'idle',ws:null,match:'',id:'',world:{w:4200,h:4200,r:14,speed:156,obstacles:[]},
+const N={phase:'idle',spectating:false,spectatorAccess:null,ws:null,match:'',id:'',world:{w:4200,h:4200,r:14,speed:156,obstacles:[]},
  players:new Map(),looks:new Map(),lastLookSignature:'',lastLookCheck:0,lookSyncEnabled:false,me:null,seq:0,ack:0,pending:[],delta:{x:0,y:0},tick:-1,
  lastInput:0,lastState:0,lastFrame:0,lastPing:0,ping:0,fps:0,fpsAt:0,frames:0,
  correction:0,serverMs:0,keys:new Set(),stick:{x:0,y:0,ptr:null,startX:0,startY:0,radius:47,deadZone:7},timeout:null,ticket:'',retry:0,
@@ -1508,7 +1508,7 @@ function ns250ExitPlan({solo=false,phase='',mpResult=null,notify=false,host=fals
  const verifiedEnd=!solo&&phase==='ended'&&!!mpResult;
  const earlyHostQuit=!solo&&notify&&phase==='running'&&host&&roomLobby;
  const handoff=earlyHostQuit&&transfer()===true;
- return {releaseWaiters:verifiedEnd||(earlyHostQuit&&!handoff),handoff,verifiedEnd};
+ return {releaseWaiters:verifiedEnd,handoff,verifiedEnd};
 }
 function stop(notify=false){
  const exitPlan=ns250ExitPlan({
@@ -1518,7 +1518,7 @@ function stop(notify=false){
  });
  forgeReset();resetGuardVoice();
  if(N.mpProgressToken)B().arenaMpCancel?.(N.mpProgressToken);N.mpProgressToken=null;
- arenaHeroVoiceState=null;N.watchId='';N.mpResult=null;if(el('ns228Spectate'))el('ns228Spectate').hidden=true;
+ arenaHeroVoiceState=null;N.watchId='';N.mpResult=null;N.spectatorAccess=null;if(el('ns228Spectate'))el('ns228Spectate').hidden=true;
  if(N.soloResultToken)B().arenaSoloCancel?.(N.soloResultToken);N.soloResultToken=null;N.soloResult=null;el('ns140Root')?.classList.remove('ns206Ended');if(el('ns206Results'))el('ns206Results').hidden=true;
  resetArenaMagic();resetArenaMap();N.prepareAttempt=(N.prepareAttempt||0)+1;
  window.NS179_DIAGNOSTICS?.close();
@@ -1532,9 +1532,10 @@ function stop(notify=false){
  if(el('ns157Events'))el('ns157Events').replaceChildren();
  N.breakState=null;N.breakSupported=false;N.expedition=null;N.expSupported=false;N.rule=null;N.ruleSupported=false;N.defenseSupported=false;N.legendSupported=false;N.accountSupported=false;N.pingSupported=false;N.rescueSupported=false;N.forgeSupported=false;N.rescue=null;N.rescueVisual=null;N.pings=[];N.lastPingMark=0;N.rewardProfile=null;N.rewardPacket=null;N.rewardApplied='';N.expBase=null;N.expOutdoorCrowd=null;N.expOutdoorWorld=null;if(el('ns196Exp'))el('ns196Exp').hidden=true;N.explore=null;N.exploreSupported=false;N.tradeUiKey='';N.runUiKey='';N.questPeriod=null;N.questPeriodAt=0;if(el('ns195Quest'))el('ns195Quest').hidden=true;if(el('ns195Trade'))el('ns195Trade').hidden=true;N.choice=null;N.soloChoice=null;N.hurtUntil=0;N.hitMarkers.clear();clearArenaCombatFx();N.chests=[];N.soloChests=[];N.drops=[];N.soloDrops=[];N.weaponDrops=[];N.levelBossDone=[];N.dropSeq=0;N.soloUpgradeSeq=0;
  LAB={enabled:false,freezeAI:false,godMode:false,customCount:null,allies:[],props:[],rev:0};LAB_REMOTE=null;LAB_PAUSE={paused:false,votes:[],needed:1,expires:0};LAB_WEAPON=null;LAB_SUPPORTED=false;LAB_LOOK=null;LAB_UNDO=null;LAB_SERVER_BUILD=0;
- N.phase='idle';N.solo=false;N.soloCrowd=null;N.soloMobs=[];N.mpMobs=[];N.mobHistory=[];N.mobRenderTick=null;N.ticket='';N.retry=0;N.players.clear();N.looks.clear();N.presence.clear();N.lastLookSignature='';N.lastLookCheck=0;N.lookSyncEnabled=false;N.me=null;N.pending.length=0;N.keys.clear();N.stick.x=N.stick.y=0;N.stick.ptr=null;
+ N.phase='idle';N.spectating=false;N.solo=false;N.soloCrowd=null;N.soloMobs=[];N.mpMobs=[];N.mobHistory=[];N.mobRenderTick=null;N.ticket='';N.retry=0;N.players.clear();N.looks.clear();N.presence.clear();N.lastLookSignature='';N.lastLookCheck=0;N.lookSyncEnabled=false;N.me=null;N.pending.length=0;N.keys.clear();N.stick.x=N.stick.y=0;N.stick.ptr=null;
  if(el('ns140Pad')){el('ns140Pad').classList.remove('active');el('ns140Knob').style.transform='translate(0px,0px)'};
- if(el('ns140Root'))el('ns140Root').hidden=true;
+ if(el('ns140Root')){el('ns140Root').hidden=true;el('ns140Root').classList.remove('ns251Spectating')}
+ if(el('ns251ReturnVillage'))el('ns251ReturnVillage').hidden=true;
  if(wasSolo)try{window.__nightWatch?.showPreRun?.()}catch{}
  else if(B().NET?.phase==='lobby')try{if(exitPlan.releaseWaiters)B().ns249ArenaFinished?.();B().renderLobby?.()}catch{}
  return true;
@@ -2841,11 +2842,12 @@ function attachVoiceToArena(){
 // V196: explicitly opt in to isolated Cloudflare preview; guests inherit the same relay.
 const EXP_PREVIEW_RELAY='https://v189-arena-abilities-nocna-straza-relay.stefanstevic1996.workers.dev';
 function arenaPreviewRequested(){try{return new URLSearchParams(location.search).get('arenaPreview')==='1'}catch{return false}}
-function connect(match,id,ticket,rejoin=false){
+function connect(match,id,ticket,rejoin=false,spectator=false){
  if(!rejoin)forgeReset();
  if(rejoin?(N.phase!=='reconnecting'||!!N.ws):N.phase!=='idle')return false;
  if(B().currentProfileLevel?.()<NS140_TEMP_UNLOCK_LEVEL){N.phase='error';status('NOVA ZONA privremeno dostupna od nivoa 0');return false}
  if(!rejoin){
+  N.spectating=spectator===true;
   arenaHeroVoiceState=null;
   resetArenaMagic();resetArenaMap();LAB_REMOTE=null;LAB_PAUSE={paused:false,votes:[],needed:1,expires:0};LAB_SUPPORTED=false;LAB_WEAPON=null;LAB_LOOK=null;LAB_SERVER_BUILD=0;
   resetRenderQuality();N.diagSnapshots=0;N.diagChars=0;N.diagRtt=null;N.seq=N.ack=0;N.tick=-1;N.rejoinPreviousTick=null;N.netMissing=0;N.netCorrections=0;N.netRecoveries=0;N.netServerSkipped=null;N.checkpointErrors=null;N.netStalled=false;N.netResyncAt=null;N.netStartedAt=0;N.delta={x:0,y:0};N.pending=[];
@@ -2853,7 +2855,7 @@ function connect(match,id,ticket,rejoin=false){
   N.arrivalJitter=0;N.interpolationTicks=3;N.rejoinCorrection=false;
   N.wave=1;N.waveState='play';N.choice=null;N.choiceUiId='';N.chests=[];N.drops=[];N.lastMyHp=null;N.hurtUntil=0;
  }
- N.match=match;N.id=id;N.ticket=ticket;if(!rejoin){captureArenaAccount();N.paused=false;N.mpProgressToken=B().arenaMpBegin?.(match,id)||null;N.mpBaseRanks=B().arenaBaseRanks?.()||[0,0,0,0,0];}
+ N.match=match;N.id=id;N.ticket=ticket;if(!rejoin){captureArenaAccount();N.paused=false;N.mpProgressToken=N.spectating?null:(B().arenaMpBegin?.(match,id)||null);N.mpBaseRanks=B().arenaBaseRanks?.()||[0,0,0,0,0];}
  N.phase=rejoin?'reconnecting':'connecting';
  resetGuardVoice();
  status('V168 · '+(rejoin?'VRAĆAM ISTOG IGRAČA':'POVEZIVANJE NA NOVI SERVER')+'...');
@@ -2871,7 +2873,7 @@ function connect(match,id,ticket,rejoin=false){
   // Legacy V152 rejects >500-byte hello packets. Negotiate before sending looks.
   N.lookSyncEnabled=false;N.lastLookSignature=JSON.stringify(localArenaLook());
   N.lastLookCheck=performance.now();rememberLook(id,0,localArenaLook());
-  ws.send(JSON.stringify({t:'hello',id,ticket,protocol:140,startAck:1,baseRanks:N.mpBaseRanks||[0,0,0,0,0]}));
+  ws.send(JSON.stringify(N.spectating?{t:'spectateHello',ticket,protocol:140}:{t:'hello',id,ticket,protocol:140,startAck:1,baseRanks:N.mpBaseRanks||[0,0,0,0,0]}));
  };
  ws.onmessage=e=>{
   if(N.ws!==ws)return;let m;try{m=JSON.parse(e.data)}catch{return}
@@ -2902,6 +2904,7 @@ function connect(match,id,ticket,rejoin=false){
   }
   if(m.t==='pauseState'){const previous=LAB_PAUSE;LAB_PAUSE={paused:!!m.paused,votes:Array.isArray(m.votes)?m.votes:[],needed:m.needed||1,expires:m.expires||0};refreshArenaPauseVote();if(N.phase==='running'&&LAB_PAUSE.expires&&LAB_PAUSE.expires!==previous.expires)announceArena('GLASANJE ZA PAUZU · MENI · '+LAB_PAUSE.votes.length+'/'+LAB_PAUSE.needed);window.NS160_LAB?.refresh();return}
   if(m.t==='welcome'){
+   if(N.spectating){if(m.spectator!==true||!/^p[1-6]$/.test(m.id)){N.phase='error';status('Server ne podržava bezbedno gledanje.');try{ws.close()}catch{}return}N.id=m.id;N.watchId=m.id;}
    if(m.protocol!==140){N.phase='error';status('Nepodudarne MP verzije');try{ws.close()}catch{}return}
    if(N.timeout)clearTimeout(N.timeout);N.timeout=null;
    N.world=m.world||N.world;resetExp(N.world);N.expSupported=m.arenaExpedition===196;N.ruleSupported=m.arenaRules===197;N.defenseSupported=m.arenaDefense===204;N.legendSupported=m.arenaLegend===205;N.accountSupported=m.arenaAccount===198;N.pingSupported=m.arenaPings===199;N.rescueSupported=m.arenaRescue===202;N.forgeSupported=m.arenaForge===203;FORGE_SERVER_READY=m.arenaForgePause===240;N.rescue=null;N.rescueVisual=null;N.rule=null;resetArenaBreakables(N.world);N.breakSupported=m.arenaBreakables===194;N.exploreSupported=m.arenaExplore===195;N.explore=null;N.tradeUiKey='';N.phase='waiting';
@@ -2913,7 +2916,7 @@ function connect(match,id,ticket,rejoin=false){
     if(Array.isArray(m.looks))for(const item of m.looks){
      if(Array.isArray(item)&&item.length===3)rememberLook(item[0],item[1],item[2]);
     }
-    if(N.lookSyncEnabled&&ws.readyState===1){
+    if(!N.spectating&&N.lookSyncEnabled&&ws.readyState===1){
      const look=localArenaLook();
      N.lastLookSignature=JSON.stringify(look);
      N.lastLookCheck=performance.now();
@@ -2951,9 +2954,10 @@ function connect(match,id,ticket,rejoin=false){
    status('V'+(document.querySelector('meta[name="ns-release"]')?.content||'207')+' · NOVA ZONA: '+m.ready.length+'/'+m.total+' POVEZANIH');return;
   }
   if(m.t==='start'||m.t==='s'&&N.phase==='waiting'&&Number.isFinite(m.startedAt)&&m.startedAt>0&&Array.isArray(m.players)&&m.players.some(q=>q[0]===N.id&&q[5]===1)){
-   if(ws.readyState===1)try{ws.send(JSON.stringify({t:'startAck'}))}catch{}
+   if(!N.spectating&&ws.readyState===1)try{ws.send(JSON.stringify({t:'startAck'}))}catch{}
    if(N.phase==='waiting'){
     N.phase='running';N.retry=0;N.lostSince=0;N.netStartedAt=performance.now();N.netStalled=false;
+     if(N.spectating){el('ns140Root')?.classList.add('ns251Spectating');ns251ViewerUI();refreshArenaSpectate();}
     if(N.retryTimer)clearTimeout(N.retryTimer);N.retryTimer=null;
     if(N.timeout)clearTimeout(N.timeout);N.timeout=null;
     N.lastFrame=0;
@@ -2963,8 +2967,9 @@ function connect(match,id,ticket,rejoin=false){
    if(m.t==='start')return;
   }
   if(m.t==='s'){if(N.phase!=='running')return;const before=N.diagSnapshots||0;snapshot(m);if((N.diagSnapshots||0)>before&&typeof e.data==='string')N.diagChars=(N.diagChars||0)+e.data.length;return}
-  if(m.t==='pong'&&Number.isFinite(m.sent)){N.ping=Math.max(0,performance.now()-m.sent);N.diagRtt=N.ping;}
-  if(m.t==='end'){finishArenaMp(m);return}
+  if(m.t==='spectateTarget'&&N.spectating&&/^p[1-6]$/.test(m.id)){N.watchId=m.id;refreshArenaSpectate();return}
+   if(m.t==='pong'&&Number.isFinite(m.sent)){N.ping=Math.max(0,performance.now()-m.sent);N.diagRtt=N.ping;}
+  if(m.t==='end'){if(N.spectating){stop(false);const net=B().NET;if(net)net.ns251Spectator=null;B().renderLobby?.();return}finishArenaMp(m);return}
  };
  ws.onclose=e=>{
   if(N.ws!==ws||['idle','ended'].includes(N.phase))return;
@@ -2981,7 +2986,7 @@ function connect(match,id,ticket,rejoin=false){
   if(N.retryTimer)clearTimeout(N.retryTimer);
   N.retryTimer=setTimeout(()=>{
    N.retryTimer=null;
-   if(N.phase==='reconnecting'&&!document.hidden)connect(match,id,ticket,true);
+   if(N.phase==='reconnecting'&&!document.hidden)connect(match,id,ticket,true,N.spectating);
   },Math.min(4000,650+N.retry*380));
  };
  ws.onerror=()=>{
