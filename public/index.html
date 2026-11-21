@@ -7613,6 +7613,7 @@ function ns249MoveUnreadyToVillage(participants){
   c._ns249Wait?.();
  }
  ns248QueueStatus(true);
+ if(ns249MatchRunning())NS92_DIR.publish(true);
  window.NS165_CLASSIC_VOICE?.syncAll?.();
 }
 let ns249PresenceNode=null,ns249PresenceTimer=null;
@@ -7642,7 +7643,7 @@ function ns248Presence(kind,id,name){
 let ns248QueueAt=0,ns248ChatSeq=0;
 function ns248QueueStatus(force=false){
  if(NET.role!=='host'||!ns249MatchRunning()||!NET.waitingPeers.size)return;
- if(!force&&Date.now()-ns248QueueAt<1100)return;
+ if(!force&&Date.now()-ns248QueueAt<12000)return; // Reliable transport: event-driven plus low-frequency resync.
  ns248QueueAt=Date.now();
  const players=[...currentLobbyRoster().map(p=>({...p,inGame:true})),
   ...[...NET.waitingPeers.entries()].filter(([,e])=>e.conn?.open).map(([id,e])=>({
