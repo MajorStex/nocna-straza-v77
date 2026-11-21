@@ -1,11 +1,11 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 251 -->
+<!-- current-release: 252 -->
 <!-- reviewed: 2026-11-22 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
 
 ## BRZI PRESEK — prvo pročitaj ovo
 - Projekat: Noćna Straža / Night Watch, HTML/JavaScript mobilni browser, landscape i desktop. Glavni stalni URL: https://nocna-straza-v77.stefanstevic1996.workers.dev/
-- Razvoj: V251 (GitHub): jedan timski ključ za Kovnicu po partiji, odvojeni Temple ključ i pećinski kanap, vidljiv crtež oružja s kratkim svetlucanjem i zeleno-crvenim poređenjem statistika, kolizija podnožja baklji u pećini. V250 zaštita od ranog puštanja čekalaca i V249 četiri MP pravila ostaju. Cloudflare LIVE V251 tek proveriti.
+- Razvoj: V252 (GitHub): prijatelj-online notifikacija 5,2 sekunde i poziv jednim klikom; kada Nova zona solo već traje, online čekaonica se otvara bez zaustavljanja lokalne borbe, a prijatelji ulaze tek u narednu rundu. V251 ključ, oružja i pećina ostaju. Cloudflare LIVE V252 tek proveriti.
 - Prioritet: zadržati izgled i gameplay klasičnog moda; Nova zona je izdvojeni SOLO/MP mod. Cilj 60 FPS, stabilna sinhronizacija, 0 EUR mesečno. NEMA dinamičkog menjanja grafike, efekata, rezolucije likova. Engleski default + srpski u meniju.
 - Pristup: Nova zona planirano opšti nivo 7; privremeno otvoreno od nivoa 0. MP 2–6, Ready svih, host-independent server, reconnect istog slota, PC tastatura + mobilni joystick.
 - Sada se radi: odvajanje browser background statusa od timske pauze i provera glasanja.
@@ -32,6 +32,12 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+### V252 — 22.11.2026 (KOD GitHub; TEST/LIVE odvojeno)
+- Prijatelj online: globalna notifikacija sa imenom i POZOVI, 5,2 s; prikaz ispod mape i HUD-a čak tokom borbe. Debounce po prijatelju 120 s i duplikati poziva 15 s, red najviše 3. Dvotonski proceduralni zvuk poštuje SFX podešavanje, već otključan audio i skrivenu karticu.
+- Existing NS96 invites šalje pozive preko potvrđenog prijateljstva. Primaoc čuje signal, uz postojeći panel Prihvati/Odbij. Domaćin može poslati poziv i tokom Classic multiplayer partije.
+- Poziv iz aktivne Nova Zona solo kreira postojećeg online hosta u pozadini bez prikrivanja lokalne borbe. Soba je preko koda, nije javna na listi, može do šest članova. Novi igrači ostaju u Village-u kao čekaoci; tek posle izlaska iz završene solo partije otvara se lobby za sledeći meč i igrači ponovo READY. Nema nedokazanog prenosa lokalnog stanja borbe na serverski autoritet.
+- Classic solo nema automatsku konverziju postojećeg borbenog stanja; igranje se ne prekida da bi se poslao poziv. Ovo nije isto što i ulazak druga usred borbe. Postojeći Cloudflare relay treba potvrditi stvarnim testom.
+- Dodata regresija v252-friend-online-solo-invite.test.cjs; fizički višetelefonski test, live Cloudflare Worker/relay, Android audio, reconnect i stvaran FPS nisu još dokazani.
 ### V251 — 22.11.2026 (KOD GitHub; TEST i LIVE proveriti odvojeno)
 - Arena u Solo i serverski autoritativnom MP sada izbacuje najviše jedan običan timski ključ za Staru Kovnicu po rundi. Prvi ključ nastaje nakon šest potvrđenih ubistava; sledeći slični dropovi daju dijamant, a pećinski lopov daje dijamante umesto ključeva za Kovnicu. Prvi terenски zadatak takođe nagrađuje dijamantima. Ovaj ključ nije ključ Trola za Temple niti kanap za pećinu.
 - Preuzimanje ključa sa zemlje uklanja jedan objekt iz sveta i svim članovima postojeće sesije daje po najviše jedan ključ, bez dupliranja na bliskom istovremenom preuzimanju. Forge key lifecycle se čuva uz explore state i šalje u relay snapshotu za migraciju. Zavet Žetve daje po najviše jedan ključ svakom neuvezanom članu tima; potrošnja u Kovnici ostaje pojedinačna.
