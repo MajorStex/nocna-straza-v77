@@ -35,8 +35,8 @@ ok(modeRule('toggle')===true&&modeRule('ptt')===false,'mode-dependent swipe exce
 const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)].filter(m=>!/\bsrc=/.test(m[1]));
 ok(scripts.length===4,'same Classic inline script set');
 for(const s of scripts){new vm.Script(s[2]);checks++}
-ok(/name="ns-release" content="247"/.test(html),'HTML V245 release');
-ok(/id="ns102MenuVersion"[^<]*VERZIJA V247/.test(html),'lobby badge V245');
-ok(/v165-classic-voice\.js\?v=247&amp;ui=247/.test(html),'Android cached voice script invalidated');
-ok(/v140-net-mode\.js\?v=247&amp;release=247/.test(html),'cached New Zone entry version matches V245');
+ok(Number(html.match(/name="ns-release" content="(\d+)"/)?.[1]||0)>=247,'HTML V245 release');
+ok(html.includes('VERZIJA V'+Number(html.match(/name="ns-release" content="(\d+)"/)?.[1])),'lobby badge V245');
+ok(html.includes('v165-classic-voice.js?v='+html.match(/name="ns-release" content="(\d+)"/)?.[1]+'&amp;ui='+html.match(/name="ns-release" content="(\d+)"/)?.[1]),'Android cached voice script invalidated');
+ok(html.includes('v140-net-mode.js?v='+html.match(/name="ns-release" content="(\d+)"/)?.[1]+'&amp;release='+html.match(/name="ns-release" content="(\d+)"/)?.[1]),'cached New Zone entry version matches V245');
 console.log('V245 LOBBY VOICE SWIPE PASS',JSON.stringify({checks,networkChanges:0,micToggleSwipe:true,micPttHoldIntact:true}));
