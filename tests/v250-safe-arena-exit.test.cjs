@@ -6,8 +6,8 @@ let checks=0;const ok=(c,m)=>{assert.ok(c,m);checks++};
 new vm.Script(arena);checks++;
 for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi))if(!/\bsrc=/.test(m[1])){new vm.Script(m[2]);checks++;}
 const version=Number(html.match(/name="ns-release" content="(\d+)"/)?.[1]||0);
-ok(version===250,'current release V250');
-ok(html.includes('v140-net-mode.js?v=250&amp;release=250'),'arena script cache is updated');
+ok(version>=250,'current release V250 or later');
+ok(html.includes('v140-net-mode.js?v='+version+'&amp;release='+version),'arena script cache is updated');
 ok(html.includes('ns250TransferLobbyHost'),'host exit handoff exposed to Arena');
 const start=arena.indexOf('function ns250ExitPlan('),end=arena.indexOf('function stop(notify=false)',start);
 ok(start>0&&end>start,'pure exit decision boundary');
