@@ -1345,7 +1345,7 @@ function ns165StartClassicVoice(){
   }
  });
 }
-const NET={joinRetryCount:0,joinRetryTimer:null,lastConnectError:'',hostId:'p1',migrationTarget:null,migrationEpoch:0,profiles:new Map(),heroLooks:new Map(),role:'',phase:'idle',peer:null,conn:null,clients:new Map(),waitingPeers:new Map(),waitingReservations:new Map(),waitingForNextRound:false,waitingHostPeer:'',kickedIdentities:new Set(),remoteInputs:new Map(),pendingOffers:new Map(),readyPlayers:new Map(),worldReadyPlayers:new Map(),lobbyWaiting:[],startAcks:new Map(),localReady:false,worldReady:false,roster:[],localId:'p1',code:'',lastSnapshot:0,lastInput:0,hostProps:null,justJoined:false,round:0,snapshotSeq:0,lastSnapSeq:0,lastFxId:0,viewTarget:null,lastRoundText:'',spectateTargets:new Map(),snapshotStats:{packets:0,bytes:0}};
+const NET={joinRetryCount:0,joinRetryTimer:null,lastConnectError:'',hostId:'p1',migrationTarget:null,migrationEpoch:0,profiles:new Map(),heroLooks:new Map(),role:'',phase:'idle',peer:null,conn:null,clients:new Map(),waitingPeers:new Map(),waitingReservations:new Map(),waitingForNextRound:false,waitingHostPeer:'',hostAliasPeer:null,hostAliasAttempt:0,kickedIdentities:new Set(),remoteInputs:new Map(),pendingOffers:new Map(),readyPlayers:new Map(),worldReadyPlayers:new Map(),lobbyWaiting:[],startAcks:new Map(),localReady:false,worldReady:false,roster:[],localId:'p1',code:'',lastSnapshot:0,lastInput:0,hostProps:null,justJoined:false,round:0,snapshotSeq:0,lastSnapSeq:0,lastFxId:0,viewTarget:null,lastRoundText:'',spectateTargets:new Map(),snapshotStats:{packets:0,bytes:0}};
 // v44 connection diagnostics. Uses monotonic clocks for RTT; measured, not invented latency.
 const NETLAB=(()=>{
  const stats=new Map(),pending=new Map(),tokens=new Map();
@@ -1502,7 +1502,7 @@ const NETMIG=(()=>{
   try{old?.close()}catch{}
   $('nsNetworkHealth')?.classList.add('hidden');
   lastStatus=lang('You are the new host','Ti si novi domaćin');netStatus(lastStatus);announce(lang('HOST MIGRATED · BATTLE CONTINUES','NOVI DOMAĆIN · BORBA SE NASTAVLJA'),3);
-   window.NS165_CLASSIC_VOICE?.leave?.();ns165StartClassicVoice();
+   window.NS165_CLASSIC_VOICE?.leave?.();ns249StartAlias();
   backup=null;roster=null;attempted=false;hostLostAt=0;return true;
  }
  function onHostLost(){if(NET.role!=='guest'||NET.phase!=='playing'||attempted)return false;
@@ -7271,13 +7271,13 @@ function resetLobbyUI(){
 }
 function closeNet(){
  window.NS177_WORKSHOP?.netClose();NET.ns102InputAt?.clear();NET.ns102InputAt=null;
- NS99_TEAM.reset();if(NET.role==='host')NS92_DIR.publish(false,true);NS92_DIR.stop();NS76CHAT.reset();coopVoiceReset();window.NS165_CLASSIC_VOICE?.leave?.();NETMIG.reset();NETLAB.clear();NET.sessionToken=null;NET.lastEarned=null;clearTimeout(NET.joinRetryTimer);NET.joinRetryTimer=null;NET.joinRetryCount=0;NET.lastConnectError='';const clients=[...NET.clients.values(),...NET.waitingPeers.values().map(p=>p.conn)],connection=NET.conn,peer=NET.peer;
+ NS99_TEAM.reset();if(NET.role==='host')NS92_DIR.publish(false,true);NS92_DIR.stop();NS76CHAT.reset();coopVoiceReset();window.NS165_CLASSIC_VOICE?.leave?.();NETMIG.reset();NETLAB.clear();NET.sessionToken=null;NET.lastEarned=null;clearTimeout(NET.joinRetryTimer);NET.joinRetryTimer=null;NET.joinRetryCount=0;NET.lastConnectError='';const clients=[...NET.clients.values(),...NET.waitingPeers.values().map(p=>p.conn)],connection=NET.conn,peer=NET.peer,alias=NET.hostAliasPeer;NET.hostAliasPeer=null;NET.hostAliasAttempt++;
  // Reset role BEFORE disconnect events fire to avoid a recursive menu change.
  NET.role='';NET.phase='idle';NET.hostId='p1';NET.migrationTarget=null;NET.migrationEpoch=0;NET.round=0;NET.lastRoundText='';NS97_POST.clear();NET.peer=null;NET.conn=null;NET.localId='p1';
  NET.clients.clear();NET.waitingPeers.clear();NET.waitingReservations.clear();NET.waitingForNextRound=false;NET.waitingHostPeer='';NET.remoteInputs.clear();NET.pendingOffers.clear();NET.profiles.clear();NET.heroLooks.clear();
  NET.readyPlayers.clear();NET.worldReadyPlayers.clear();NET.lobbyWaiting=[];NET.startAcks.clear();NET.kickedIdentities.clear();NET.localReady=false;NET.worldReady=false;NET.roster=[];NET.hostProps=null;NET.code='';
  for(const c of clients)try{c.close()}catch{}
- try{connection?.close()}catch{};try{peer?.destroy()}catch{}
+ try{connection?.close()}catch{};try{peer?.destroy()}catch{};try{alias?.destroy()}catch{}
  resetLobbyUI();NS96_INVITES.reset();SOCIAL.waitingJoins.clear();sendSocialStatus();
 }
 
@@ -7565,6 +7565,34 @@ function ns249ReadyRoster(){
 function ns249ReapReservations(){
  const now=Date.now();
  for(const [identity,r] of NET.waitingReservations)if(r.until<=now){NET.waitingReservations.delete(identity);if(NET.role==='host')ns248Presence('left',r.id,r.name||'STRAŽAR');}
+}
+/* V249: after Classic host migration, the active P2P leader keeps its battle
+   socket, but registers the original canonical room code for NEW waiters.
+   Old combat guests continue using the elected leader's original peer ID. */
+function ns249StartAlias(){
+ if(NET.role!=='host'||!NET.code||NET.peer?.id==='ns30-'+NET.code.toLowerCase())return false;
+ if(NET.hostAliasPeer)return true;
+ const attempt=++NET.hostAliasAttempt,code=NET.code;
+ const connectAlias=()=>{
+  if(NET.role!=='host'||NET.code!==code||NET.hostAliasAttempt!==attempt||NET.hostAliasPeer)return;
+  let alias;
+  try{alias=newGamePeer('ns30-'+code.toLowerCase(),code)}catch{return}
+  alias.on('open',()=>{
+   if(NET.role!=='host'||NET.code!==code||NET.hostAliasAttempt!==attempt){try{alias.destroy()}catch{}return}
+   NET.hostAliasPeer=alias;NS92_DIR.publish(true);ns165StartClassicVoice();
+   ns249Notice('🟢 Novi domaćin · čekaonica je ponovo otvorena');
+  });
+  alias.on('connection',c=>{if(NET.role==='host')setupConnection(c);else try{c.close()}catch{}});
+  alias.on('error',()=>{
+   if(NET.hostAliasPeer===alias)NET.hostAliasPeer=null;
+   try{alias.destroy()}catch{}
+   if(NET.hostAliasAttempt===attempt)setTimeout(connectAlias,2500);
+  });
+  alias.on('close',()=>{
+   if(NET.hostAliasPeer===alias){NET.hostAliasPeer=null;if(NET.hostAliasAttempt===attempt)setTimeout(connectAlias,2500)}
+  });
+ };
+ connectAlias();return true;
 }
 function ns249ArenaFinished(){
  if(NET.role!=='host'||NET.phase!=='lobby'||window.NS140_ARENA?.busy)return false;
@@ -8547,13 +8575,14 @@ const NS92_DIR=(()=>{
  }
  function readJoin(){joinPassword=String($id('ns92JoinPass')?.value||'');return true}
  function publish(force=false,remove=false){
-  if(NET.role!=='host'||!NET.code||!NET.peer?._connected)return false;
+  if(NET.role!=='host'||!NET.code||!(NET.hostAliasPeer?._connected||NET.peer?._connected))return false;
   if(!heartbeat&&!remove)startHeartbeat();
   if(!force&&Date.now()-advertiseAt<2500)return false;
   const data={t:'ROOM_STATUS',name:opts.name,maxPlayers:opts.maxPlayers,public:!remove&&opts.public,
    password:opts.password,mode:selectedMode,difficulty:NSX.opt.difficulty,waitlist:true,
+   migratedHostId:NET.hostAliasPeer?NET.peer?.id:'',
    status:ns249MatchRunning()?'playing':'waiting'};
-  try{const ok=NET.peer._send(data);if(ok)advertiseAt=Date.now();return ok}catch{return false}
+  try{const ok=(NET.hostAliasPeer?._connected?NET.hostAliasPeer:NET.peer)._send(data);if(ok)advertiseAt=Date.now();return ok}catch{return false}
  }
  function startHeartbeat(){
   if(heartbeat)return;
