@@ -735,7 +735,7 @@ function expClassicCave241(layout=0){
  let serial=1;
  const add=(type,x,y,r,extra={},solid=false)=>{
   const p={type,x,y,r,seed:serial*71+241,...extra};serial++;classicProps.push(p);
-  if(solid){const rad=r*.83,kind=extra.secretWall?'caveSecret':type==='rock'?'caveWall':type;
+  if(solid){const rad=r*.83,kind=extra.secretWall?'caveSecret':(type==='rock'||type==='torch')?'caveWall':type;
    obstacles.push({x:Math.round(x-rad),y:Math.round(y-rad),w:Math.round(2*rad),h:Math.round(2*rad),kind});}
   return p;
  };
@@ -757,7 +757,7 @@ function expClassicCave241(layout=0){
   wall(x,y,.85);
  }
  for(const [x,y,type] of [[180,175,'torch'],[700,170,'torch'],[844,690,'torch'],[498,694,'torch'],[330,535,'obelisk']])
-  add(type,x,y,type==='torch'?13:34,{},type==='obelisk');
+  add(type,x,y,type==='torch'?13:34,{},type==='obelisk'||type==='torch');
  const destructs=[[300,165,'crate',1],[342,165,'barrel',2],[384,165,'crate',3],[490,315,'crate',2],[535,315,'barrel',1],[580,315,'crate',2],[706,508,'crate',3],[754,508,'barrel',2],[805,508,'crate',1],[813,634,'crate',3,true],[770,634,'barrel',2],[728,634,'crate',1],[540,554,'crate',3,false,'secret'],[560,598,'barrel',2],[607,593,'crate',1]];
  for(const [x,y,type,hits,stash,secret] of destructs)
   add(type,x,y,type==='crate'?17:16,{caveHits:hits,stash:!!stash,secret:secret||null},true);
