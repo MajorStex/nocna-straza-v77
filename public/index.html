@@ -7663,7 +7663,7 @@ function retryInitialGuestConnection(reason=''){
  return true;
 }
 function setupConnection(c){
- let assigned=null,waitingForRound=false,presentedIdentity='',rejectReason='',syncTimer=null,worldSend=null,worldReceive=null,guestCanZip=false,worldRetryCount=0,welcomeAcknowledged=false,ns107RateAt=performance.now(),ns107PacketCount=0;
+ let assigned=null,waitingForRound=false,voluntaryWaitLeave=false,presentedIdentity='',rejectReason='',syncTimer=null,worldSend=null,worldReceive=null,guestCanZip=false,worldRetryCount=0,welcomeAcknowledged=false,ns107RateAt=performance.now(),ns107PacketCount=0;
  const safeSend=data=>{if(!c.open)return false;try{return c.send(data)!==false}catch(err){return false}};
  const sendWelcome=()=>{if(assigned&&NET.role==='host'&&(NET.phase==='lobby'||waitingForRound)){
   safeSend({t:'welcome',id:assigned,code:NET.code,round:NET.round,post:NET.ns97Results||null,v:107,waiting:waitingForRound,rejoinToken:waitingForRound?'':NETLAB.tokens.get(assigned)?.token});
@@ -7865,7 +7865,7 @@ function setupConnection(c){
       }
       return;
     }
-    if(data.t==='ns249Leave'){NET.waitingReservations.delete(entry.identity);try{c.close()}catch{}return;}
+    if(data.t==='ns249Leave'){voluntaryWaitLeave=true;NET.waitingReservations.delete(entry.identity);try{c.close()}catch{}return;}
     if(data.t==='ns109Move'&&Number.isFinite(data.x)&&Number.isFinite(data.y)){
       const now=performance.now();if(now-entry.lastMoveAt<105)return;
       entry.lastMoveAt=now;entry.x=clamp(data.x,0,1660);entry.y=clamp(data.y,0,960);
@@ -8122,7 +8122,11 @@ function setupConnection(c){
  c.on('close',()=>{
   if(syncTimer)clearInterval(syncTimer);if(c._nsIntentionalRetry)return;
   if(NET.role==='host'){
-   if(waitingForRound){const e=NET.waitingPeers.get(assigned);if(e?.conn===c){NET.waitingPeers.delete(assigned);if(e.noticed)ns248Presence('left',assigned,e.profile?.name||e.name);ns248QueueStatus(true)}return}
+   if(waitingForRound){const e=NET.waitingPeers.get(assigned);if(e?.conn===c){NET.waitingPeers.delete(assigned);
+     if(!voluntaryWaitLeave&&e.identity)NET.waitingReservations.set(e.identity,{id:assigned,identity:e.identity,name:e.name,profile:e.profile,until:Date.now()+120000});
+     if(e.noticed)ns248Presence(voluntaryWaitLeave?'left':'disconnected',assigned,e.profile?.name||e.name);
+     ns248QueueStatus(true);
+    }return}
    if(assigned&&NET.clients.get(assigned)===c){const departingName=NET.profiles.get(assigned)?.name||('STRAŽAR '+assigned.slice(1));NET.clients.delete(assigned);NS99_TEAM.peerLeft(assigned);NET.readyPlayers.delete(assigned);NET.worldReadyPlayers.delete(assigned);NET.startAcks.delete(assigned);NET.remoteInputs.delete(assigned);NET.pendingOffers.delete(assigned);
     if(NET.phase==='playing'){NETLAB.markDisconnect(assigned)}else{NETLAB.markDisconnect(assigned);G.players=G.players.filter(p=>p.id!==assigned)};
     ns248Presence('left',assigned,departingName);
@@ -8135,6 +8139,12 @@ function setupConnection(c){
    NET.conn=null;
    if(NET.phase==='connecting'){NET.lastConnectError=rejectReason||NET.lastConnectError||(relayActive()?'Relay kanal se zatvorio':'ICE/WebRTC kanal se zatvorio');retryInitialGuestConnection(NET.lastConnectError)}
    else if(NET.phase==='lobby'){
+    if(NET.waitingForNextRound){
+     NET.phase='connecting';NET.worldReady=false;NET.roster=[];
+     netStatus('Čekaonica: čuvam mesto i ponovo tražim hosta.');
+     if(NET.peer?._connected)retryInitialGuestConnection('čekaonica · novi domaćin');else $('retryJoinBtn').classList.remove('hidden');
+     return;
+    }
     NS155_LOBBY.lostHost();
     NET.phase='connecting';NET.worldReady=false;NET.roster=[];
     // Keep backgrounded Android players in the same lobby, not the JOIN menu.
