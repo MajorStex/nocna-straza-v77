@@ -3012,7 +3012,7 @@ function arenaRosterLabel(code){
 async function startHost(){
  const mode=arenaRuleMode(arguments[0]);
  const b=B(),net=b.NET,roster=b.ns249ReadyRoster?.()||b.currentLobbyRoster?.()||[];
- N.errorCode='';
+ N.errorCode='';N.spectatorAccess=null;
  if(net?.role!=='host'||net.phase!=='lobby'||N.phase!=='idle')return false;
  const issue=arenaRosterIssue(net,roster);
  if(issue){N.errorCode=issue;N.phase='error';status('NOVA ZONA: '+arenaRosterLabel(issue));return false}
@@ -3029,11 +3029,12 @@ async function startHost(){
   const latest=b.ns249ReadyRoster?.()||b.currentLobbyRoster?.()||[];
   if(net.role!=='host'||net.phase!=='lobby'||net.code!==code||net.localId!==hostId||latest.length!==seats.length||latest.some((p,i)=>p.id!==seats[i])||arenaRosterIssue(net,latest))throw Error('roster_changed');
   if(!/^[a-f0-9]{24}$/.test(data.match||'')||seats.some(id=>typeof data.tickets[id]!=='string'||!data.tickets[id]))throw Error('invalid_tickets');
+   N.spectatorAccess=/^[a-f0-9]{48}$/.test(String(data.spectatorTicket||''))?{match:data.match,ticket:data.spectatorTicket}:null;
   for(const peer of roster){
    if(peer.id===net.localId)continue;
    const c=net.clients.get(peer.id);
    if(!c?.open)throw Error('guest_disconnected');
-   c.send({t:'arena140Offer',match:data.match,id:peer.id,ticket:data.tickets[peer.id],protocol:140,...(N.relayPreview?{previewRelay:1}:{})});
+   c.send({t:'arena140Offer',match:data.match,id:peer.id,ticket:data.tickets[peer.id],spectate:N.spectatorAccess,protocol:140,...(N.relayPreview?{previewRelay:1}:{})});
   }
   N.phase='idle';const joined=connect(data.match,net.localId,data.tickets[net.localId]);
    if(joined)b.ns249MoveUnreadyToVillage?.(roster);
@@ -3049,8 +3050,28 @@ function acceptOffer(d){
  const b=B(),net=b.NET;if(net?.role!=='guest'||net.phase!=='lobby'||d?.protocol!==140||
  !/^[a-f0-9]{24}$/.test(d.match)||d.id!==net.localId||typeof d.ticket!=='string')return false;
  if(N.phase!=='idle')return N.match===d.match;
- N.relayPreview=d.previewRelay===1;return connect(d.match,d.id,d.ticket);
+ N.relayPreview=d.previewRelay===1;N.spectatorAccess=/^[a-f0-9]{24}$/.test(String(d.spectate?.match||''))&&/^[a-f0-9]{48}$/.test(String(d.spectate?.ticket||''))?d.spectate:null;return connect(d.match,d.id,d.ticket);
 }
+
+/* V251 spectators stay in Village membership and connect only to read-only Arena snapshots. */
+function spectate(access){
+ if(N.phase!=='idle'||!B().NET?.waitingForNextRound||!/^[a-f0-9]{24}$/.test(String(access?.match||''))||!/^[a-f0-9]{48}$/.test(String(access?.ticket||'')))return false;
+ N.relayPreview=false;N.spectating=true;
+ const ok=connect(access.match,'p1',access.ticket,false,true);
+ if(!ok)N.spectating=false;
+ return ok;
+}
+function ns251ViewerUI(){
+ const root=el('ns140Root');if(!root||!N.spectating)return;
+ if(!el('ns251ReturnVillage')){
+  const css=document.createElement('style');
+  css.textContent='#ns251ReturnVillage{position:absolute;right:12px;bottom:calc(65px + env(safe-area-inset-bottom));z-index:110;padding:11px;border-radius:9px;border:1px solid #d7be7d;background:#203b32;color:#ffe9ba;font:800 12px system-ui;touch-action:manipulation}#ns251ReturnVillage[hidden]{display:none!important}#ns140Root.ns251Spectating #ns140Pad,#ns140Root.ns251Spectating #ns189Magic,#ns140Root.ns251Spectating #ns192Dodge,#ns140Root.ns251Spectating #ns190Revive{display:none!important}';
+  root.append(css);
+  const btn=document.createElement('button');btn.id='ns251ReturnVillage';btn.type='button';btn.textContent='↩ VILLAGE · PREKINI GLEDANJE';btn.onclick=()=>stop(false);root.append(btn);
+ }
+ el('ns251ReturnVillage').hidden=false;
+}
+
 // V152: movement phase is frozen when idle; a light breathing bob remains.
 // This avoids the old permanently-walking character pose in the test arena.
 function updateHeroMotion(p,dt){
@@ -3814,7 +3835,8 @@ function frame(now){
  }
  renderCostSum+=performance.now()-frameStart;renderCostCount++;
 }
-window.NS140_ARENA={startHost,startSolo,acceptOffer,frame,stop,
+window.NS140_ARENA={startHost,startSolo,acceptOffer,spectate,frame,stop,
+ get spectatorAccess(){return N.spectatorAccess},get isSpectating(){return N.spectating},
  voicePosition(id){if(!['running','waiting','reconnecting','ended'].includes(N.phase))return null;
   const p=id===N.id?N.me:N.players.get(id);return p&&Number.isFinite(p.x)&&Number.isFinite(p.y)?{x:p.x,y:p.y}:null;
  },get errorCode(){return N.errorCode},get active(){return N.phase==='running'},
