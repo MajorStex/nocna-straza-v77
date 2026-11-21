@@ -109,6 +109,8 @@ jobs:
         run: node tests/v249-session-partition.test.cjs
       - name: V250 authoritative Arena end and safe early host exit
         run: node tests/v250-safe-arena-exit.test.cjs
+      - name: V251 shared forge key, visible weapon loot comparison and solid cave torch bases
+        run: node tests/v251-keys-weapons-cave.test.cjs
       - name: Verify portrait lobby width at 320/360/393/412px on actual Chromium
         run: |
           npm install --no-save --no-package-lock playwright-core@1.58.2
