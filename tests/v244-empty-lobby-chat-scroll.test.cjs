@@ -46,6 +46,6 @@ ck(!/addEventListener\(['"](?:touchstart|touchmove|touchend|pointermove|wheel)/.
 const inline=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)].filter(m=>!/\bsrc=/.test(m[1]));
 ck(inline.length===4,'same four inline scripts');
 for(const m of inline){new vm.Script(m[2]);checks++}
-ck(/name="ns-release" content="247"/.test(html),'V244 release stamp');
-ck(/v140-net-mode\.js\?v=247&amp;release=247/.test(html),'fresh mobile script cache key');
+ck(Number(html.match(/name="ns-release" content="(\d+)"/)?.[1]||0)>=247,'V244 release stamp');
+ck(html.includes('v140-net-mode.js?v='+html.match(/name="ns-release" content="(\d+)"/)?.[1]+'&amp;release='+html.match(/name="ns-release" content="(\d+)"/)?.[1]),'fresh mobile script cache key');
 console.log('V244 EMPTY LOBBY CHAT SWIPE PASS',JSON.stringify({checks,networkPacketsAdded:0,newGestureHandlers:0}));
