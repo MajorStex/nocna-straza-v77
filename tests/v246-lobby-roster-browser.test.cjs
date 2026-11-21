@@ -53,16 +53,20 @@ const {chromium}=require('playwright-core');
       const box=await page.locator(css).first().boundingBox();
       assert(box,'target exists: '+targetKind);
       const sc=page.locator('#coopPanel .lobbyBox');
-      const before=await sc.evaluate(el=>el.scrollTop);
-      // CDP dispatches real touchscreen gestures; a mouse drag would not test touch-action.
+      const metrics=await sc.evaluate(el=>({before:el.scrollTop,max:Math.max(0,el.scrollHeight-el.clientHeight)}));
+      const before=metrics.before;
+      // At the maximum scroll offset an upward swipe CANNOT move the page.
+      // Swipe in whichever direction has available scroll; test gesture ownership, not a boundary.
+      const goUp=metrics.max-before>24;
+      assert(goUp||before>24,'lobby must be scrollable in at least one direction');
       const cdp=await page.context().newCDPSession(page);
       const x=Math.round(box.x+box.width*.55),y=Math.round(box.y+box.height*.5);
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
-      for(let j=1;j<=8;j++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-j*19}]});await page.waitForTimeout(16)}
+      for(let j=1;j<=8;j++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+(goUp?-1:1)*j*13}]});await page.waitForTimeout(16)}
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
       await page.waitForTimeout(120);
       const after=await sc.evaluate(el=>el.scrollTop);
-      assert(after>before+12,width+'x'+height+': '+count+' players, swipe over '+targetKind+' must scroll lobby ('+before+' -> '+after+')');
+      assert(goUp?after>before+12:after<before-12,width+'x'+height+': '+count+' players, swipe over '+targetKind+' must scroll lobby ('+before+' -> '+after+', max '+metrics.max+')');
       checks++;
       await cdp.detach();
      }

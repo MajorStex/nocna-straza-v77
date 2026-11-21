@@ -1,11 +1,11 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 248 -->
+<!-- current-release: 249 -->
 <!-- reviewed: 2026-11-21 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
 
 ## BRZI PRESEK — prvo pročitaj ovo
 - Projekat: Noćna Straža / Night Watch, HTML/JavaScript mobilni browser, landscape i desktop. Glavni stalni URL: https://nocna-straza-v77.stefanstevic1996.workers.dev/
-- Razvoj: V248 omogućava ručni solo start online multiplayer sobe sa otvorenom čekaonicom, server-side spisak gostiju koji stižu tokom partije, njihov Village/chat, objave imena pri ulasku/izlasku i sinhronizaciju tek za narednu rundu. Nova zona sada dozvoljava jedan mrežni seat uz postojeću server-authoritative borbu. V247 mic, V246 skrol i raniji sistemi ostaju. LIVE V248 proveriti odvojeno.
+- Razvoj: V249 razdvaja spremne borce od nespremnih članova sobe (Classic i Nova zona): dve osobe mogu da počnu, ostale ostaju u Village-u do kraja cele partije. Jedinstven glasovni server za Village i borbu; 120 s rezervisano mesto pri prekidu; host migration backup nosi identitete čekalaca i novi host ponovo registruje javni kod sobe. Prikaz obaveštenja je iznad svih UI slojeva. V248 je temelj; LIVE V249 treba proveriti zasebno.
 - Prioritet: zadržati izgled i gameplay klasičnog moda; Nova zona je izdvojeni SOLO/MP mod. Cilj 60 FPS, stabilna sinhronizacija, 0 EUR mesečno. NEMA dinamičkog menjanja grafike, efekata, rezolucije likova. Engleski default + srpski u meniju.
 - Pristup: Nova zona planirano opšti nivo 7; privremeno otvoreno od nivoa 0. MP 2–6, Ready svih, host-independent server, reconnect istog slota, PC tastatura + mobilni joystick.
 - Sada se radi: odvajanje browser background statusa od timske pauze i provera glasanja.
@@ -32,6 +32,15 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+### V249 — 21.11.2026 (KOD feature grana; TEST/LIVE odvojeno)
+- Odabrana pravila: novi igrači ulaze tek po završetku CELE partije; dovoljno je da domaćin i još jedan spreman član krenu (ostali su u Village-u). Ručni online START SOLO ostaje. Kod rematch glasanja 2 ZA započinju novu partiju bez čekanja svih neodlučnih glasova; druga mesta ostaju u čekaonici.
+- Classic: aktivni članovi izdvojeni su u battle NET.clients, nespremni su eksplicitno premešteni u NET.waitingPeers. Njihovi podaci ne dolaze do G.players, snapshots, damage, XP, revive i ugrađeni su u postojeći ns248 filter. Čekalac ne dobija START dok ne završi cela partija i zatim prolazi kroz standardni welcome/worldAck/worldDone prenos mape.
+- Nova zona: v140-startHost bira samo READY članove sobe; neregrutovani ostaju na istoj šifri sobe i u Village-u. Posle serverske END poruke i povratka domaćina u lobby svi čekajući bivaju promovisani u regularni roster i svi članovi moraju ponovo READY. Nije moguće pokrenuti dupli server dok je stari aktivan.
+- Glas: standardni Classic voice match koristi se u svim zonama uključujući Novu zonu; stara zasebna audio sesija Nove zone se preskače da ne bi duplirala ili zaustavila audio. Voice tokeni se šalju čekalcima, bez audio paketa na gameplay kanalu. Domet između zona koristi sniženu konstantnu jačinu uz opt-in mikrofon.
+- Host migration: NETMIG backup nosi najviše pet bezbednih identiteta čekalaca (bez sveta/HP i bez duplih nagrada), promovisani host vraća njihova rezervisana mesta i registruje originalni ns30-kod kanala dok postojeći borci ostaju na starom P2P ID-u. Relay razlikuje canonical host alias i shadow za brojanje šest mesta. U ekstremnom slučaju originalni domaćin je jedini borac, pa ne postoji drugi borac sa svežim world backup-om: moguće je ponovno otvaranje lobby-ja, ali bez garancije nastavka iste borbe. Za garantovan nastavak u tom slučaju potreban je premešten Classic server-side simulacioni autoritet.
+- Presence: imena su prikazana preko svih ekrana kroz jedan pointer-events-none sloj; prekid interneta se označava kao „veza prekinuta“, a završni „napustio“ tek nakon 120 s bez ponovnog ulaska; reconnect vraća isto mesto i glas. Broadcast roster-a umanjen na retke heartbeat poruke + promene.
+- QA: V249 sintaksa svih glavnih modula, sesije i relay shadow, izmena starijih regresija da prihvate verziju >= originalne. Potvrdu fizičkog testa na 6 Android telefona i Cloudflare LIVE proveriti odvojeno; nije isto što i GitHub merge.
+
 ### V248 — 21.11.2026 (KOD u feature grani; TEST i LIVE proveriti)
 - Classic online multiplayer dobija ručno solo pokretanje (jedan igrač) bez čekanja drugog, dok otvorena soba nastavlja da se oglašava kao „Runda traje · čekaonica otvorena”. Regularni 2–6 Ready početak i automatski start ostaju pod starim zaštitama.
 - Gost koji se poveže tokom aktivne Classic borbe dobija mesto u odvojenoj, ograničenoj listi čekanja i ostaje u lobby/Village prikazu. Ne postaje aktivan borac: njegov input, XP, damage, revive i snapshot se ne prosleđuju borbenom stanju. Nakon završetka runde host ga prebacuje u regularni roster, šalje normalan welcome i mapu preko prethodnog ACK/chunk protokola; tek tada može Ready i novi start.

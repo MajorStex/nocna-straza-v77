@@ -9,9 +9,10 @@ for(const source of [village,arena]){new vm.Script(source);checks++}
 for(const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)){
  if(!/\bsrc=/.test(match[1])){new vm.Script(match[2]);checks++}
 }
-ok(html.includes('name="ns-release" content="248"'),'V248 release marker');
-ok(html.includes('v115-village.js?v=248&amp;ui=248'),'Village cache key');
-ok(html.includes('v140-net-mode.js?v=248&amp;release=248'),'authoritative arena cache key');
+const currentRelease=Number(html.match(/name="ns-release" content="(\d+)"/)?.[1]||0);
+ok(currentRelease>=248,'V248 or later release marker');
+ok(html.includes('v115-village.js?v='+currentRelease+'&amp;ui='+currentRelease),'Village cache key');
+ok(html.includes('v140-net-mode.js?v='+currentRelease+'&amp;release='+currentRelease),'authoritative arena cache key');
 ok(html.includes('waitingPeers:new Map()'),'queued seats isolated');
 ok(html.includes('if(NET.role===\'host\'&&waitingForRound){'),'queued guests intercepted');
 ok(html.includes('// No world transfer, damage, rewards, snapshots or gameplay input for waiters.'),'no combat state for waiters');
@@ -37,12 +38,13 @@ const context={
  NS140_TEMP_UNLOCK_LEVEL:0,ns197Rule:null,NSX:{opt:{difficulty:'normal'}},
  netStatus(){},renderLobby(){},startGame(){starts++},markMultiplayerNames(){},
  coopLooks:()=>({}),sendSnapshot(){},voiceLine(){},safePlayerName:x=>x,
+ ns249ReadyRoster:()=>roster.filter((p,i)=>i===0||p.ready===true),ns249MoveUnreadyToVillage:()=>{context.moved=(context.moved||0)+1},
 };
 const launch=new Function('ctx','with(ctx){'+src+';return startLobbyMatch()}');
 ok(launch(context)===true&&starts===1&&context.NET.phase==='playing','host manually starts solo in Classic MP');
 context.NET.phase='lobby';context.NET.round=0;
 roster.push({id:'p2',ready:false});context.NET.worldReadyPlayers=new Map([['p2',true]]);
-ok(launch(context)===false&&starts===1,'cannot force automatic start with an unready connected guest');
+ok(launch(context)===true&&starts===2&&context.moved===2,'host can launch solo while unready member moves to Village');
 const queue=html.slice(html.indexOf('/* V248: social waitlist'),start);
 ok(queue.includes('function ns248QueueStatus'),'waitlist helper');
 const hostMsgs=[],waitMsgs=[],toastMsgs=[];
@@ -51,7 +53,8 @@ const waitSock={open:true,send(m){waitMsgs.push(m)}};
 const net={role:'host',phase:'playing',code:'ABCDEF',round:3,localId:'p1',clients:new Map([['p2',hostSock]]),
  waitingPeers:new Map([['p3',{conn:waitSock,profile:{name:'Čuvar 3',level:3},name:'Čuvar 3'}]])};
 const qctx={NET:net,currentLobbyRoster:()=>[{id:'p1',name:'HOST'},{id:'p2',name:'BORAC'}],
- safePlayerName:v=>v,ns97DisplayName:v=>v,selectedMode:'normal',toast:s=>toastMsgs.push(s)};
+ safePlayerName:v=>v,ns97DisplayName:v=>v,selectedMode:'normal',ns249MatchRunning:()=>true,
+ NETMIG:{hostRoster:()=>null},ns249Notice:s=>toastMsgs.push(s)};
 const q=new Function('ctx','with(ctx){'+queue+';return {ns248QueueStatus,ns248Presence}}')(qctx);
 q.ns248QueueStatus(true);
 ok(waitMsgs.some(m=>m.t==='ns248Waiting'&&m.players.length===3&&m.players[0].inGame&&m.players[2].inGame===false),'waiting guest sees combat roster but does not join it');
