@@ -2488,7 +2488,7 @@ function finishSoloRun(reason){
  showSoloResults(N.soloResult);return true;
 }
 function finishArenaMp(message){
- if(N.solo||N.mpResult||N.phase!=='running')return false;
+ if(N.solo||N.spectating||N.mpResult||N.phase!=='running')return false;
  const raw=message?.stats,rows=Array.isArray(raw?.players)?raw.players:[...N.players.values()].map(p=>({id:p.id,name:N.looks.get(p.id)?.look?.name||p.id,kills:p.kills,level:p.level,crystals:p.xpCollected,revives:p.revivesUsed}));
  const count=(v,max=1000000)=>Math.max(0,Math.min(max,Math.floor(Number(v)||0)));
  const team=rows.filter(q=>q&&/^p[1-6]$/.test(q.id)).slice(0,6).map(q=>({id:q.id,name:String(q.name||q.id).slice(0,24),kills:count(q.kills),level:Math.max(1,count(q.level,1000)),crystals:count(q.crystals),revives:count(q.revives,3)}));
@@ -3185,10 +3185,11 @@ function drawArenaXpCrystals(g,now,view){
 }
 // V228: spectating is camera-only; the actual player stays at the downed position.
 function arenaWatchChoices(){return [N.me,...[...N.players.values()].filter(p=>p.id!==N.id&&p.online&&p.hp>0&&!p.knocked&&!p.finalDead)].filter(Boolean)}
-function arenaWatchTarget(){const me=N.me;if(!me||N.solo||(!me.knocked&&!me.finalDead)){N.watchId='';return me}const choices=arenaWatchChoices();if(!N.watchId)N.watchId=N.id;const p=choices.find(p=>p.id===N.watchId)||me;N.watchId=p.id;return p}
-function cycleArenaSpectate(delta){const options=arenaWatchChoices();if(!N.me||(!N.me.knocked&&!N.me.finalDead)||options.length<2)return;const idx=Math.max(0,options.findIndex(p=>p.id===N.watchId));N.watchId=options[(idx+delta+options.length)%options.length].id;refreshArenaSpectate()}
-function refreshArenaSpectate(){const elPanel=el('ns228Spectate');if(!elPanel)return;const p=arenaWatchTarget(),available=!N.solo&&N.phase==='running'&&!!(N.me?.knocked||N.me?.finalDead)&&el('ns158Menu')?.hidden!==false;elPanel.hidden=!available;if(!available)return;el('ns228WatchLabel').textContent=p?.id===N.id?'MOJ HEROJ · '+(N.me.finalDead?'ELIMINISAN':'ČEKA REVIVE'):'POSMATRAŠ · '+String(N.looks.get(p?.id)?.look?.name||p?.id||'');el('ns228Prev').disabled=el('ns228Next').disabled=arenaWatchChoices().length<2;}
+function arenaWatchTarget(){if(N.spectating)return N.players.get(N.watchId)||N.me;const me=N.me;if(!me||N.solo||(!me.knocked&&!me.finalDead)){N.watchId='';return me}const choices=arenaWatchChoices();if(!N.watchId)N.watchId=N.id;const p=choices.find(p=>p.id===N.watchId)||me;N.watchId=p.id;return p}
+function cycleArenaSpectate(delta){const options=arenaWatchChoices();if(!N.me||(!N.spectating&&!N.me.knocked&&!N.me.finalDead)||options.length<2)return;const idx=Math.max(0,options.findIndex(p=>p.id===N.watchId));N.watchId=options[(idx+delta+options.length)%options.length].id;if(N.spectating&&N.ws?.readyState===1)N.ws.send(JSON.stringify({t:'spectateWatch',id:N.watchId}));refreshArenaSpectate()}
+function refreshArenaSpectate(){const elPanel=el('ns228Spectate');if(!elPanel)return;const p=arenaWatchTarget(),available=!N.solo&&N.phase==='running'&&!!(N.spectating||N.me?.knocked||N.me?.finalDead)&&el('ns158Menu')?.hidden!==false;elPanel.hidden=!available;if(!available)return;el('ns228WatchLabel').textContent=N.spectating?'SPECTATE · '+String(N.looks.get(p?.id)?.look?.name||p?.id||''):p?.id===N.id?'MOJ HEROJ · '+(N.me.finalDead?'ELIMINISAN':'ČEKA REVIVE'):'POSMATRAŠ · '+String(N.looks.get(p?.id)?.look?.name||p?.id||'');el('ns228Prev').disabled=el('ns228Next').disabled=arenaWatchChoices().length<2;}
 function nearArenaRevive(){
+ if(N.spectating)return null;
  const me=N.me;if(N.solo||!N.reviveSupported||N.phase!=='running'||!me||me.hp<=0||me.knocked||me.finalDead||N.paused||LAB_PAUSE.paused||N.choice||!['play','between'].includes(N.waveState)||el('ns158Menu')?.hidden===false)return null;
  let best=null,d2=78**2;for(const p of N.players.values()){if(p.id===N.id||!p.online||!p.knocked||p.finalDead)continue;const d=(p.x-me.x)**2+(p.y-me.y)**2;if(d<=d2&&arenaAcidClear(N.world,me.x,me.y,p.x,p.y,3)){best=p;d2=d}}return best;
 }
@@ -3749,10 +3750,10 @@ function frame(now){
   N.frames=0;N.fpsAt=now;renderIntervals.length=0;renderCostSum=0;renderCostCount=0;
  }
  const netHealth=arenaNetWatch(now);
- const v=input();
- const selecting=(!N.solo&&N.netStalled)||FORGE_SOLO_HOLD||FORGE_STATE.phase==='paused'||(FORGE_SHOP_OPEN&&FORGE_STATE.phase==='vote')||N.paused||!el('ns192MapPanel')?.hidden||!el('ns158Menu')?.hidden||LAB_PAUSE.paused||(N.solo?!!N.soloChoice:!!N.choice);
+ const v=N.spectating?{x:0,y:0}:input();
+ const selecting=N.spectating||(!N.solo&&N.netStalled)||FORGE_SOLO_HOLD||FORGE_STATE.phase==='paused'||(FORGE_SHOP_OPEN&&FORGE_STATE.phase==='vote')||N.paused||!el('ns192MapPanel')?.hidden||!el('ns158Menu')?.hidden||LAB_PAUSE.paused||(N.solo?!!N.soloChoice:!!N.choice);
  if(selecting||N.reviveHeld||N.me?.knocked||N.me?.finalDead){v.x=0;v.y=0}
- if(N.me&&N.me.hp>0){
+ if(!N.spectating&&N.me&&N.me.hp>0){
   const oldX=N.me.x,oldY=N.me.y;
   const dash=selecting?{x:0,y:0,speed:1}:N.rule?.mode==='defense'&&(N.solo?N.soloState==='between':N.waveState==='between')?{x:v.x,y:v.y,speed:1}:arenaDodgeVector(N.me,N.solo?N.soloTick:N.tick,v.x,v.y),speed=N.world.speed*dt*dash.speed*(N.me.speedMult||1)*((N.me.enemySlowUntil||0)>(N.solo?N.soloTick:N.tick)?.58:1);
   moveLocal(N.me,dash.x*speed,dash.y*speed);
@@ -3764,7 +3765,7 @@ function frame(now){
  if(!selecting&&N.me&&N.me.hp>0&&Math.hypot(v.x,v.y)>.25&&now-N.lastStepSound>285){
   N.lastStepSound=now;A()?.play('step',{gain:.8});
  }
- if(!N.solo&&N.lookSyncEnabled&&N.ws?.readyState===1&&now-N.lastLookCheck>=850){
+ if(!N.solo&&!N.spectating&&N.lookSyncEnabled&&N.ws?.readyState===1&&now-N.lastLookCheck>=850){
    N.lastLookCheck=now;
    const look=localArenaLook(),signature=JSON.stringify(look);
    if(signature!==N.lastLookSignature&&N.ws.bufferedAmount<4000){
@@ -3774,7 +3775,7 @@ function frame(now){
     N.ws.send(JSON.stringify({t:'look',look}));
    }
   }
-  if(!N.solo&&!N.netStalled&&!N.rejoinCorrection&&N.tick>=0&&N.ws?.readyState===1&&now-N.lastInput>=(N.paused?500:50)+(FORGE_STATE.phase==='paused'&&!N.paused?450:0)&&N.ws.bufferedAmount<4000){
+  if(!N.solo&&!N.spectating&&!N.netStalled&&!N.rejoinCorrection&&N.tick>=0&&N.ws?.readyState===1&&now-N.lastInput>=(N.paused?500:50)+(FORGE_STATE.phase==='paused'&&!N.paused?450:0)&&N.ws.bufferedAmount<4000){
   const seq=++N.seq;if(FORGE_STATE.phase==='paused')N.pending.length=0;else N.pending.push({seq,dx:N.delta.x,dy:N.delta.y});
   if(N.pending.length>26)N.pending.shift();
   N.delta={x:0,y:0};N.lastInput=now;
