@@ -600,7 +600,7 @@ function fieldObjectiveStep(e,players,world,tick,reward){
  else {for(const o of q.objects)if(!o.taken&&live.some(p=>(p.x-o.x)**2+(p.y-o.y)**2<=37**2)){o.taken=true;q.progress++}}
  if(q.progress<target)return false;
  q.progress=target;q.completed++;q.next=tick+(q.stage===0?60:135); // latch before reward
- for(const p of live){p.hp=Math.min(p.maxHp||100,p.hp+(q.stage===0?12:8));if(q.stage===0)p.arenaKeys=Math.min(99,(p.arenaKeys||0)+1);else reward(p,xp+Math.min(70,Math.floor((q.stage-1)/8)*12))}
+ for(const p of live){p.hp=Math.min(p.maxHp||100,p.hp+(q.stage===0?12:8));if(q.stage===0)p.arenaShards=Math.min(999,(p.arenaShards||0)+2);else reward(p,xp+Math.min(70,Math.floor((q.stage-1)/8)*12))}
  return true;
 }
 function fieldObjectiveRestore(v){
@@ -613,22 +613,23 @@ function arenaExploreInit(world){
  const landmarks=(world.classicProps||[]).filter(p=>p.type==='market'||p.type==='guild').map(p=>({type:p.type,x:p.x,y:p.y,r:p.r||60}));
  const ax=world.w/2,ay=world.h/2;
  for(let i=0;i<48;i++){const a=i*2.399963229728653,d=320+(i%8)*65,x=Math.round(ax+Math.cos(a)*d),y=Math.round(ay+Math.sin(a)*d);if(!arenaAcidClear(world,x,y,x,y,34))continue;landmarks.push({type:'relic',x,y,r:28});break}
- return {landmarks,drops:[],seq:0,vow:'',kills:0,trolls:0,worms:0,chests:0,revives:0,wave:1,invalid:false,field:fieldObjectiveInit()};
+ return {landmarks,drops:[],seq:0,vow:'',kills:0,trolls:0,worms:0,chests:0,revives:0,wave:1,invalid:false,forgeKeyIssued:false,field:fieldObjectiveInit()};
 }
 function arenaExploreRestore(e,data){
  if(!data||typeof data!=='object')return;
  if(['blood','harvest','putnik'].includes(data.vow))e.vow=data.vow;
  for(const k of ['seq','kills','trolls','worms','chests','revives','wave'])e[k]=Math.max(k==='wave'?1:0,Math.min(1000000,Number(data[k])||0));
- e.field=fieldObjectiveRestore(data.field);e.invalid=!!data.invalid;e.drops=Array.isArray(data.drops)?data.drops.filter(d=>d&&['key','shard'].includes(d.type)&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&Number.isSafeInteger(d.id)).slice(0,24):[];
+ e.field=fieldObjectiveRestore(data.field);e.invalid=!!data.invalid;e.forgeKeyIssued=data.forgeKeyIssued===true||!!data.drops?.some(d=>d?.type==='key');e.drops=Array.isArray(data.drops)?data.drops.filter(d=>d&&['key','shard'].includes(d.type)&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&Number.isSafeInteger(d.id)).slice(0,24):[];
 }
-function arenaExplorePacket(e){return e?{vow:e.vow,drops:e.drops.map(d=>[d.id,d.type==='key'?0:1,Math.round(d.x*10),Math.round(d.y*10)]),stats:[e.kills,e.trolls,e.worms,e.chests,e.revives,e.wave,e.invalid?1:0],landmarks:e.landmarks,field:e.field}:null}
+function arenaExplorePacket(e){return e?{vow:e.vow,drops:e.drops.map(d=>[d.id,d.type==='key'?0:1,Math.round(d.x*10),Math.round(d.y*10)]),stats:[e.kills,e.trolls,e.worms,e.chests,e.revives,e.wave,e.invalid?1:0],landmarks:e.landmarks,field:e.field,forgeKeyIssued:!!e.forgeKeyIssued}:null}
 function arenaExploreKill(e,p,m,tick,lab=false){
  if(!e||!p||!m||m.exploreCounted)return;
  m.exploreCounted=true;if(lab){e.invalid=true;return}if(e.invalid)return;
  arenaForgeLoot(p,m);
- e.kills++;if(m.kind==='caveSpider')p.arenaShards=Math.min(999,(p.arenaShards||0)+2);if(m.kind==='caveThief')p.arenaKeys=Math.min(99,(p.arenaKeys||0)+1);if(m.kind==='troll')e.trolls++;if(m.kind==='worm')e.worms++;
+ e.kills++;if(m.kind==='caveSpider')p.arenaShards=Math.min(999,(p.arenaShards||0)+2);if(m.kind==='caveThief')p.arenaShards=Math.min(999,(p.arenaShards||0)+2);if(m.kind==='troll')e.trolls++;if(m.kind==='worm')e.worms++;
  const add=type=>{if(e.drops.length<24)e.drops.push({type,id:++e.seq,x:Math.round(m.x),y:Math.round(m.y)})};
- if(e.kills%18===0||m.kind==='boss'||m.kind==='werewolfAlpha')add('key');
+ if(!e.forgeKeyIssued&&e.kills>=6){add('key');e.forgeKeyIssued=true}
+ else if(e.kills%18===0||m.kind==='boss'||m.kind==='werewolfAlpha')add('shard');
  const h=(Math.imul(e.kills,1103515245)+Math.imul(tick+1,1664525))>>>0;
  if(h%10000<(e.vow==='harvest'?630:230))add('shard');
  if(e.vow==='putnik'&&e.kills%20===0&&p.hp>0)p.hp=Math.min(p.maxHp||100,p.hp+10);
@@ -637,7 +638,12 @@ function arenaExplorePickup(e,players){
  if(!e||e.invalid||!e.drops.length)return;
  for(let i=e.drops.length-1;i>=0;i--){const d=e.drops[i];let best=null,ds=32**2;
   for(const p of players.values()){if(!p.online||p.background||p.paused||p.knocked||p.hp<=0||p.finalDead)continue;const v=(p.x-d.x)**2+(p.y-d.y)**2;if(v<=ds&&(!best||v<ds||p.id<best.id)){best=p;ds=v}}
-  if(best){if(d.type==='key')best.arenaKeys=Math.min(99,(best.arenaKeys||0)+1);else best.arenaShards=Math.min(999,(best.arenaShards||0)+1);e.drops.splice(i,1)}
+  if(best){
+    // Authoritative solo simulation mirrors server: a single pickup belongs to the whole party.
+    if(d.type==='key'){for(const p of players.values())if(!p.finalDead&&!p.guildUnlocked)p.arenaKeys=Math.max(0,Math.min(1,(p.arenaKeys||0)+1))}
+    else best.arenaShards=Math.min(999,(best.arenaShards||0)+1);
+    e.drops.splice(i,1)
+   }
  }
 }
 function arenaTradeNear(e,p,type){
@@ -657,7 +663,7 @@ function arenaTrade(e,p,id,tick,players){
  const row=ARENA_SHOP_ITEMS.find(x=>x[0]===id);
  if(row[3]==='relic'){
   if(id==='blood'){p.damage=Math.min(100,Math.round((p.damage||22)*1.22));p.maxHp=Math.max(42,(p.maxHp||100)-18);p.hp=Math.min(p.hp,p.maxHp)}
-  else if(id==='harvest'){p.arenaKeys=Math.min(99,(p.arenaKeys||0)+1);p.arenaShards=Math.min(999,(p.arenaShards||0)+1)}
+  else if(id==='harvest'){for(const q of players.values())if(!q.finalDead&&!q.guildUnlocked)q.arenaKeys=Math.min(1,(q.arenaKeys||0)+1);p.arenaShards=Math.min(999,(p.arenaShards||0)+1)}
   else {p.speedMult=Math.min(1.5,(p.speedMult||1)*1.14);for(const q of players.values()){if(q.xpTax!==1.15){q.xpTax=1.15;q.xpNeed=Math.ceil((q.xpNeed||160)*1.15)}}}
   e.vow=id;return true;
  }
@@ -1198,7 +1204,7 @@ function ui(){
  '#ns192Dodge{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(64px + env(safe-area-inset-bottom));width:74px;height:58px;border-radius:16px;background:#284d46e8;border:1px solid #abc6a6;color:#fff0c9;font:bold 12px system-ui;z-index:6;touch-action:none}#ns192Dodge:disabled{opacity:.55}#ns192Dodge[hidden]{display:none}'+
  '#ns192MapBtn{position:absolute;right:12px;top:172px;z-index:5;width:90px;height:93px;padding:3px;background:#112b25e8;border:1px solid #8da891;border-radius:8px;color:#fff3cb;font:bold 9px system-ui;touch-action:none}#ns192Mini{width:78px;height:72px;display:block;margin:auto}#ns192MapPanel{position:absolute;inset:0;z-index:12;background:#071812eF;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px}#ns192MapPanel[hidden]{display:none!important}#ns192BigMap{width:min(78vw,75dvh);height:min(78vw,75dvh);border:1px solid #94b594;image-rendering:auto}#ns192MapClose{padding:8px 24px;border-radius:8px;border:1px solid #a9c4a4;background:#345d4b;color:white;font-weight:bold}'+
  '#ns192Swap{position:absolute;right:calc(96px + env(safe-area-inset-right));bottom:calc(70px + env(safe-area-inset-bottom));z-index:6;min-height:43px;max-width:132px;background:#294b39e8;border:1px solid #c6b98c;color:#ffeac0;border-radius:9px;font:bold 10px system-ui}#ns192Swap[hidden]{display:none}'+
- '#ns192SOS,#ns192Loot{position:absolute;z-index:8;border:1px solid #bea970;border-radius:9px;background:#503729ee;color:#fff4d1;padding:9px 14px;font:bold 11px system-ui;max-width:72vw}#ns192SOS{left:50%;bottom:25%;transform:translateX(-50%);background:#943f39ee}#ns192Loot{left:50%;bottom:88px;transform:translateX(-50%);white-space:pre-line;text-align:center}#ns192SOS[hidden],#ns192Loot[hidden]{display:none}'+
+ '#ns192SOS,#ns192Loot{position:absolute;z-index:8;border:1px solid #bea970;border-radius:9px;background:#503729ee;color:#fff4d1;padding:9px 14px;font:bold 11px system-ui;max-width:72vw}#ns192SOS{left:50%;bottom:25%;transform:translateX(-50%);background:#943f39ee}#ns192Loot{left:50%;bottom:88px;transform:translateX(-50%);white-space:pre-line;text-align:center}#ns192SOS[hidden],#ns192Loot[hidden]{display:none}#ns192Loot{width:min(248px,72vw);max-height:31dvh;overflow-y:auto;box-sizing:border-box;background:#142a27f2;border-color:#cfb875;box-shadow:0 5px 16px #0009;touch-action:manipulation;white-space:normal;padding:8px 10px}#ns192Loot .ns251LootTitle{display:block;font-weight:900;font-size:12px;color:#ffe5a5;margin-bottom:4px}#ns192Loot .ns251LootOld{display:block;font-size:9px;color:#b4cac3;margin-bottom:3px}#ns192Loot .ns251Stats{display:grid;grid-template-columns:1fr 1fr;gap:3px 5px;font-size:10px;line-height:1.35}#ns192Loot .ns251Up{color:#92f2a5}#ns192Loot .ns251Down{color:#ff9999}#ns192Loot .ns251Same{color:#becbc5}'+
  '#ns160Open{background:#315b53!important;border-color:#c9d099!important}'+
  '#ns158Menu{box-sizing:border-box;max-height:calc(100dvh - 76px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}'+
  '#ns163VoiceSettings{display:grid;gap:6px;border:1px solid #5e9d82;padding:8px;border-radius:9px;background:#183b33}'+
@@ -1592,6 +1598,13 @@ function refreshArenaMap(now){
  draw(el('ns192Mini'));if(!el('ns192MapPanel')?.hidden)draw(el('ns192BigMap'));
 }
 const arenaRewardLabel=k=>({edge:'⚔ OŠTRIJA OŠTRICA · +20% ŠTETE',heart:'♥ ČUVAROVO SRCE · +25 HP',boots:'➤ BRŽE ČIZME · +10% BRZINE',regen:'❤ TRAVARSKI MELEM · 5 HP/12s',leech:'ŽIVOTNI TALISMAN · 3 HP/7 ubistava',crit:'PRECIZAN ZAMAH · 10% kritičnih',armor:'OJAČANI OKLOP · -2 štete',swift:'LAKI KORACI · +5% brzine',haste:'BRŽI NAPADI · -7% cooldown',aegis:'TRENUTAK ČELIKA · zaštita/7s',aura:'OTROVNI OBLAK · 4 DMG/1,6s',shock:'VARNO KOPLJE · 13 DMG/9s',bombs:'NEBESKE BOMBE · 22 DMG/5s',shuriken:'MALI ŠURIKEN · 12 DMG/3s',frost:'LEDENI UDAH · usporavanje/12s',magnet:'MAGNET ZA XP · +60 domet',thorns:'BODLJIKAVI PRSLUK · 7 DMG'}[k]||'⚔ '+k.toUpperCase()+' · DRUGI SLOT');
+const ARENA_GROUND_WEAPON_NAMES=Object.freeze({sword:'MAČ',longsword:'DUGI MAČ',axe:'SEKIRA',spear:'KOPLJE',halberd:'HELEBARDA',warhammer:'RATNI ČEKIĆ',mace:'BUZDOVAN',dagger:'BODEŽ',falchion:'FALČION',flail:'BOJNI MLAT',rapier:'RAPIR',glaive:'GLEJVA',greataxe:'VELIKA SEKIRA',scimitar:'SKIMITAR',morningstar:'JUTARNJA ZVEZDA',trollclub:'TROLOV TOLJAG',trollmaul:'TROLOV MALJ'});
+const arenaGroundName=k=>ARENA_GROUND_WEAPON_NAMES[k]||'ORUŽJE';
+function arenaWeaponComparison(current,next){
+ const o=ARENA_CLASSIC_WEAPONS[current]||ARENA_CLASSIC_WEAPONS.sword,n=ARENA_CLASSIC_WEAPONS[next];if(!n)return [];
+ const pct=(a,b)=>Math.round((a/b-1)*100),fmt=(n,suffix='%')=>(n>0?'+':'')+n+suffix;
+ return [['Šteta',pct(n.damage,o.damage),'%'],['Domet',n.range-o.range,''],['Brzina',pct(o.speed||1,n.speed||1),'%'],['Zamah',pct(n.arc,o.arc),'%']].map(([name,v,suffix])=>({name,delta:fmt(v,suffix),level:v>0?'ns251Up':v<0?'ns251Down':'ns251Same'}));
+}
 function nearArenaLoot(){
  if(!(N.solo||N.lootSupported)||!N.me||N.me.hp<=0||N.me.knocked||N.choice||N.soloChoice||N.paused||LAB_PAUSE.paused||!el('ns192MapPanel')?.hidden)return null;
  let best=null,dist=135**2;for(const d of N.weaponDrops||[]){if(d.weapon===N.me.activeWeapon)continue;const n=(d.x-N.me.x)**2+(d.y-N.me.y)**2;if(n<=dist){dist=n;best=d}}return best;
@@ -1602,12 +1615,50 @@ function requestArenaLoot(){
  if(N.ws?.readyState===1&&N.ws.bufferedAmount<4000){N.ws.send(JSON.stringify({t:'weaponLoot',id:d.id,rev:N.expedition?.rev||0}));return true}return false;
 }
 function refreshArenaLoot(){
- const b=el('ns192Loot'),d=nearArenaLoot();if(!b)return;b.hidden=!d;if(d){const old=arenaWeapon(N.me),next=ARENA_CLASSIC_WEAPONS[d.weapon],sign=n=>(n>0?'+':'')+n;
- b.textContent='UZMI '+d.weapon.toUpperCase()+' · '+sign(Math.round((next.damage-old.damage)*100))+'% DMG / '+sign(next.range-old.range)+' domet';}
+ const b=el('ns192Loot'),d=nearArenaLoot();if(!b)return;
+ b.hidden=!d;
+ if(d){
+  const mine=N.me.activeWeapon||'sword',key=d.id+'|'+d.weapon+'|'+mine;
+  if(b.dataset.compareKey!==key){
+   b.dataset.compareKey=key;
+   const head=document.createElement('span');head.className='ns251LootTitle';head.textContent='✦ UZMI '+arenaGroundName(d.weapon);
+   const old=document.createElement('span');old.className='ns251LootOld';old.textContent='Sada: '+arenaGroundName(mine)+' · Novo: '+arenaGroundName(d.weapon);
+   const stats=document.createElement('span');stats.className='ns251Stats';
+   for(const stat of arenaWeaponComparison(mine,d.weapon)){const item=document.createElement('span');item.className=stat.level;item.textContent=stat.name+' '+stat.delta;stats.append(item)}
+   b.replaceChildren(head,old,stats);b.setAttribute('aria-label','Uzmi '+arenaGroundName(d.weapon)+'. Uporedi statistike prikazane ispod.');
+  }
+ }else delete b.dataset.compareKey;
  const sos=el('ns192SOS');if(sos){sos.hidden=N.solo||!N.sosSupported||!N.me?.knocked||N.me.finalDead||N.me.sosUsed;sos.disabled=false}
 }
-function drawArenaWeaponLoot(g,view){
- for(const d of N.weaponDrops||[]){if(d.x<view.left-20||d.x>view.right+20||d.y<view.top-20||d.y>view.bottom+20)continue;g.save();g.translate(d.x,d.y);g.fillStyle='#ebc164';g.strokeStyle='#4a3721';g.lineWidth=2;g.beginPath();g.moveTo(0,-12);g.lineTo(10,0);g.lineTo(0,12);g.lineTo(-10,0);g.closePath();g.fill();g.stroke();g.font='bold 9px system-ui';g.textAlign='center';g.fillStyle='#ffe3a0';g.fillText(d.weapon,0,-16);g.restore()}
+function drawArenaWeaponLoot(g,view,now){
+ const me=N.me,light=now||0;
+ for(const d of N.weaponDrops||[]){
+  if(d.x<view.left-34||d.x>view.right+34||d.y<view.top-34||d.y>view.bottom+34)continue;
+  const type=d.weapon,pole=['spear','halberd','glaive'].includes(type),axe=['axe','greataxe'].includes(type);
+  const hammer=['warhammer','trollmaul'].includes(type),club=['trollclub','mace','morningstar'].includes(type),flail=type==='flail';
+  g.save();g.translate(d.x,d.y);g.rotate(-.6+((d.id%5)-2)*.12);
+  // One cheap canvas silhouette per drop, no animation sprites or new textures.
+  g.lineCap='round';g.lineJoin='round';g.strokeStyle='#30291d';g.lineWidth=5;
+  g.beginPath();g.moveTo(0,15);g.lineTo(0,pole?-15:-7);g.stroke();
+  g.strokeStyle='#956c43';g.lineWidth=pole?2.8:3.6;g.stroke();
+  g.fillStyle='#b2c3c4';g.strokeStyle='#40565a';g.lineWidth=1.2;
+  g.beginPath();
+  if(type==='glaive'){g.moveTo(-2,-15);g.quadraticCurveTo(-10,-23,-7,-30);g.quadraticCurveTo(0,-28,8,-17);g.lineTo(3,-6);g.lineTo(2,-17);g.closePath()}
+  else if(pole){g.moveTo(0,-30);g.lineTo(type==='halberd'?-8:-4,-18);g.lineTo(-3,-12);g.lineTo(0,-8);g.lineTo(4,-17);g.closePath()}
+  else if(axe){g.moveTo(-2,-9);g.quadraticCurveTo(-17,-23,-15,-4);g.lineTo(-10,2);g.lineTo(-2,-2);g.lineTo(2,-8);g.closePath()}
+  else if(hammer){g.rect(-12,-12,24,8)}
+  else if(club){g.ellipse(0,-12,type==='trollclub'?6:8,type==='trollclub'?10:7,0,0,Math.PI*2)}
+  else if(flail){g.moveTo(0,-7);g.lineTo(-6,-19);g.lineTo(-11,-17);g.lineTo(-8,-10);g.closePath()}
+  else{const narrow=['rapier','dagger'].includes(type);g.moveTo(0,narrow?-22:-28);g.lineTo(narrow?-2:-5,-12);g.lineTo(-4,-6);g.lineTo(4,-6);g.lineTo(narrow?2:5,-12);g.closePath()}
+  g.fill();g.stroke();
+  if(!pole&&!axe&&!hammer&&!club&&!flail){g.strokeStyle='#d1af74';g.lineWidth=2;g.beginPath();g.moveTo(-8,-5);g.lineTo(8,-5);g.stroke()}
+  // Sparse deterministic glint, no gradients, shadows or extra draw calls off-screen.
+  if(Math.sin(light*.003+(d.id%23)*1.9)>.88){
+   const tipY=pole?-28:-21;g.strokeStyle='#fff8d8';g.lineWidth=1.3;g.beginPath();g.moveTo(-4,tipY);g.lineTo(4,tipY);g.moveTo(0,tipY-4);g.lineTo(0,tipY+4);g.stroke()
+  }
+  g.restore();
+  if(me&&(me.x-d.x)**2+(me.y-d.y)**2<155**2){g.save();g.textAlign='center';g.font='bold 10px system-ui';g.lineWidth=2.5;g.strokeStyle='#142421';g.fillStyle='#fbe4a9';g.strokeText(arenaGroundName(type),d.x,d.y-35);g.fillText(arenaGroundName(type),d.x,d.y-35);g.restore()}
+ }
 }
 function requestArenaSwap(){
  if(!N.me||N.me.hp<=0||N.me.knocked||!N.me.secondaryWeapon||N.phase!=='running'||N.paused||N.choice||N.soloChoice||LAB_PAUSE.paused||!el('ns158Menu')?.hidden)return false;
@@ -1785,7 +1836,7 @@ function refreshArenaRun(){
  const run=el('ns195Run'),trade=el('ns195Trade'),quest=el('ns195Quest');if(!run||!trade||!quest)return;
  const e=N.explore,p=N.me,allowed=!!(e&&p&&(N.solo||N.exploreSupported)&&N.phase==='running');
  run.hidden=!allowed;if(!allowed){trade.hidden=true;quest.hidden=true;return}syncArenaAccount();
- run.title='Ključevi za kovnicu · dijamanti · trofeji';run.textContent='🔑 '+(p.arenaKeys||0)+' · ◇ '+(p.arenaShards||0)+' · 🏆 '+(e.invalid?'EDITOR':(arenaRunMask(e).toString(2).match(/1/g)||[]).length+'/12')+(rescueVisible()?' · '+(N.rescue.phase===1?'⛓':(N.rescue.phase===2||N.rescue.companion)?'🛡 '+N.rescue.hp+' HP':N.rescue.phase===3?'✓':'✕'):'');
+ run.title='Kovnica (najviše 1 ključ) · dijamanti · trofeji';run.textContent='🔑 '+(p.arenaKeys||0)+' · ◇ '+(p.arenaShards||0)+' · 🏆 '+(e.invalid?'EDITOR':(arenaRunMask(e).toString(2).match(/1/g)||[]).length+'/12')+(rescueVisible()?' · '+(N.rescue.phase===1?'⛓':(N.rescue.phase===2||N.rescue.companion)?'🛡 '+N.rescue.hp+' HP':N.rescue.phase===3?'✓':'✕'):'');
  const t=N.solo?N.soloTick:N.tick;
  const near=(!N.expedition?.id&&!N.paused&&!LAB_PAUSE.paused&&!N.choice&&!N.soloChoice&&el('ns158Menu')?.hidden!==false&&el('ns192MapPanel')?.hidden!==false&&(N.solo?!LAB.enabled:!LAB_REMOTE?.enabled))?arenaTradeNear(e,p):null;
  if(near?.type!=='guild'){if(FORGE_SOLO_HOLD)FORGE_SOLO_HOLD=false;FORGE_SHOP_OPEN=false}
@@ -1869,7 +1920,7 @@ function drawArenaExplore(g,view){
 function applyArenaExplorePacket(v){
  if(!N.exploreSupported||!v||!Array.isArray(v.stats)||!Array.isArray(v.drops)||!Array.isArray(v.landmarks))return;
  const [kills,trolls,worms,chests,revives,wave,invalid]=v.stats;
- N.explore={field:v.field?fieldObjectiveRestore(v.field):null,vow:['blood','harvest','putnik'].includes(v.vow)?v.vow:'',kills,trolls,worms,chests,revives,wave,invalid:!!invalid,landmarks:v.landmarks.filter(o=>o&&['guild','market','relic'].includes(o.type)&&[o.x,o.y,o.r].every(Number.isFinite)).slice(0,8),drops:v.drops.filter(d=>Array.isArray(d)&&d.length===4&&d.every(Number.isFinite)).slice(0,24).map(d=>({id:d[0],type:d[1]===0?'key':'shard',x:d[2]/10,y:d[3]/10}))};
+ N.explore={forgeKeyIssued:!!v.forgeKeyIssued,field:v.field?fieldObjectiveRestore(v.field):null,vow:['blood','harvest','putnik'].includes(v.vow)?v.vow:'',kills,trolls,worms,chests,revives,wave,invalid:!!invalid,landmarks:v.landmarks.filter(o=>o&&['guild','market','relic'].includes(o.type)&&[o.x,o.y,o.r].every(Number.isFinite)).slice(0,8),drops:v.drops.filter(d=>Array.isArray(d)&&d.length===4&&d.every(Number.isFinite)).slice(0,24).map(d=>({id:d[0],type:d[1]===0?'key':'shard',x:d[2]/10,y:d[3]/10}))};
 }
 
 function applyRule(v){if(!N.ruleSupported||!Array.isArray(v)||!['normal','night','rush','campaign','defense'].includes(v[0])||!Number.isFinite(v[1])||!Array.isArray(v[3]))return;N.rule={mode:v[0],elapsed:v[1],victory:v[2]===1,towers:v[3].filter(t=>Array.isArray(t)&&t.length===4&&t.every(Number.isFinite)).slice(0,3).map(t=>({id:t[0],x:t[1],y:t[2],hp:t[3]})),stage:Math.max(0,Math.min(3,Number(v[4])||0)),cleared:Number(v[5])||0}}
@@ -3204,7 +3255,7 @@ function drawArenaDirections(g,w,h,zoom,me){
 function arenaPickupLabels(previous,current,solo){
  if(!previous||!current)return [];
  const out=[],keys=current.keys-previous.keys,shards=current.shards-previous.shards;
- if(keys>0)out.push('🔑 +' + keys + ' KLJUČ ZA KOVNICU');
+ if(keys>0)out.push(solo?'🔑 KLJUČ STARE KOVNICE · 1 PO PARTIJI':'🔑 TIM JE DOBIO KLJUČ STARE KOVNICE');
  if(shards>0)out.push('◇ +' + shards + ' DIJAMANT');
  if(current.key&&!previous.key)out.push(solo?'🔑 KLJUČ TROLA · OTVARA TEMPLE':'🔑 TIM JE POKUPIO KLJUČ TROLA · TEMPLE');
  if(current.rope&&!previous.rope)out.push(solo?'KANAP NABAVLJEN · OTVARA PEĆINU':'TIM JE NABAVIO KANAP · PEĆINA OTKLJUČANA');
@@ -3781,7 +3832,7 @@ function frame(now){
  g.stroke();
  }
  drawExp(g,visible);drawRuleTowers(g,visible);drawDefenseSites(g,visible);drawDepthSortedWorld(g,now,dt,visible);drawMapPings(g,visible,now);
- drawArenaXpCrystals(g,now,visible);drawArenaWeaponLoot(g,visible);drawArenaFieldKits(g,visible);drawArenaWoodFx(g,visible,now);drawArenaExplore(g,visible);drawFieldObjectives(g,visible);drawArenaRescue(g,visible,now);drawArenaAcid(g,now,visible);drawArenaHeavyWarnings(g,visible);
+ drawArenaXpCrystals(g,now,visible);drawArenaWeaponLoot(g,visible,now);drawArenaFieldKits(g,visible);drawArenaWoodFx(g,visible,now);drawArenaExplore(g,visible);drawFieldObjectives(g,visible);drawArenaRescue(g,visible,now);drawArenaAcid(g,now,visible);drawArenaHeavyWarnings(g,visible);
  drawLabThings(g,now,visible);drawArenaMagic(g,now,visible);drawArenaCombatFx(g,now,visible);
  // Grouped horde steps. One sound per nearby crowd per 720ms, not 80 voices.
  if(N.visibleMobs>1&&N.me&&now-N.hordeStepAt>=720){
