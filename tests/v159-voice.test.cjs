@@ -17,7 +17,7 @@ assert.match(voice,/voice.*relay|server-relayed/i);
 assert.match(voice,/socket\.bufferedAmount>6000/);
 assert.match(voice,/lastPacketAt/);
 assert.match(voice,/if\(p\.next<now\|\|p\.next>now\+MAX_BUFFER\)/);
-assert.match(voice,/return \.16\+\.84/);
+assert.match(voice,/return session&&testSeat\(id\)\?\.86:0/);
 assert.match(voice,/if\(document.hidden\)\{stopMic\(\);closeSocket\(\)\}/);
 assert.doesNotMatch(voice,/localStorage|coopXP|ns132SendMotion|sendSnapshot|performAttack/);
 console.log('V159 FRONTEND PASS: optional private mic, voice-only socket, no XP/legacy/game packets, 6-seat audio, positional floor, bitrate and lifecycle guards');

@@ -98,12 +98,8 @@ function stopMic(){
  redraw();
 }
 function distanceGain(id){
- const get=session?.position;
- if(typeof get!=='function')return .48;
- const a=get(session.id),b=get(id);
- if(!a||!b||!Number.isFinite(a.x)||!Number.isFinite(a.y)||!Number.isFinite(b.x)||!Number.isFinite(b.y))return .48;
- if(a.zone&&b.zone&&a.zone!==b.zone)return session?.classic?.72:.16;const d=Math.hypot(a.x-b.x,a.y-b.y);
- return .16+.84*Math.pow(Math.max(0,1-Math.min(1500,d)/1500),1.5);
+ // V251: everybody in the same room is heard at a constant level across zones and distances.
+ return session&&testSeat(id)?.86:0;
 }
 function playback(packet){
  if(!session||document.hidden||!ready||packet.length<121)return;
