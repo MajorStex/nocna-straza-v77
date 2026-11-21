@@ -35,9 +35,10 @@ for(let attempt=1;attempt<=16;attempt++){
    if(found!==expected[file])throw Error(file+' not deployed: '+found.slice(0,12)+' != '+expected[file].slice(0,12));
    return [file,found.slice(0,12)];
   }));
-  const backend=await fetch(relay+'health?ui=170-'+attempt,{signal:AbortSignal.timeout(16000)}).then(r=>r.json());
+  const backend=await fetch(relay+'health?ui=249-'+attempt,{signal:AbortSignal.timeout(16000)}).then(r=>r.json());
   if(backend.ok!==true||backend.arenaBuild!==168||backend.arenaXp!==true||backend.arenaWorld?.w!==4200||backend.arenaWorld?.h!==4200||backend.arenaRelease!==expectedRelay)
     throw Error('Production relay is not the expected compatible release V'+expectedRelay+': '+JSON.stringify(backend));
+  if(backend.lateJoinBuild<249||backend.hostAlias!==true||backend.waitlistNextRound!==true||backend.soloArena!==true)throw Error('Production relay lacks V249 waiting-host migration support');
   if(backend.arenaQa?.ok!==true||backend.arenaQa?.suites!==13||!/^[a-f0-9]{40}$/i.test(backend.arenaQa?.commit||''))throw Error('Production relay full QA proof missing');
   console.log('LIVE VERIFIED: SAME PERMANENT GAME WORKER · EXACT HTML + ASSET SHA256 MATCH · RELAY V'+expectedRelay+' QA 13/13 '+JSON.stringify(Object.fromEntries(checks)));
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
