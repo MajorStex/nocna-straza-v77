@@ -45,7 +45,8 @@ ck(/const ARENA_GROUND_WEAPON_NAMES=Object\.freeze/.test(client)&&/glaive:'GLEJV
 ck(!/g\.fillText\(d\.weapon,0,-16\)/.test(client),'ambiguous yellow-diamond drop removed');
 ck(/function drawArenaWeaponLoot\(g,view,now\)/.test(client)&&/Math\.sin\(light\*\.003/.test(client),'lightweight deterministic glint, not a per-frame image');
 ck(/ns251LootTitle/.test(client)&&/ns251Up/.test(client)&&/ns251Down/.test(client),'comparison actually wired into UI and styles');
-ck(/<title>Night Watch v251\b/.test(html)&&html.includes('v140-net-mode.js?v=251&amp;release=251'),'release increments and busts mobile cache');
+const release=Number(html.match(/<title>Night Watch v(\d+)\b/)?.[1]);
+ck(release>=251&&html.includes('v140-net-mode.js?v='+release+'&amp;release='+release),'release increments and busts mobile cache');
 const start=client.indexOf('// V241 exact original Classic cave coordinates');
 const end=client.indexOf('function expWorld(base,id,layout=0){',start);
 ck(start>0&&end>start,'shared three cave layouts present');
