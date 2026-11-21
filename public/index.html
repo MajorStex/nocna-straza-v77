@@ -1345,7 +1345,7 @@ function ns165StartClassicVoice(){
   }
  });
 }
-const NET={joinRetryCount:0,joinRetryTimer:null,lastConnectError:'',hostId:'p1',migrationTarget:null,migrationEpoch:0,profiles:new Map(),heroLooks:new Map(),role:'',phase:'idle',peer:null,conn:null,clients:new Map(),waitingPeers:new Map(),waitingReservations:new Map(),waitingForNextRound:false,waitingHostPeer:'',hostAliasPeer:null,hostAliasAttempt:0,kickedIdentities:new Set(),remoteInputs:new Map(),pendingOffers:new Map(),readyPlayers:new Map(),worldReadyPlayers:new Map(),lobbyWaiting:[],startAcks:new Map(),localReady:false,worldReady:false,roster:[],localId:'p1',code:'',lastSnapshot:0,lastInput:0,hostProps:null,justJoined:false,round:0,snapshotSeq:0,lastSnapSeq:0,lastFxId:0,viewTarget:null,lastRoundText:'',spectateTargets:new Map(),snapshotStats:{packets:0,bytes:0}};
+const NET={joinRetryCount:0,joinRetryTimer:null,lastConnectError:'',hostId:'p1',migrationTarget:null,migrationEpoch:0,profiles:new Map(),heroLooks:new Map(),role:'',phase:'idle',peer:null,conn:null,clients:new Map(),waitingPeers:new Map(),waitingReservations:new Map(),waitingForNextRound:false,waitingHostPeer:'',ns251Spectator:null,ns251StartAt:0,hostAliasPeer:null,hostAliasAttempt:0,kickedIdentities:new Set(),remoteInputs:new Map(),pendingOffers:new Map(),readyPlayers:new Map(),worldReadyPlayers:new Map(),lobbyWaiting:[],startAcks:new Map(),localReady:false,worldReady:false,roster:[],localId:'p1',code:'',lastSnapshot:0,lastInput:0,hostProps:null,justJoined:false,round:0,snapshotSeq:0,lastSnapSeq:0,lastFxId:0,viewTarget:null,lastRoundText:'',spectateTargets:new Map(),snapshotStats:{packets:0,bytes:0}};
 // v44 connection diagnostics. Uses monotonic clocks for RTT; measured, not invented latency.
 const NETLAB=(()=>{
  const stats=new Map(),pending=new Map(),tokens=new Map();
@@ -1354,7 +1354,7 @@ const NETLAB=(()=>{
  function peer(id){if(!stats.has(id))stats.set(id,{rtt:null,lastPong:0,lastSnap:0,probeSent:0,probeLost:0,sent:0,dropped:0,received:0});return stats.get(id)}
  function generateToken(){const a=new Uint8Array(24);crypto.getRandomValues(a);return Array.from(a,b=>b.toString(16).padStart(2,'0')).join('')}
  function reserve(id){const x={token:generateToken(),until:Infinity,round:0};tokens.set(id,x);return x.token}
- function markDisconnect(id){const x=tokens.get(id);if(x)x.until=t()+(NET.phase==='lobby'?300000:180000);const p=peer(id);p.lastPong=0;}
+ function markDisconnect(id){const x=tokens.get(id);if(x)x.until=t()+(NET.phase==='lobby'?300000:120000);const p=peer(id);p.lastPong=0;}
  function findResume(token,round){if(typeof token!=='string'||token.length!==48||!Number.isInteger(round)||round!==NET.round)return null;for(const [id,x] of tokens){if(x.token===token&&t()<x.until&&G.players.some(p=>p.id===id)){x.until=Infinity;return id}}return null}
  function clear(){stats.clear();pending.clear();tokens.clear();counter=0;lastPaint=0;lastRequest=0;lastRetry=0;retryCount=0;reconnecting=false;NET.rejoinToken='';options.delay=0;options.loss=0;const d=document.getElementById('nsNetDelay'),l=document.getElementById('nsNetLoss');if(d)d.value='0';if(l)l.value='0';document.getElementById('nsNetLabDock')?.classList.add('hidden');document.getElementById('nsNetLabPanel')?.classList.add('hidden')}
  function emit(c,data){if(!c?.open)return false;try{c.send(data);return true}catch{return false}}
@@ -7274,7 +7274,7 @@ function closeNet(){
  NS99_TEAM.reset();if(NET.role==='host')NS92_DIR.publish(false,true);NS92_DIR.stop();NS76CHAT.reset();coopVoiceReset();window.NS165_CLASSIC_VOICE?.leave?.();NETMIG.reset();NETLAB.clear();NET.sessionToken=null;NET.lastEarned=null;clearTimeout(NET.joinRetryTimer);NET.joinRetryTimer=null;NET.joinRetryCount=0;NET.lastConnectError='';const clients=[...NET.clients.values(),...NET.waitingPeers.values().map(p=>p.conn)],connection=NET.conn,peer=NET.peer,alias=NET.hostAliasPeer;NET.hostAliasPeer=null;NET.hostAliasAttempt++;
  // Reset role BEFORE disconnect events fire to avoid a recursive menu change.
  NET.role='';NET.phase='idle';NET.hostId='p1';NET.migrationTarget=null;NET.migrationEpoch=0;NET.round=0;NET.lastRoundText='';NS97_POST.clear();NET.peer=null;NET.conn=null;NET.localId='p1';
- NET.clients.clear();NET.waitingPeers.clear();NET.waitingReservations.clear();NET.waitingForNextRound=false;NET.waitingHostPeer='';NET.remoteInputs.clear();NET.pendingOffers.clear();NET.profiles.clear();NET.heroLooks.clear();
+ NET.clients.clear();NET.waitingPeers.clear();NET.waitingReservations.clear();NET.waitingForNextRound=false;NET.waitingHostPeer='';NET.ns251Spectator=null;NET.ns251StartAt=0;NET.remoteInputs.clear();NET.pendingOffers.clear();NET.profiles.clear();NET.heroLooks.clear();
  NET.readyPlayers.clear();NET.worldReadyPlayers.clear();NET.lobbyWaiting=[];NET.startAcks.clear();NET.kickedIdentities.clear();NET.localReady=false;NET.worldReady=false;NET.roster=[];NET.hostProps=null;NET.code='';
  for(const c of clients)try{c.close()}catch{}
  try{connection?.close()}catch{};try{peer?.destroy()}catch{};try{alias?.destroy()}catch{}
@@ -7285,16 +7285,16 @@ function closeNet(){
    A transient background/suspended socket is NEVER an explicit disconnected player. */
 const NS155_LOBBY=(()=>{
  let handoff=null,lossTimer=null,promoting=false;
- const candidates=()=>{const a=NET.role==='host'?currentLobbyRoster():NET.roster;
+ const candidates=()=>{const a=NET.role==='host'?currentLobbyRoster().map(p=>({...p,inGame:NET.clients.has(p.id)})).concat([...NET.waitingPeers].map(([id,e])=>({id,inGame:false,name:e.name}))):NET.roster;
   return (Array.isArray(a)?a:[]).filter(p=>/^p[1-6]$/.test(p.id)&&p.id!==NET.hostId)
-   .map(p=>p.id).sort((a,b)=>+a.slice(1)-+b.slice(1));};
+   .sort((a,b)=>Number(b.inGame===true)-Number(a.inGame===true)||Number(a.id.slice(1))-Number(b.id.slice(1))).map(p=>p.id);};
  function prepareLeave(){
   if(NET.role!=='host'||NET.phase!=='lobby')return false;
-  const next=candidates().find(id=>NET.clients.get(id)?.open);
+  const next=candidates().find(id=>NET.clients.get(id)?.open||NET.waitingPeers.get(id)?.conn?.open);
   if(!next)return false;
   const data={t:'ns155LobbyTransfer',code:NET.code,next,mode:selectedMode,
    difficulty:NSX.opt.difficulty,reason:'host_left'};
-  for(const c of NET.clients.values())if(c?.open)try{c.send(data)}catch{}
+  for(const c of [...NET.clients.values(),...[...NET.waitingPeers.values()].map(p=>p.conn)])if(c?.open)try{c.send(data)}catch{}
   // Let the ordered relay transport flush before releasing ns30-room-id.
   setTimeout(()=>{if(NET.role==='host'&&NET.phase==='lobby')closeNet()},600);
   return true;
@@ -7307,8 +7307,8 @@ const NS155_LOBBY=(()=>{
   const oldPeer=NET.peer,oldConn=NET.conn;
   if(oldConn)oldConn._nsIntentionalRetry=true;
   NET.conn=null;clearTimeout(NET.joinRetryTimer);NET.joinRetryTimer=null;
-  NET.role='host';NET.phase='connecting';NET.hostId=id;NET.localReady=true;NET.worldReady=true;
-  NET.readyPlayers.clear();NET.readyPlayers.set(id,true);
+  NET.role='host';NET.phase='connecting';NET.hostId=id;NET.waitingForNextRound=false;NET.localReady=false;NET.worldReady=true;
+  NET.readyPlayers.clear();NET.readyPlayers.set(id,false);
   NET.worldReadyPlayers.clear();NET.clients.clear();NET.profiles.clear();
   NET.remoteInputs.clear();NET.rejoinToken='';NET.roster=[];NET.lobbyWaiting=[];
   NET.startAcks.clear();NET.pendingOffers.clear();NETLAB.clear();
@@ -7329,7 +7329,7 @@ const NS155_LOBBY=(()=>{
    peer.on('open',()=>{
     if(NET.role!=='host'||NET.peer!==peer)return;
     promoting=false;handoff=null;
-    NET.phase='lobby';NET.readyPlayers.set(id,true);
+    NET.phase='lobby';NET.readyPlayers.set(id,false);
     NS92_DIR.publish(true);showLobbyUI();broadcastLobby();ns165StartClassicVoice();
     netStatus('✓ POSTAO SI DOMAĆIN · kod '+code+' · ostali ulaze u istu sobu.');
    });
@@ -7450,10 +7450,10 @@ function renderLobby(){NSX&&NSX.opt&&document.getElementById('nsLobbyRole')&&(do
  const mine=NET.role==='host'?NET.localReady:NET.localReady;
  $('lobbyReadyBtn').textContent=NET.waitingForNextRound?'⌛ SLEDEĆA RUNDA':mine?'✓ SPREMAN SI · OTKAŽI':'○ OZNAČI DA SI SPREMAN';
  $('lobbyReadyBtn').classList.toggle('isReady',!!mine);$('lobbyReadyBtn').disabled=NET.waitingForNextRound||(NET.role==='guest'&&!NET.worldReady);
- const haveGuest=roster.length>=2,chosen=NET.role==='host'?ns249ReadyRoster():roster.filter(p=>p.ready),soloStart=NET.role==='host'&&chosen.length===1,allSynced=NET.role==='host'?chosen.slice(1).every(p=>NET.worldReadyPlayers.get(p.id)):NET.worldReady,allReady=NET.role==='host'&&returning.length===0&&chosen.length>=1&&allSynced;
- $('lobbyStartBtn').disabled=!allReady||NET.role!=='host';
+ const haveGuest=roster.length>=2,chosen=NET.role==='host'?ns249ReadyRoster():roster.filter(p=>p.ready),soloStart=NET.role==='host'&&chosen.length===1,allSynced=NET.role==='host'?chosen.slice(1).every(p=>NET.worldReadyPlayers.get(p.id)):NET.worldReady,hostReady=NET.role==='host'?NET.localReady:roster.some(p=>p.id===NET.hostId&&p.ready),allReady=NET.phase==='lobby'&&!NET.waitingForNextRound&&returning.length===0&&chosen.length>=1&&hostReady&&allSynced&&!!mine;
+ $('lobbyStartBtn').disabled=!allReady;
  $('lobbyStartBtn').textContent=soloStart?'▶ START SOLO · SOBA OTVORENA':returning.length?'↻ ČEKAM POVRATAK IGRAČA':allReady?'▶ START '+chosen.length+' · '+(roster.length-chosen.length)+' ČEKA':`▶ ČEKAM SPREMNOST (${roster.filter(p=>p.ready).length}/${roster.length})`;
- const force=$('lobbyForceBtn');if(force){force.classList.toggle('hidden',NET.role!=='host');force.disabled=NET.role!=='host'||!haveGuest||!allSynced;force.textContent=haveGuest&&allSynced?'⚡ FORCE START · BEZ READY':'⚡ FORCE START · ČEKAM MAPU'}
+ const force=$('lobbyForceBtn');if(force){force.classList.add('hidden');force.disabled=true;force.textContent='Svi učesnici moraju biti READY'}
  $('lobbyHint').textContent=returning.length?'Čuvamo mesto do 5 minuta. Igra kreće kada se igrač vrati i svi budu Ready.':!haveGuest?'Pošalji kod drugaru. Biće spreman automatski kada učita mapu.':!allSynced?'Sinhronizujem mapu sa ostalim igračima. Igra još ne može da počne.':allReady?'Spremni igrači kreću u borbu; ostali čekaju u Village-u.':'Sačekajte da svi potvrde SPREMAN. Igra još nije počela.';if(NET.waitingForNextRound)$('lobbyHint').textContent='⚔ RUNDA U TOKU · ČEKAŠ SLEDEĆU. Možeš da šetaš po Village-u. Ne ulaziš u već započetu borbu.';if(NET.lastRoundText&&!allReady&&!NET.waitingForNextRound)$('lobbyHint').textContent=NET.lastRoundText+' '+$('lobbyHint').textContent;NS96_INVITES.render();NS97_POST.render();
 }
 function ns106Kick(id){if(NET.role!=='host'||!/^p[2-6]$/.test(String(id)))return false;
@@ -7463,42 +7463,9 @@ function ns106Kick(id){if(NET.role!=='host'||!/^p[2-6]$/.test(String(id)))return
  NET.clients.delete(id);NET.remoteInputs.delete(id);NET.readyPlayers.delete(id);NET.worldReadyPlayers.delete(id);NET.startAcks.delete(id);NET.pendingOffers.delete(id);NET.profiles.delete(id);NETLAB.tokens.delete(id);NET.spectateTargets.delete(id);
  NS99_TEAM.peerLeft(id);G.players=G.players.filter(p=>p.id!==id);
  try{c.close()}catch{}if(NET.phase==='lobby')broadcastLobby();netStatus(lang('Player removed.','Igrač je izbačen.'));return true;}
-let lobbyAutoStartTimer=null,lobbyAutoStartPendingKey='',lobbyAutoStartKey='';
-function scheduleLobbyAutoStart(){
- // Only the real host may start, and only after every connected peer has
- // completed world sync and explicitly confirmed READY. Never start during
- // a post-match vote, which has its own rematch protocol.
- const canHost=NET.role==='host'&&NET.phase==='lobby'&&!NS97_POST.active&&!window.NS177_WORKSHOP?.blocksStart;
- const roster=canHost?currentLobbyRoster():[];
- const chosen=canHost?ns249ReadyRoster():[];
- const ready=canHost&&NET.localReady&&chosen.length>=2&&lobbyPendingReturn().length===0&&
-  chosen.slice(1).every(p=>NET.worldReadyPlayers.get(p.id))&&
-  (selectedMode!=='arena140'||chosen.every(p=>Number(p.level)>=NS140_TEMP_UNLOCK_LEVEL));
- if(!ready){
-  if(lobbyAutoStartTimer)clearTimeout(lobbyAutoStartTimer);
-  lobbyAutoStartTimer=null;lobbyAutoStartPendingKey='';
-  if(canHost)lobbyAutoStartKey='';
-  return;
- }
- if(selectedMode==='arena140'&&window.NS140_ARENA?.busy)return;
- const key=[NET.code,NET.round,selectedMode,...chosen.map(p=>p.id)].join('|');
- if(key===lobbyAutoStartKey||key===lobbyAutoStartPendingKey)return;
- if(lobbyAutoStartTimer)clearTimeout(lobbyAutoStartTimer);
- lobbyAutoStartPendingKey=key;
- lobbyAutoStartTimer=setTimeout(()=>{
-  lobbyAutoStartTimer=null;lobbyAutoStartPendingKey='';
-  if(NET.role!=='host'||NET.phase!=='lobby'||NS97_POST.active)return;
-  const latest=currentLobbyRoster();
-  const nowReady=ns249ReadyRoster();
-   if(!NET.localReady||nowReady.length<2||lobbyPendingReturn().length>0||
-      !nowReady.slice(1).every(p=>NET.worldReadyPlayers.get(p.id))||
-      [NET.code,NET.round,selectedMode,...nowReady.map(p=>p.id)].join('|')!==key)return;
-  if(selectedMode==='arena140'&&
-     (window.NS140_ARENA?.busy||nowReady.some(p=>Number(p.level)<NS140_TEMP_UNLOCK_LEVEL)))return;
-  lobbyAutoStartKey=key;
-  startLobbyMatch();
- },650);
-}
+/* V251: READY alone never launches a round, a READY participant must tap START. */
+let lobbyAutoStartTimer=null;
+function scheduleLobbyAutoStart(){if(lobbyAutoStartTimer)clearTimeout(lobbyAutoStartTimer);lobbyAutoStartTimer=null;}
 function broadcastLobby(){
  if(NET.role!=='host'||NET.phase!=='lobby')return;
  NS92_DIR.publish();
@@ -7651,6 +7618,15 @@ function ns248Presence(kind,id,name){
  for(const v of NET.waitingPeers.values())if(v.conn?.open)try{v.conn.send(packet)}catch{}
 }
 let ns248QueueAt=0,ns248ChatSeq=0;
+/* V251: One READY participant can explicitly request a round; host still validates authenticated sender. */
+function ns251RequestStart(){
+ if(NET.phase!=='lobby'||NET.waitingForNextRound||!NET.localReady)return false;
+ if(NET.role==='host')return startLobbyMatch();
+ if(NET.role!=='guest'||!NET.conn?.open||!NET.worldReady||!NET.roster.some(p=>p.id===NET.hostId&&p.ready))return false;
+ const now=Date.now();if(now-(NET.ns251StartAt||0)<1500)return false;
+ NET.ns251StartAt=now;NET.conn.send({t:'ns251StartRequest',round:NET.round});
+ netStatus('START poslat domaćinu · čekam potvrdu.');return true;
+}
 function ns248QueueStatus(force=false){
  if(NET.role!=='host'||!ns249MatchRunning()||!NET.waitingPeers.size)return;
  if(!force&&Date.now()-ns248QueueAt<12000)return; // Reliable transport: event-driven plus low-frequency resync.
@@ -7665,7 +7641,7 @@ function ns248QueueStatus(force=false){
  for(const e of NET.waitingPeers.values())if(e.conn?.open)try{e.conn.send(msg)}catch{}
 }
 function startLobbyMatch(){
- if(NET.role!=='host'||NET.phase!=='lobby')return false;
+ if(NET.role!=='host'||NET.phase!=='lobby'||NET.localReady===false)return false;
  if(window.NS177_WORKSHOP?.blocksStart){NET.forceRequest=false;netStatus('Zatvori kreativnu radionicu pre početka partije.');return false}
  if(NS97_POST.active&&!NET.ns97Results.startAt)return false;
  const roster=ns249ReadyRoster();
@@ -8027,6 +8003,11 @@ function setupConnection(c){
     if(data.t==='ready'){
      NET.readyPlayers.set(assigned,data.ready===true);broadcastLobby();return;
     }
+    if(data.t==='ns251StartRequest'){
+     const now=Date.now();
+     if(NET.readyPlayers.get(assigned)===true&&NET.localReady===true&&now-(NET.ns251StartAt||0)>=1500){NET.ns251StartAt=now;startLobbyMatch()}
+     return;
+    }
    }
    if(NET.phase==='playing'&&data.t==='resumeHello'&&!assigned){
     const identity=/^[a-f0-9]{48}$/.test(String(data.identity||''))?data.identity:'';
@@ -8113,7 +8094,7 @@ function setupConnection(c){
    }
    if(data.t==='welcome'){
     if(NET.waitingForNextRound&&data.waiting!==true&&NET.phase==='lobby'){
-     NET.waitingForNextRound=false;NET.waitingHostPeer='';NET.worldReady=false;NET.localReady=false;worldReceive=null;
+     NET.waitingForNextRound=false;NET.waitingHostPeer='';NET.ns251Spectator=null;NET.ns251StartAt=0;NET.worldReady=false;NET.localReady=false;worldReceive=null;
      netStatus('Runda je završena · sada sinhronizujem mapu za sledeći meč.');
     }
     if(data.v!==107){NET.joinRetryCount=4;netStatus('RAZLIČITE VERZIJE: oba telefona moraju otvoriti Noćnu Stražu V108.');$('retryJoinBtn').classList.remove('hidden');return;}
@@ -8515,8 +8496,8 @@ $('closeCoop').onclick=()=>{if(NET.role||NET.phase!=='idle')leaveLobby();else $(
 $('lobbyExitBtn').onclick=leaveLobby;
 $('lobbyHeroSelect').onchange=e=>{if(!applyHeroProfile(e.target.value))return;loadHeroTracks();if(NET.role==='guest'&&NET.conn?.open)NET.conn.send({t:'profile',...localMPProfile()});if(NET.role==='host')broadcastLobby();renderLobby()};
 $('lobbyModeSelect').onchange=e=>{if(NET.role!=='host')return;const next=e.target.value;if(next==='night'&&currentProfileLevel()<3||next==='rush'&&currentProfileLevel()<8||next==='arena140'&&currentProfileLevel()<NS140_TEMP_UNLOCK_LEVEL){toast('Režim je zaključan na tvom opštem nivou');e.target.value=selectedMode;return}selectedMode=next;broadcastLobby();};
-$('lobbyReadyBtn').onclick=setMyReady;$('lobbyForceBtn').onclick=()=>{NET.forceRequest=true;startLobbyMatch()};$('coopForgeToggle').onclick=()=>{$('coopForge').classList.toggle('hidden');renderCoopForge()};
-$('lobbyStartBtn').onclick=startLobbyMatch;
+$('lobbyReadyBtn').onclick=setMyReady;$('lobbyForceBtn').onclick=()=>{};$('coopForgeToggle').onclick=()=>{$('coopForge').classList.toggle('hidden');renderCoopForge()};
+$('lobbyStartBtn').onclick=ns251RequestStart;
 $('ns62ShareRoomCode').onclick=async()=>{
  const code=String(NET.code||$('roomCode').textContent||'').trim().toUpperCase();
  if(!/^[A-HJ-NP-Z2-9]{6}$/.test(code)){toast('Prvo napravi sobu.');return;}
