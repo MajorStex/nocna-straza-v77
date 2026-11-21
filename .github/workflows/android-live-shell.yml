@@ -1,0 +1,63 @@
+name: Android install-once Noćna straža APK
+on:
+  push:
+    branches: [feature/android-live-shell-v1]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-live-shell.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Check Android shell invariants
+        shell: bash
+        run: |
+          grep -q 'nocna-straza-v77.stefanstevic1996.workers.dev' android/app/src/main/java/rs/nocnastraza/live/MainActivity.java
+          grep -q 'appendQueryParameter("launch"' android/app/src/main/java/rs/nocnastraza/live/MainActivity.java
+          grep -q 'PermissionRequest.RESOURCE_AUDIO_CAPTURE' android/app/src/main/java/rs/nocnastraza/live/MainActivity.java
+          grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
+          test "$(grep -c '<activity' android/app/src/main/AndroidManifest.xml)" -eq 1
+      - name: Build Android APK
+        working-directory: android
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+      - name: Publish APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nocna-straza-live-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Verify APK and copy to direct-download filename
+        shell: bash
+        run: |
+          test -s android/app/build/outputs/apk/debug/app-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk nocna-straza-android.apk
+          sha256sum nocna-straza-android.apk
+      - name: Publish directly downloadable APK as GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          TAG="nocna-straza-android-shell-v1"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" nocna-straza-android.apk --clobber
+          else
+            gh release create "$TAG" nocna-straza-android.apk \
+              --target "$GITHUB_SHA" \
+              --title "Noćna straža — Android ikonica (instalira se jednom)" \
+              --notes "Instalira se jednom. Učitava najnoviji HTML sa stalnog Cloudflare linka na sledećem pokretanju; dok je partija aktivna ne radi automatsko osvežavanje. Ovo je debug-potpisan WebView APK; Google popup prijava može biti ograničena. Email prijava ostaje dostupna."
+          fi
