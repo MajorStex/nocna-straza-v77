@@ -107,6 +107,8 @@ jobs:
         run: node tests/v248-live-waiting-room.test.cjs
       - name: V249 session partition, waitlist migration, shared voice and host alias regression
         run: node tests/v249-session-partition.test.cjs
+      - name: V250 authoritative Arena end and safe early host exit
+        run: node tests/v250-safe-arena-exit.test.cjs
       - name: Verify portrait lobby width at 320/360/393/412px on actual Chromium
         run: |
           npm install --no-save --no-package-lock playwright-core@1.58.2
