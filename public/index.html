@@ -6750,6 +6750,109 @@ $('exportBtn').onclick=exportData;$('importBtn').onclick=()=>$('importFile').cli
 // v2.9 — opt-in P2P friends prototype. No server authentication or offline storage.
 // Social and game use INDEPENDENT PeerJS connections, so leaving a room does not hide friends.
 const SOCIAL={peer:null,connected:false,starting:false,db:null,conns:new Map(),pending:new Map(),selected:null,action:null,ticker:null,pendingInvite:null,quietUntil:0,waitingJoins:new Set(),expandedNames:new Set()};
+
+/* V252: unobtrusive friend-online and invitation notices, independent of gameplay. */
+const NS252_NOTICE=(()=>{
+ const cooldown=new Map(),queue=[];let node=null,timer=null,active=null;
+ const sr=()=>window.__gameLanguage?.value==='sr';
+ const copy=(en,rs)=>sr()?rs:en;
+ function tone(kind){
+  // Browsers often block unsolicited sound. Never create/resume an AudioContext outside a tap.
+  if(!cfgSettings.sfx||document.hidden||!AudioFX.ctx||AudioFX.ctx.state!=='running')return false;
+  const ctx=AudioFX.ctx,level=Math.max(.001,Math.min(.08,Number(cfgSettings.sfxVolume||.5)*.11));
+  try{[0,1].forEach(i=>{
+    const osc=ctx.createOscillator(),gain=ctx.createGain(),at=ctx.currentTime+i*.105;
+    osc.type='sine';osc.frequency.value=kind==='invite'?(i?784:587):(i?659:523);
+    gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(level,at+.016);gain.gain.exponentialRampToValueAtTime(.0001,at+.18);
+    osc.connect(gain);gain.connect(ctx.destination);osc.start(at);osc.stop(at+.20);
+  });return true}catch{return false}
+ }
+ function mount(){
+  if(node)return;
+  const style=document.createElement('style');style.id='ns252NoticeCSS';
+  style.textContent='#ns252Notice[hidden]{display:none!important}#ns252Notice{position:fixed;z-index:200060;right:max(9px,env(safe-area-inset-right));top:calc(205px + env(safe-area-inset-top));width:min(224px,47vw);box-sizing:border-box;border-radius:12px;background:#122c28f5;border:1px solid #82bc9b;color:#e8f4e9;box-shadow:0 6px 22px #0008;font:600 11px/1.3 system-ui;display:grid;gap:5px;padding:9px;pointer-events:auto;touch-action:pan-y;user-select:none;-webkit-user-select:none}#ns252Notice strong{font-size:12px;color:#f2e3b4}#ns252Notice small{color:#b5cfc0;font-size:10px}#ns252Notice button{width:100%;min-height:34px;border-radius:8px;background:#315c4d;color:#f8ecc7;border:1px solid #82b69c;font:bold 11px system-ui;touch-action:manipulation}#ns252Notice .ns252Close{position:absolute;right:4px;top:3px;width:24px;min-height:23px;border:0;background:transparent;color:#bfd8ce}body:has(#ns140Root:not([hidden])) #ns252Notice{top:calc(286px + env(safe-area-inset-top))}@media(max-height:530px){#ns252Notice,body:has(#ns140Root:not([hidden])) #ns252Notice{top:calc(145px + env(safe-area-inset-top));width:min(190px,38vw)}}@media(max-width:375px){#ns252Notice{width:47vw;padding:7px}}';
+  document.head.append(style);
+  node=document.createElement('aside');node.id='ns252Notice';node.hidden=true;node.setAttribute('role','status');node.setAttribute('aria-live','polite');
+  document.body.append(node);
+ }
+ function advance(){
+  clearTimeout(timer);timer=null;active=queue.shift()||null;
+  mount();node.replaceChildren();node.hidden=!active;if(!active)return;
+  const title=document.createElement('strong'),desc=document.createElement('small'),btn=document.createElement('button'),close=document.createElement('button');
+  title.textContent=active.title;desc.textContent=active.detail;btn.type='button';btn.textContent=active.button||copy('INVITE','POZOVI');
+  close.type='button';close.className='ns252Close';close.textContent='×';close.setAttribute('aria-label',copy('Dismiss','Zatvori'));
+  btn.onclick=()=>{const fn=active?.action;advance();try{fn?.()}catch{}};
+  close.onclick=advance;node.append(title,desc);
+  if(active.action)node.append(btn);node.append(close);
+  timer=setTimeout(advance,5200);
+ }
+ function show(title,detail,button,action,kind='online'){
+  if(document.hidden)return false;
+  if(queue.length>=3)queue.shift();
+  queue.push({title,detail,button,action});
+  if(!active)advance();tone(kind);return true;
+ }
+ function friendConnected(id){
+  if(!socialFriend(id)||!SOCIAL.conns.get(id)?.open||document.hidden)return false;
+  const now=Date.now(),prev=cooldown.get(id)||0;if(now-prev<120000)return false;
+  cooldown.set(id,now);if(cooldown.size>80)cooldown.delete(cooldown.keys().next().value);
+  const name=safePlayerName(socialFriend(id)?.name||'STRAŽAR');
+  return show('🟢 '+name,copy('Friend is online','Prijatelj je online'),copy('INVITE','POZOVI'),()=>window.NS252_SOLO_SHARE?.invite(id),'online');
+ }
+ function friendOpen(id){setTimeout(()=>{if(SOCIAL.conns.get(id)?.open)friendConnected(id)},750)}
+ function inviteArrived(id,name,room){
+  if(!/^[A-HJ-NP-Z2-9]{6}$/.test(room||''))return;
+  // Existing Accept/Decline alert owns the action. A brief non-blocking notice is still audible in battle.
+  show('✉ '+safePlayerName(name),copy('Game invitation · room ','Poziv u igru · soba ')+room,
+     null,null,'invite');
+ }
+ function inviteSent(){tone('invite')}
+ function reset(){queue.length=0;active=null;clearTimeout(timer);timer=null;if(node)node.hidden=true;cooldown.clear()}
+ return {friendOpen,friendConnected,inviteArrived,inviteSent,tone,reset,show};
+})();
+/* A second live room advertises an active solo match; guests wait in Village until next round.
+ * It does not copy local physics into server authority or allow mid-round joins. */
+const NS252_SOLO_SHARE=(()=>{
+ let silent=false,pending='';
+ function solo(){return window.NS140_ARENA?.solo===true&&window.NS140_ARENA?.active===true}
+ function invite(id){
+  if(!socialFriend(id))return false;
+  if(NET.role==='host'&&['lobby','playing'].includes(NET.phase))return NS96_INVITES.invite(id);
+  if(NET.role==='guest'){toast('Pozivanje tokom tuđe partije može samo domaćin');return false}
+  if(NET.phase==='connecting'){toast('Online soba se već otvara');return false}
+  if(solo()&&NET.phase==='idle'&&!NET.role){
+   if(silent)return false;
+   silent=true;pending=id;SOCIAL.pendingInvite=id;selectedMode='arena140';
+   $('ns92Public').checked=false;$('ns92Locked').checked=false;$('ns92Max').value='6';
+   $('mpNameInput').value=getActiveAccount().name;
+   $('hostBtn').disabled=false;$('hostBtn').click();
+   toast('Online čekaonica se otvara · solo borba se nastavlja');
+   return true;
+  }
+  if(G.mode==='play'&&NET.phase==='idle'){
+   toast('Classic solo ne može bezbedno da postane MP usred talasa');return false;
+  }
+  return sendFriendInvite(id);
+ }
+ function onLobbyUi(){
+  if(!silent||!solo())return false;
+  $('roomCode').textContent=NET.code;
+  NS92_DIR.publish(true);sendSocialStatus();NS96_INVITES.render();
+  return true;
+ }
+ function onSoloEnd(){
+  if(!silent)return false;
+  silent=false;pending='';
+  if(NET.role==='host'&&NET.phase==='lobby'){
+   showLobbyUI();ns249ArenaFinished();NS252_NOTICE.show('✓ ONLINE SOBA', 'Solo partija završena. Sada možete READY za multiplayer.',null,null);
+   return true;
+  }
+  return false;
+ }
+ function failed(){if(!silent)return;silent=false;pending='';SOCIAL.pendingInvite=null;toast('Online soba nije otvorena, solo ostaje aktivan')}
+ return {invite,onLobbyUi,onSoloEnd,failed,get active(){return silent},get target(){return pending}};
+})();
+window.NS252_SOLO_SHARE=NS252_SOLO_SHARE;
 const FRIEND_CODE_RE=/^[A-Z2-9]{8}$/;
 const friendPeerId=id=>'ns30-f-'+id.toLowerCase();
 // A device-local anchor protects a known friend ID from stale cloud restores.
@@ -6794,7 +6897,7 @@ function socialBindConnection(c){const ownerId=ensureSocialIdentity();const id=S
   else{try{old.close()}catch{}}
  }
  SOCIAL.conns.set(id,c);
- c.on('open',()=>{if(SOCIAL.conns.get(id)!==c)return;c.send(socialPacket('hello'));if(SOCIAL.pending.get(id)==='add')c.send(socialPacket('friendReq'));if(socialFriend(id))c.send(socialPacket('status'));NS96_INVITES.flushPending(id);renderFriends();});
+ c.on('open',()=>{if(SOCIAL.conns.get(id)!==c)return;c.send(socialPacket('hello'));if(SOCIAL.pending.get(id)==='add')c.send(socialPacket('friendReq'));if(socialFriend(id)){c.send(socialPacket('status'));NS252_NOTICE.friendOpen(id)}NS96_INVITES.flushPending(id);renderFriends();});
  c.on('data',d=>{if(ownerId!==ensureSocialIdentity()||SOCIAL.conns.get(id)!==c)return;socialHandlePacket(id,d,c)});
  const lost=()=>{if(SOCIAL.conns.get(id)===c)SOCIAL.conns.delete(id);if(SOCIAL.pending.get(id)==='add'){$('friendsStatus').textContent='Zahtev čeka · drugi telefon nije dostupan za direktnu vezu. Ponovićemo automatski.';}renderFriends()};
  c.on('close',lost);c.on('error',lost);
@@ -6835,7 +6938,7 @@ function socialHandlePacket(id,d,c){if(!d||typeof d!=='object'||d.id!==id||!['he
  if(!socialFriend(id))return;
  const f=SOCIAL.db.friends[id];f.name=safePlayerName(d.name||f.name);f.level=clamp(Math.floor(Number(d.level)||f.level),1,150);f.seen=Date.now();if(d.t==='hello'||d.t==='status'){f.phase=['menu','lobby','playing'].includes(d.phase)?d.phase:'menu';f.room=f.phase==='lobby'&&/^[A-Z2-9]{6}$/.test(d.room||'')?d.room:null;renderFriends();return}
  if(d.t==='chat'){const msg=String(d.text||'').slice(0,280).trim();if(!msg)return;socialStoreMessage(id,false,msg);if($('friendsPanel').classList.contains('hidden'))toast('Nova poruka od '+f.name);return}
- if(d.t==='invite'){if(!/^[A-HJ-NP-Z2-9]{6}$/.test(d.room||''))return;
+ if(d.t==='invite'){if(!/^[A-HJ-NP-Z2-9]{6}$/.test(d.room||''))return;NS252_NOTICE.inviteArrived(id,f.name,d.room);
  // Replayed invites must never spawn a second room or a second join attempt.
  if(NET.code===d.room&&(NET.phase==='lobby'||NET.phase==='connecting')){
   socialSend(id,{...socialPacket('inviteAccepted'),room:d.room});return;
@@ -6875,8 +6978,8 @@ function joinFriendRoom(code,locked=false){
  if(NET.role||NET.phase!=='idle')leaveLobby();
  window.NS109_VILLAGE?.expectJoin?.(code);
  $('friendsPanel').classList.add('hidden');$('coopBtn').click();$('joinCode').value=code;$('mpNameInput').value=getActiveAccount().name;$('ns92JoinPass').value=password;$('joinBtn').click();return true}
-function sendFriendInvite(id){if(!socialFriend(id))return false;if(NET.phase==='playing'||NET.role==='guest'){toast('Možeš pozivati samo iz svoje čekaonice');return false}
- if(NET.role&&NET.phase==='lobby')return NS96_INVITES.invite(id)
+function sendFriendInvite(id){if(!socialFriend(id))return false;if(NET.role==='guest'||NET.phase==='playing'&&NET.role!=='host'){toast('Možeš pozivati samo iz svoje sobe');return false}
+ if(NET.role==='host'&&['lobby','playing'].includes(NET.phase))return NS96_INVITES.invite(id);if(NET.role&&NET.phase==='lobby')return NS96_INVITES.invite(id)
  if(NET.phase==='idle'){SOCIAL.pendingInvite=id;$('friendsPanel').classList.add('hidden');$('coopBtn').click();$('mpNameInput').value=getActiveAccount().name;$('hostBtn').click();return true}return false}
 function requestFriendJoin(id){const f=socialFriend(id);if(!f)return false;if(!SOCIAL.conns.get(id)?.open){toast('Prijatelj nije online');return false}if(!['lobby','playing'].includes(f.phase)){toast('Prijatelj trenutno nema aktivnu sobu');return false}if(NET.phase==='playing'){toast('Napusti svoju partiju pre pridruživanja');return false}const ok=socialSend(id,socialPacket('joinReq'));if(ok)toast('Zahtev za pridruživanje je poslat');return ok}
 function removeFriend(id){if(!SOCIAL.db?.friends[id])return;NS103_PARTY.selected.delete(id);NS103_PARTY.pending.delete(id);delete SOCIAL.db.friends[id];delete SOCIAL.db.chats[id];saveSocialData();if(SOCIAL.selected===id)SOCIAL.selected=null;const c=SOCIAL.conns.get(id);try{c?.close()}catch{};SOCIAL.conns.delete(id);renderFriends()}
@@ -7017,7 +7120,7 @@ const NS96_INVITES=(()=>{
    if(p.room!==NET.code||Date.now()-p.at>=TTL_MS||!socialFriend(id)||inRoom(id)){queued.delete(id);dirty=true;continue;}
    if(roomFull()||!SOCIAL.conns.get(id)?.open)continue;
    if(socialSend(id,{...socialPacket('invite'),room:p.room,locked:p.locked})){
-    queued.delete(id);sent.set(id,Date.now());responses.set(id,'sent');sentCount++;dirty=true;
+    queued.delete(id);sent.set(id,Date.now());responses.set(id,'sent');sentCount++;dirty=true;NS252_NOTICE.inviteSent();
     toast('✉ '+socialFriend(id).name+' je online · poziv je poslat');
    }
   }
@@ -7025,7 +7128,7 @@ const NS96_INVITES=(()=>{
   return sentCount;
  }
  const tr=(en,sr)=>window.__gameLanguage?.value==='sr'?sr:en;
- const active=()=>NET.phase==='lobby'&&!!NET.role&&/^[A-HJ-NP-Z2-9]{6}$/.test(NET.code||'');
+ const active=()=>NET.role==='host'&&['lobby','playing'].includes(NET.phase)&&/^[A-HJ-NP-Z2-9]{6}$/.test(NET.code||'')||NET.phase==='lobby'&&NET.role==='guest'&&/^[A-HJ-NP-Z2-9]{6}$/.test(NET.code||'');
  const roster=()=>currentLobbyRoster();
  const inRoom=id=>roster().some(p=>p.friendId===id);
  const roomFull=()=>NET.role==='host'&&roster().length>=NS92_DIR.maxPlayers();
@@ -7063,7 +7166,7 @@ const NS96_INVITES=(()=>{
   const locked=NET.role==='host'?!!NS92_DIR.options.password:!!NS92_DIR.joinPassword;
   if(SOCIAL.conns.get(id)?.open){
    const ok=socialSend(id,{...socialPacket('invite'),room:NET.code,locked});
-   if(ok){sent.set(id,Date.now());responses.set(id,'sent');toast(tr('Invite sent to ','Poziv poslat: ')+socialFriend(id).name);render();return true}
+   if(ok){sent.set(id,Date.now());responses.set(id,'sent');NS252_NOTICE.inviteSent();toast(tr('Invite sent to ','Poziv poslat: ')+socialFriend(id).name);render();return true}
   }
   // Queue is local to the active host, never claim it arrived at an offline phone.
   if(NET.role!=='host')return false;
@@ -7386,7 +7489,7 @@ function leaveLobby(){
  $('controls').classList.add('hidden');$('pauseBtn').classList.add('hidden');
  netStatus(transferred?'Predao si sobu novom domaćinu.':'Napustio si sobu.');
 }
-function showLobbyUI(){NS92_DIR.stop();$('ns93SpellDock')?.classList.add('hidden');$('ns93Target')?.style.setProperty('display','none');$('ns95SpellPicker')?.classList.add('hidden');$('reviveDock').classList.add('hidden');mapHide();
+function showLobbyUI(){if(window.NS252_SOLO_SHARE?.onLobbyUi())return;NS92_DIR.stop();$('ns93SpellDock')?.classList.add('hidden');$('ns93Target')?.style.setProperty('display','none');$('ns95SpellPicker')?.classList.add('hidden');$('reviveDock').classList.add('hidden');mapHide();
  $('coopPanel').classList.remove('hidden');$('home').classList.add('hidden');
  $('hud').classList.add('hidden');$('controls').classList.add('hidden');
  $('pauseBtn').classList.add('hidden');$('pausePanel').classList.add('hidden');
@@ -7665,6 +7768,7 @@ function ns248QueueStatus(force=false){
  for(const e of NET.waitingPeers.values())if(e.conn?.open)try{e.conn.send(msg)}catch{}
 }
 function startLobbyMatch(){
+ if(window.NS252_SOLO_SHARE?.active)return false;
  if(NET.role!=='host'||NET.phase!=='lobby')return false;
  if(window.NS177_WORKSHOP?.blocksStart){NET.forceRequest=false;netStatus('Zatvori kreativnu radionicu pre početka partije.');return false}
  if(NS97_POST.active&&!NET.ns97Results.startAt)return false;
@@ -8745,8 +8849,8 @@ $('hostBtn').onclick=async()=>{
    netStatus('SOBA SPREMNA ✓ Kod: '+NET.code+' · sada drugi igrači mogu da kliknu JOIN.');
   });
   NET.peer.on('connection',c=>setupConnection(c));
-  NET.peer.on('error',e=>{NS103_PARTY.onHostFailed();netStatus('Veza nije uspostavljena: '+(e.message||e.type)+'. Potreban je internet za signalni servis.');$('hostBtn').disabled=false});
- }catch(e){NS103_PARTY.onHostFailed();netStatus('Nije moguće otvoriti online sobu: '+e.message);$('hostBtn').disabled=false}
+  NET.peer.on('error',e=>{NS252_SOLO_SHARE.failed();NS103_PARTY.onHostFailed();netStatus('Veza nije uspostavljena: '+(e.message||e.type)+'. Potreban je internet za signalni servis.');$('hostBtn').disabled=false});
+ }catch(e){NS252_SOLO_SHARE.failed();NS103_PARTY.onHostFailed();netStatus('Nije moguće otvoriti online sobu: '+e.message);$('hostBtn').disabled=false}
 };
 $('joinBtn').onclick=async()=>{
  unlockSound();if(NET.role==='guest'&&NET.phase==='connecting'){netStatus('Povezivanje je u toku. Za ručni pokušaj koristi PONOVI POVEZIVANJE.');return}
