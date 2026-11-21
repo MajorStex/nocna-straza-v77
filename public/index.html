@@ -7553,7 +7553,7 @@ function ns249ReadyRoster(){
 }
 function ns249ReapReservations(){
  const now=Date.now();
- for(const [identity,r] of NET.waitingReservations)if(r.until<=now)NET.waitingReservations.delete(identity);
+ for(const [identity,r] of NET.waitingReservations)if(r.until<=now){NET.waitingReservations.delete(identity);if(NET.role==='host')ns248Presence('left',r.id,r.name||'STRAŽAR');}
 }
 function ns249MoveUnreadyToVillage(participants){
  if(NET.role!=='host')return;
@@ -7667,7 +7667,7 @@ function setupConnection(c){
  const safeSend=data=>{if(!c.open)return false;try{return c.send(data)!==false}catch(err){return false}};
  const sendWelcome=()=>{if(assigned&&NET.role==='host'&&(NET.phase==='lobby'||waitingForRound)){
   safeSend({t:'welcome',id:assigned,code:NET.code,round:NET.round,post:NET.ns97Results||null,v:107,waiting:waitingForRound,rejoinToken:waitingForRound?'':NETLAB.tokens.get(assigned)?.token});
-  if(!waitingForRound)window.NS165_CLASSIC_VOICE?.syncGuest?.(assigned,safeSend);
+  window.NS165_CLASSIC_VOICE?.syncGuest?.(assigned,safeSend);
  }};
  // WebRTC channels can open before both sides have attached data handlers. Explicit
  // request/ack retries prevent a lost initial host packet from trapping a guest.
@@ -7713,6 +7713,41 @@ function setupConnection(c){
    state.preparing=false;sendWorldPart();
   })().catch(()=>{if(worldSend===state){worldSend=null;netStatus('Map transfer failed. Try rejoining.')}});
  };
+ /* V249: the live waiting seat keeps its socket and identity, but NEVER receives combat packets.
+    The same closure is used for players excluded from the starting roster and mid-round arrivals. */
+ const markWaiting=(profile=null,rejoined=false)=>{
+  if(!assigned||!c.open||NET.role!=='host'||!ns249MatchRunning())return null;
+  const prior=NET.waitingPeers.get(assigned);
+  if(prior?.conn===c)return prior;
+  if(prior?.conn&&prior.conn!==c){try{prior.conn.send({t:'sessionReplaced'})}catch{}try{prior.conn.close()}catch{}}
+  const oldProfile=profile||NET.profiles.get(assigned)||prior?.profile||null;
+  const name=oldProfile?.name||prior?.name||'STRAŽAR '+assigned.slice(1);
+  const entry={conn:c,identity:presentedIdentity||oldProfile?.sessionIdentity||prior?.identity||'',
+   name,profile:oldProfile,x:840,y:506,lastMoveAt:0,noticed:!!oldProfile,
+   promote:()=>{
+    if(!c.open||NET.role!=='host'||NET.phase!=='lobby'||ns249ArenaBusy()||NET.waitingPeers.get(assigned)!==entry)return false;
+    NET.waitingPeers.delete(assigned);NET.waitingReservations.delete(entry.identity);waitingForRound=false;
+    NET.clients.set(assigned,c);NETLAB.reserve(assigned);
+    NET.readyPlayers.set(assigned,false);NET.worldReadyPlayers.set(assigned,false);
+    NET.remoteInputs.set(assigned,{x:0,y:0,attack:false,dash:false});
+    if(entry.profile)NET.profiles.set(assigned,entry.profile);
+    welcomeAcknowledged=false;worldSend=null;worldReceive=null;sendWelcome();broadcastLobby();
+    return true;
+   }};
+  if(NET.clients.get(assigned)===c){
+   NET.clients.delete(assigned);NET.readyPlayers.delete(assigned);NET.worldReadyPlayers.delete(assigned);
+   NET.startAcks.delete(assigned);NET.remoteInputs.delete(assigned);NET.pendingOffers.delete(assigned);
+   NETLAB.tokens.delete(assigned);NET.profiles.delete(assigned);
+  }
+  NET.waitingReservations.delete(entry.identity);
+  NET.waitingPeers.set(assigned,entry);waitingForRound=true;
+  safeSend({t:'ns249Wait',id:assigned,round:NET.round});
+  if(rejoined)ns248Presence('returned',assigned,name);
+  ns248QueueStatus(true);
+  window.NS165_CLASSIC_VOICE?.syncGuest?.(assigned,safeSend);
+  return entry;
+ };
+ c._ns249Wait=()=>markWaiting(NET.profiles.get(assigned),false);
  const takeover=id=>{if(!/^p[2-6]$/.test(String(id))||NET.role!=='host'||NET.phase!=='lobby')return false;
  const previous=NET.clients.get(id),temp=assigned;
  if(temp&&temp!==id){NET.clients.delete(temp);NETLAB.tokens.delete(temp);NET.remoteInputs.delete(temp);NET.readyPlayers.delete(temp);NET.worldReadyPlayers.delete(temp);NET.startAcks.delete(temp);NET.profiles.delete(temp)}
@@ -7761,8 +7796,14 @@ function setupConnection(c){
    }
    return;
   }
-  if(data.t==='ns248Waiting'&&NET.role==='guest'&&NET.phase==='lobby'&&NET.waitingForNextRound){
+  if(data.t==='ns249Wait'&&NET.role==='guest'&&NET.phase==='lobby'){
+   NET.waitingForNextRound=true;NET.worldReady=false;NET.localReady=false;
+   window.NS109_VILLAGE?.open?.();renderLobby();return;
+  }
+  if(data.t==='ns248Waiting'&&NET.role==='guest'&&NET.phase==='lobby'){
+   NET.waitingForNextRound=true;
    if(Number.isInteger(data.round)&&data.round>=NET.round)NET.round=data.round;
+   if(typeof data.successor==='string'&&/^p[2-6]$/.test(data.successor))NET.waitingHostPeer=data.successor;
    if(Array.isArray(data.players)){
     NET.roster=data.players.filter(p=>/^p[1-6]$/.test(String(p.id))).slice(0,6)
      .map(p=>({id:p.id,inGame:p.inGame===true,ready:false,name:safePlayerName(p.name),
@@ -7824,6 +7865,7 @@ function setupConnection(c){
       }
       return;
     }
+    if(data.t==='ns249Leave'){NET.waitingReservations.delete(entry.identity);try{c.close()}catch{}return;}
     if(data.t==='ns109Move'&&Number.isFinite(data.x)&&Number.isFinite(data.y)){
       const now=performance.now();if(now-entry.lastMoveAt<105)return;
       entry.lastMoveAt=now;entry.x=clamp(data.x,0,1660);entry.y=clamp(data.y,0,960);
@@ -7850,38 +7892,32 @@ function setupConnection(c){
   if(data.t==='nsV63Part'||data.t==='nsV63Play'||data.t==='nsV66Repeat'){coopVoiceHandleNetwork(data,NET.role==='host'?assigned:data.from);return;}
   if(data.t==='nsV63Cue'&&NET.role==='guest'&&NET.phase==='playing'&&CV63_KINDS.has(data.kind)){voiceLine(data.kind,true);return;}
   if(NET.role==='host'){
-   if(data.t==='hello'&&NET.phase==='playing'&&!assigned){
+   if(data.t==='hello'&&ns249MatchRunning()&&!assigned){
     if(data.v!==107){safeSend({t:'versionMismatch',required:107});return}
     const identity=/^[a-f0-9]{48}$/.test(String(data.identity||''))?data.identity:'';
     if(!identity||NET.kickedIdentities.has(identity)||identity===ns106Identity()||
-      [...NET.profiles.values()].some(p=>p.sessionIdentity===identity)||
-      [...NET.waitingPeers.values()].some(p=>p.identity===identity)){
+      [...NET.profiles.values()].some(p=>p.sessionIdentity===identity)){
       safeSend({t:'alreadyHere'});return;
     }
-    if(NET.clients.size+NET.waitingPeers.size+1>=NS92_DIR.maxPlayers()||
-      [...NETLAB.tokens.keys()].filter(id=>!NET.clients.has(id)&&!NET.waitingPeers.has(id)).length+
-       NET.clients.size+NET.waitingPeers.size+1>=NS92_DIR.maxPlayers()){
+    ns249ReapReservations();
+    const existingWait=[...NET.waitingPeers].find(([,p])=>p.identity===identity);
+    const reserve=NET.waitingReservations.get(identity);
+    if(existingWait)assigned=existingWait[0];
+    else if(reserve&&/^p[2-6]$/.test(reserve.id)&&!NET.clients.has(reserve.id))assigned=reserve.id;
+    else{
+     if(NET.clients.size+NET.waitingPeers.size+NET.waitingReservations.size+1>=NS92_DIR.maxPlayers()){
       safeSend({t:'full'});return;
-    }
-    for(let n=2;n<=NS92_DIR.maxPlayers();n++){
+     }
+     for(let n=2;n<=NS92_DIR.maxPlayers();n++){
       const id='p'+n;
-      if(!NET.clients.has(id)&&!NET.waitingPeers.has(id)&&!NETLAB.tokens.has(id)){assigned=id;break}
+      if(id!==NET.localId&&!NET.clients.has(id)&&!NET.waitingPeers.has(id)&&!NETLAB.tokens.has(id)&&
+        ![...NET.waitingReservations.values()].some(p=>p.id===id)){assigned=id;break}
+     }
     }
     if(!assigned){safeSend({t:'full'});return}
-    presentedIdentity=identity;waitingForRound=true;
-    const entry={conn:c,identity,name:'STRAŽAR '+assigned.slice(1),x:840,y:506,lastMoveAt:0,noticed:false,profile:null,
-     promote:()=>{
-      if(!c.open||NET.role!=='host'||NET.phase!=='lobby'||NET.waitingPeers.get(assigned)!==entry)return false;
-      NET.waitingPeers.delete(assigned);waitingForRound=false;
-      NET.clients.set(assigned,c);NETLAB.reserve(assigned);
-      NET.readyPlayers.set(assigned,false);NET.worldReadyPlayers.set(assigned,false);
-      NET.remoteInputs.set(assigned,{x:0,y:0,attack:false,dash:false});
-      if(entry.profile)NET.profiles.set(assigned,entry.profile);
-      welcomeAcknowledged=false;worldSend=null;worldReceive=null;sendWelcome();broadcastLobby();
-      return true;
-     }};
-    NET.waitingPeers.set(assigned,entry);
-    sendWelcome();ns248QueueStatus(true);return;
+    presentedIdentity=identity;guestCanZip=data.worldGzip===true;
+    markWaiting(existingWait?.[1]?.profile||reserve?.profile||null,!!existingWait||!!reserve);
+    sendWelcome();return;
    }
    if(data.t==='hello'&&NET.phase==='lobby'){
     if(data.v!==107){safeSend({t:'versionMismatch',required:107});return}
