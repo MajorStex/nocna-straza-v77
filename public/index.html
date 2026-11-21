@@ -6819,7 +6819,10 @@ const NS252_SOLO_SHARE=(()=>{
  function invite(id){
   if(!socialFriend(id))return false;
   if(NET.role==='host'&&['lobby','playing'].includes(NET.phase))return NS96_INVITES.invite(id);
-  if(NET.role==='guest'){toast('Pozivanje tokom tuđe partije može samo domaćin');return false}
+  if(NET.role==='guest'){
+   if(['lobby','playing'].includes(NET.phase)&&SOCIAL.conns.get(id)?.open)return NS96_INVITES.invite(id);
+   toast('Gost može pozvati samo online prijatelja u postojeću sobu');return false
+  }
   if(NET.phase==='connecting'){toast('Online soba se već otvara');return false}
   if(solo()&&NET.phase==='idle'&&!NET.role){
    if(silent)return false;
@@ -6965,6 +6968,7 @@ function acceptSocialAction(ok){const a=SOCIAL.action;SOCIAL.action=null;$('frie
 
 function deliverQueuedJoinRequests(){if(NET.role!=='host'||NET.phase!=='lobby'||!NET.code)return;for(const id of SOCIAL.waitingJoins){if(socialSend(id,{...socialPacket('joinOk'),room:NET.code}))SOCIAL.waitingJoins.delete(id)}}
 function joinFriendRoom(code,locked=false){
+ if(window.NS140_ARENA?.solo){toast('Poziv sačekaj do kraja solo partije, da ne izgubiš napredak');return false}
  if(NET.phase==='playing'){toast('Napusti trenutnu partiju pre prelaska u drugu sobu');return false}
  if(!/^[A-HJ-NP-Z2-9]{6}$/.test(code||''))return false;
  if(NET.code===code&&(NET.phase==='lobby'||NET.phase==='connecting')){
@@ -6979,7 +6983,8 @@ function joinFriendRoom(code,locked=false){
  if(NET.role||NET.phase!=='idle')leaveLobby();
  window.NS109_VILLAGE?.expectJoin?.(code);
  $('friendsPanel').classList.add('hidden');$('coopBtn').click();$('joinCode').value=code;$('mpNameInput').value=getActiveAccount().name;$('ns92JoinPass').value=password;$('joinBtn').click();return true}
-function sendFriendInvite(id){if(!socialFriend(id))return false;if(NET.role==='guest'||NET.phase==='playing'&&NET.role!=='host'){toast('Možeš pozivati samo iz svoje sobe');return false}
+function sendFriendInvite(id){if(!socialFriend(id))return false;if(NET.role==='guest'&&SOCIAL.conns.get(id)?.open&&['lobby','playing'].includes(NET.phase))return NS96_INVITES.invite(id);
+ if(NET.role==='guest'){toast('Gost može pozivati samo online prijatelje');return false}
  if(NET.role==='host'&&['lobby','playing'].includes(NET.phase))return NS96_INVITES.invite(id);if(NET.role&&NET.phase==='lobby')return NS96_INVITES.invite(id)
  if(NET.phase==='idle'){SOCIAL.pendingInvite=id;$('friendsPanel').classList.add('hidden');$('coopBtn').click();$('mpNameInput').value=getActiveAccount().name;$('hostBtn').click();return true}return false}
 function requestFriendJoin(id){const f=socialFriend(id);if(!f)return false;if(!SOCIAL.conns.get(id)?.open){toast('Prijatelj nije online');return false}if(!['lobby','playing'].includes(f.phase)){toast('Prijatelj trenutno nema aktivnu sobu');return false}if(NET.phase==='playing'){toast('Napusti svoju partiju pre pridruživanja');return false}const ok=socialSend(id,socialPacket('joinReq'));if(ok)toast('Zahtev za pridruživanje je poslat');return ok}
@@ -7129,7 +7134,7 @@ const NS96_INVITES=(()=>{
   return sentCount;
  }
  const tr=(en,sr)=>window.__gameLanguage?.value==='sr'?sr:en;
- const active=()=>NET.role==='host'&&['lobby','playing'].includes(NET.phase)&&/^[A-HJ-NP-Z2-9]{6}$/.test(NET.code||'')||NET.phase==='lobby'&&NET.role==='guest'&&/^[A-HJ-NP-Z2-9]{6}$/.test(NET.code||'');
+ const active=()=>['host','guest'].includes(NET.role)&&['lobby','playing'].includes(NET.phase)&&/^[A-HJ-NP-Z2-9]{6}$/.test(NET.code||'');
  const roster=()=>currentLobbyRoster();
  const inRoom=id=>roster().some(p=>p.friendId===id);
  const roomFull=()=>NET.role==='host'&&roster().length>=NS92_DIR.maxPlayers();
