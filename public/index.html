@@ -7153,7 +7153,7 @@ const NS97_POST=(()=>{
  }
  function allYes(){
   const r=NET.ns97Results,ids=currentLobbyRoster().map(p=>p.id);
-  return NET.role==='host'&&hasResult()&&ids.length>=2&&
+  return NET.role==='host'&&hasResult()&&ids.length>=1&&
    ids.every(id=>r.votes[id]==='yes')&&
    ids.filter(id=>id!==NET.localId).every(id=>NET.worldReadyPlayers.get(id));
  }
