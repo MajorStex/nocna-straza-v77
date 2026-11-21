@@ -5,7 +5,7 @@ https://nocna-straza-v77.stefanstevic1996.workers.dev/
 
 - Installs once, always loads the current HTML via the same Cloudflare URL on a new launch.
 - Cache-busts only the new navigation's HTML URL. App remains active when backgrounded.
-- Immersive landscape and touch controls, same multiplayer server as web.
+- Immersive fixed portrait orientation (upravno, no auto-rotate) and touch controls, same multiplayer server as web.
 - Microphone permission granted only to verified https://nocna-straza-v77.stefanstevic1996.workers.dev.
 - No background APK self-update, no hidden updater, no file tampering.
 - Supports deep-link invitation URLs, file pickers, and offline/retry UI.
