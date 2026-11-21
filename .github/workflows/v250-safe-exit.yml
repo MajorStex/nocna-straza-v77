@@ -1,0 +1,33 @@
+name: V250 Safe Arena exit and Voice QA
+on:
+  push:
+    branches: [feature/v250-safe-arena-exit]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  safe-exit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - name: Full-match waiting and early host exit handoff
+        run: node tests/v250-safe-arena-exit.test.cjs
+      - name: Room partition and late joining unchanged
+        run: |
+          node tests/v249-session-partition.test.cjs
+          node tests/v248-live-waiting-room.test.cjs
+      - name: Classic voice and PTT regressions
+        run: |
+          node tests/v159-voice.test.cjs
+          node tests/v161-voice-badges.test.cjs
+          node tests/v163-push-to-talk.test.cjs
+          node tests/v166-classic-sync.test.cjs
+      - name: Current release and portable handoff
+        run: |
+          node tests/current-deployment.test.cjs
+          node tests/v199-development-log.test.cjs
