@@ -7251,8 +7251,8 @@ const NS97_POST=(()=>{
   yesBtn.textContent=tr('✓ PLAY AGAIN','✓ IGRAJ OPET');noBtn.textContent=tr('✕ NOT NOW','✕ NE SADA');
   yesBtn.classList.toggle('selected',mine==='yes');noBtn.classList.toggle('selected',mine==='no');
   $('ns97VoteHint').textContent=tr(
-   'All connected players must vote YES to start automatically. You stay in the same room; no new invite needed.',
-   'Nova runda kreće kada SVI prisutni glasaju ZA. Ostajete u istoj sobi, bez ponovnog povezivanja.'
+   'Ready players can start the next match; others may remain in Village. The room code stays the same.',
+   'Nova runda kreće sa onima koji glasaju ZA. Ostali ostaju u Village-u; kod sobe ostaje isti.'
   );
  }
  $('ns97VoteYes').onclick=()=>vote('yes');
@@ -7454,7 +7454,7 @@ function renderLobby(){NSX&&NSX.opt&&document.getElementById('nsLobbyRole')&&(do
  $('lobbyStartBtn').disabled=!allReady||NET.role!=='host';
  $('lobbyStartBtn').textContent=soloStart?'▶ START SOLO · SOBA OTVORENA':returning.length?'↻ ČEKAM POVRATAK IGRAČA':allReady?'▶ START '+chosen.length+' · '+(roster.length-chosen.length)+' ČEKA':`▶ ČEKAM SPREMNOST (${roster.filter(p=>p.ready).length}/${roster.length})`;
  const force=$('lobbyForceBtn');if(force){force.classList.toggle('hidden',NET.role!=='host');force.disabled=NET.role!=='host'||!haveGuest||!allSynced;force.textContent=haveGuest&&allSynced?'⚡ FORCE START · BEZ READY':'⚡ FORCE START · ČEKAM MAPU'}
- $('lobbyHint').textContent=returning.length?'Čuvamo mesto do 5 minuta. Igra kreće kada se igrač vrati i svi budu Ready.':!haveGuest?'Pošalji kod drugaru. Biće spreman automatski kada učita mapu.':!allSynced?'Sinhronizujem mapu sa ostalim igračima. Igra još ne može da počne.':allReady?'Svi su spremni! Partija počinje automatski.':'Sačekajte da svi potvrde SPREMAN. Igra još nije počela.';if(NET.waitingForNextRound)$('lobbyHint').textContent='⚔ RUNDA U TOKU · ČEKAŠ SLEDEĆU. Možeš da šetaš po Village-u. Ne ulaziš u već započetu borbu.';if(NET.lastRoundText&&!allReady&&!NET.waitingForNextRound)$('lobbyHint').textContent=NET.lastRoundText+' '+$('lobbyHint').textContent;NS96_INVITES.render();NS97_POST.render();
+ $('lobbyHint').textContent=returning.length?'Čuvamo mesto do 5 minuta. Igra kreće kada se igrač vrati i svi budu Ready.':!haveGuest?'Pošalji kod drugaru. Biće spreman automatski kada učita mapu.':!allSynced?'Sinhronizujem mapu sa ostalim igračima. Igra još ne može da počne.':allReady?'Spremni igrači kreću u borbu; ostali čekaju u Village-u.':'Sačekajte da svi potvrde SPREMAN. Igra još nije počela.';if(NET.waitingForNextRound)$('lobbyHint').textContent='⚔ RUNDA U TOKU · ČEKAŠ SLEDEĆU. Možeš da šetaš po Village-u. Ne ulaziš u već započetu borbu.';if(NET.lastRoundText&&!allReady&&!NET.waitingForNextRound)$('lobbyHint').textContent=NET.lastRoundText+' '+$('lobbyHint').textContent;NS96_INVITES.render();NS97_POST.render();
 }
 function ns106Kick(id){if(NET.role!=='host'||!/^p[2-6]$/.test(String(id)))return false;
  const c=NET.clients.get(id);if(!c?.open)return false;const prof=NET.profiles.get(id);
