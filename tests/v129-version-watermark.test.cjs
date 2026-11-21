@@ -17,16 +17,7 @@ const snippet=html.slice(begin,end);
 const run=(title,menu)=>{
   const badge={textContent:''};
   const $=id=>id==='ns129VersionBadge'?badge:id==='ns102MenuVersion'?{textContent:menu}:null;
-  const value=new Function('document','
-  return {value,text:badge.textContent};
-};
-assert.deepEqual(run('Night Watch v'+build,'VERZIJA V'+build),{value:build,text:'v'+build});
-assert.deepEqual(run('Night Watch v999','VERZIJA V'+build),{value:'999',text:'v999'},'future releases update automatically from title');
-assert.deepEqual(run('Other game title','VERZIJA V131'),{value:'131',text:'v131'},'banner is fallback');
-const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)].filter(x=>!/\bsrc=/.test(x[1]));
-for(const m of scripts)new Function(m[2]);
-console.log('PASS v'+build+': unobtrusive version badge, Village visibility, dynamic build number, inline script syntax');
-,snippet+';return NS129_BUILD')({title,querySelector:()=>null},$);
+  const value=new Function('document','$',snippet+';return NS129_BUILD')({title,querySelector:()=>null},$);
   return {value,text:badge.textContent};
 };
 assert.deepEqual(run('Night Watch v'+build,'VERZIJA V'+build),{value:build,text:'v'+build});
