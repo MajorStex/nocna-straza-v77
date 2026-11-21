@@ -1502,7 +1502,20 @@ function status(note){
  ui();el('ns140Root').hidden=false;const label=el('ns140Status');label.title=note;label.textContent=N.phase==='running'?'V'+(document.querySelector('meta[name="ns-release"]')?.content||'230')+' · '+(N.solo?'SOLO':'MP'):note;
  el('ns140Retry').hidden=!(N.phase==='error'&&B().NET?.role==='host'&&B().NET?.phase==='lobby');
 }
+/* V250: result-only promotion. Manual host exit during an active Arena run
+   is a lobby-host handoff, never evidence that the server match has ended. */
+function ns250ExitPlan({solo=false,phase='',mpResult=null,notify=false,host=false,roomLobby=false,transfer=()=>false}={}){
+ const verifiedEnd=!solo&&phase==='ended'&&!!mpResult;
+ const earlyHostQuit=!solo&&notify&&phase==='running'&&host&&roomLobby;
+ const handoff=earlyHostQuit&&transfer()===true;
+ return {releaseWaiters:verifiedEnd||(earlyHostQuit&&!handoff),handoff,verifiedEnd};
+}
 function stop(notify=false){
+ const exitPlan=ns250ExitPlan({
+  solo:N.solo,phase:N.phase,mpResult:N.mpResult,notify,
+  host:B().NET?.role==='host',roomLobby:B().NET?.phase==='lobby',
+  transfer:()=>B().ns250TransferLobbyHost?.()===true
+ });
  forgeReset();resetGuardVoice();
  if(N.mpProgressToken)B().arenaMpCancel?.(N.mpProgressToken);N.mpProgressToken=null;
  arenaHeroVoiceState=null;N.watchId='';N.mpResult=null;if(el('ns228Spectate'))el('ns228Spectate').hidden=true;
@@ -1523,7 +1536,7 @@ function stop(notify=false){
  if(el('ns140Pad')){el('ns140Pad').classList.remove('active');el('ns140Knob').style.transform='translate(0px,0px)'};
  if(el('ns140Root'))el('ns140Root').hidden=true;
  if(wasSolo)try{window.__nightWatch?.showPreRun?.()}catch{}
- else if(B().NET?.phase==='lobby')try{B().ns249ArenaFinished?.();B().renderLobby?.()}catch{}
+ else if(B().NET?.phase==='lobby')try{if(exitPlan.releaseWaiters)B().ns249ArenaFinished?.();B().renderLobby?.()}catch{}
  return true;
 }
 // V153: cosmetics are rare reliable metadata, not frame-by-frame movement packets.
