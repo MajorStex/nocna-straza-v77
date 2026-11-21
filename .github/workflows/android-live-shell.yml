@@ -20,7 +20,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - name: Use preinstalled Android SDK (avoid legacy 'tools' installer)
+        shell: bash
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
+          if [ ! -d "${ANDROID_HOME}/platforms/android-35" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0" || true
+          fi
+          test -d "${ANDROID_HOME}/platforms/android-35"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
