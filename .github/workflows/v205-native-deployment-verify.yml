@@ -33,7 +33,7 @@ jobs:
           if not release: raise SystemExit('Missing release marker in candidate')
           expected = release.group(1).decode()
           def digest(data): return hashlib.sha256(data).hexdigest()
-          files = ['v140-net-mode.js', 'v152-arena-audio.js', 'v171-character-creator.js', 'v172-character-voices.js', 'auth-v82.js', 'v174-independent-ai.js', 'v175-faction-relations.js', 'v176-scenes.js', 'v177-workshop.js', 'development-log.md']
+          files = ['v115-village.js', 'v159-voice.js', 'v165-classic-voice.js', 'v140-net-mode.js', 'v152-arena-audio.js', 'v171-character-creator.js', 'v172-character-voices.js', 'auth-v82.js', 'v174-independent-ai.js', 'v175-faction-relations.js', 'v176-scenes.js', 'v177-workshop.js', 'development-log.md']
           def read(url, attempt):
               separator = '&' if '?' in url else '?'
               req = urllib.request.Request(url + separator + 'release-verify=' + os.environ.get('GITHUB_SHA','manual') + '-' + str(attempt), headers={'Cache-Control':'no-cache','User-Agent':'NocturnaReadOnlyReleaseCheck/1.0'})
@@ -47,6 +47,7 @@ jobs:
                       if digest(read(client+name,attempt)) != digest(Path('public',name).read_bytes()): raise ValueError(name+' fingerprint mismatch')
                   h = json.loads(read(relay,attempt))
                   if not h.get('ok') or h.get('arenaRelease') != int(os.environ['EXPECTED_RELAY_RELEASE']) or h.get('arenaWorld') != {'w':4200,'h':4200} or h.get('arenaXp') is not True: raise ValueError('Relay health/release mismatch')
+                  if h.get('lateJoinBuild',0) < 249 or h.get('hostAlias') is not True or h.get('waitlistNextRound') is not True or h.get('soloArena') is not True: raise ValueError('Relay V249 shared room/host alias capabilities missing')
                   qa = h.get('arenaQa') or {}
                   if qa.get('ok') is not True or qa.get('suites') != 13 or not re.fullmatch('[a-f0-9]{40}', str(qa.get('commit',''))): raise ValueError('Cloudflare full server QA proof missing')
                   if preview and qa['commit'] != os.environ['EXPECTED_PREVIEW_RELAY_SHA']: raise ValueError('Cloudflare preview relay QA commit mismatch')
