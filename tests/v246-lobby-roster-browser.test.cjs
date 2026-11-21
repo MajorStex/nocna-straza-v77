@@ -46,7 +46,8 @@ const {chromium}=require('playwright-core');
       await page.evaluate(()=>{
        const panel=document.querySelector('#coopPanel .lobbyBox'),roster=document.querySelector('#lobbyRoster');
        panel.scrollTop=0;
-       panel.scrollTop+=roster.getBoundingClientRect().top-panel.getBoundingClientRect().top-75;
+       // Leave room for a real upward swipe; otherwise a short 1-player modal could start at maximum scroll.
+       panel.scrollTop=Math.max(0,Math.min(Math.max(0,panel.scrollHeight-panel.clientHeight-170),roster.getBoundingClientRect().top-panel.getBoundingClientRect().top-75));
       });
       const css=targetKind==='avatar'?'#lobbyRoster .ns72AvatarFace':targetKind==='name'?'#lobbyRoster .lobbyPerson':targetKind==='friend'?'#lobbyRoster .ns74-lobby-friend':'#lobbyRoster .ns106KickBtn';
       const box=await page.locator(css).first().boundingBox();
