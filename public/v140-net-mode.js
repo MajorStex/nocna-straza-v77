@@ -748,7 +748,7 @@ function expClassicCave241(layout=0){
  wall(916,489,39/29,{ns115Seam:true});
  wall(916,641,39/29,{ns115Seam:true});
  wall(1144,509,15/29);
- for(const [x,y] of [[1076,480],[1192,632]])add('torch',x,y,13);
+ for(const [x,y] of [[1076,480],[1192,632]])add('torch',x,y,13,{},true);
  const pattern=EXP_CAVE_LAYOUTS[Math.abs(Math.trunc(layout||0))%3];
  for(const [x1,y1,x2,y2] of pattern)for(let t=0;t<8;t++){
   if(t===2||t===5)continue;
