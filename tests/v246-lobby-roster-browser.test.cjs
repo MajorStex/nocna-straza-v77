@@ -66,6 +66,16 @@ const {chromium}=require('playwright-core');
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
       await page.waitForTimeout(120);
       const after=await sc.evaluate(el=>el.scrollTop);
+      if(!(goUp?after>before+12:after<before-12)){
+       const debug=await page.evaluate(({x,y})=>{
+        const el=document.elementFromPoint(x,y),panel=document.querySelector('#coopPanel .lobbyBox');
+        let a=el,chain=[];for(let n=0;a&&n<12;n++,a=a.parentElement){
+         const st=getComputedStyle(a);chain.push({tag:a.tagName,id:a.id,cls:String(a.className).slice(0,60),touch:st.touchAction,overflow:st.overflowY,scroll:a.scrollTop,scrollHeight:a.scrollHeight,clientHeight:a.clientHeight});
+        }
+        return {point:[x,y],element:el?.outerHTML?.slice(0,180),target:document.querySelector('#lobbyRoster .ns72AvatarFace')?.getBoundingClientRect()?.toJSON?.(),panel:panel?.getBoundingClientRect()?.toJSON?.(),chain};
+       },{x,y});
+       console.error('V246 TOUCH DIAGNOSTICS',JSON.stringify(debug));
+      }
       assert(goUp?after>before+12:after<before-12,width+'x'+height+': '+count+' players, swipe over '+targetKind+' must scroll lobby ('+before+' -> '+after+', max '+metrics.max+')');
       checks++;
       await cdp.detach();
