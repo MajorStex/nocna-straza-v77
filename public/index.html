@@ -7155,9 +7155,9 @@ const NS97_POST=(()=>{
  }
  function allYes(){
   const r=NET.ns97Results,ids=currentLobbyRoster().map(p=>p.id);
-  return NET.role==='host'&&hasResult()&&ids.length>=1&&
-   ids.every(id=>r.votes[id]==='yes')&&
-   ids.filter(id=>id!==NET.localId).every(id=>NET.worldReadyPlayers.get(id));
+  return NET.role==='host'&&hasResult()&&ids.length>=1&&r.votes[NET.localId]==='yes'&&
+   ids.every(id=>['yes','no'].includes(r.votes[id]))&&
+   ids.filter(id=>r.votes[id]==='yes'&&id!==NET.localId).every(id=>NET.worldReadyPlayers.get(id));
  }
  function schedule(){
   if(!allYes()){cancel();return false}
@@ -7439,9 +7439,9 @@ function renderLobby(){NSX&&NSX.opt&&document.getElementById('nsLobbyRole')&&(do
  const mine=NET.role==='host'?NET.localReady:NET.localReady;
  $('lobbyReadyBtn').textContent=NET.waitingForNextRound?'⌛ SLEDEĆA RUNDA':mine?'✓ SPREMAN SI · OTKAŽI':'○ OZNAČI DA SI SPREMAN';
  $('lobbyReadyBtn').classList.toggle('isReady',!!mine);$('lobbyReadyBtn').disabled=NET.waitingForNextRound||(NET.role==='guest'&&!NET.worldReady);
- const haveGuest=roster.length>=2,soloStart=NET.role==='host'&&roster.length===1,allSynced=NET.role==='host'?roster.slice(1).every(p=>NET.worldReadyPlayers.get(p.id)):NET.worldReady,allReady=soloStart||(haveGuest&&returning.length===0&&allSynced&&roster.every(p=>p.ready));
+ const haveGuest=roster.length>=2,chosen=NET.role==='host'?ns249ReadyRoster():roster.filter(p=>p.ready),soloStart=NET.role==='host'&&chosen.length===1,allSynced=NET.role==='host'?chosen.slice(1).every(p=>NET.worldReadyPlayers.get(p.id)):NET.worldReady,allReady=NET.role==='host'&&returning.length===0&&chosen.length>=1&&allSynced;
  $('lobbyStartBtn').disabled=!allReady||NET.role!=='host';
- $('lobbyStartBtn').textContent=soloStart?'▶ START SOLO · SOBA OTVORENA':returning.length?'↻ ČEKAM POVRATAK IGRAČA':allReady?'▶ AUTOMATSKI START':`▶ ČEKAM SPREMNOST (${roster.filter(p=>p.ready).length}/${roster.length})`;
+ $('lobbyStartBtn').textContent=soloStart?'▶ START SOLO · SOBA OTVORENA':returning.length?'↻ ČEKAM POVRATAK IGRAČA':allReady?'▶ START '+chosen.length+' · '+(roster.length-chosen.length)+' ČEKA':`▶ ČEKAM SPREMNOST (${roster.filter(p=>p.ready).length}/${roster.length})`;
  const force=$('lobbyForceBtn');if(force){force.classList.toggle('hidden',NET.role!=='host');force.disabled=NET.role!=='host'||!haveGuest||!allSynced;force.textContent=haveGuest&&allSynced?'⚡ FORCE START · BEZ READY':'⚡ FORCE START · ČEKAM MAPU'}
  $('lobbyHint').textContent=returning.length?'Čuvamo mesto do 5 minuta. Igra kreće kada se igrač vrati i svi budu Ready.':!haveGuest?'Pošalji kod drugaru. Biće spreman automatski kada učita mapu.':!allSynced?'Sinhronizujem mapu sa ostalim igračima. Igra još ne može da počne.':allReady?'Svi su spremni! Partija počinje automatski.':'Sačekajte da svi potvrde SPREMAN. Igra još nije počela.';if(NET.waitingForNextRound)$('lobbyHint').textContent='⚔ RUNDA U TOKU · ČEKAŠ SLEDEĆU. Možeš da šetaš po Village-u. Ne ulaziš u već započetu borbu.';if(NET.lastRoundText&&!allReady&&!NET.waitingForNextRound)$('lobbyHint').textContent=NET.lastRoundText+' '+$('lobbyHint').textContent;NS96_INVITES.render();NS97_POST.render();
 }
@@ -7459,9 +7459,10 @@ function scheduleLobbyAutoStart(){
  // a post-match vote, which has its own rematch protocol.
  const canHost=NET.role==='host'&&NET.phase==='lobby'&&!NS97_POST.active&&!window.NS177_WORKSHOP?.blocksStart;
  const roster=canHost?currentLobbyRoster():[];
- const ready=canHost&&roster.length>=2&&lobbyPendingReturn().length===0&&roster.every(p=>p.ready)&&
-  roster.slice(1).every(p=>NET.worldReadyPlayers.get(p.id))&&
-  (selectedMode!=='arena140'||roster.every(p=>Number(p.level)>=NS140_TEMP_UNLOCK_LEVEL));
+ const chosen=canHost?ns249ReadyRoster():[];
+ const ready=canHost&&NET.localReady&&chosen.length>=2&&lobbyPendingReturn().length===0&&
+  chosen.slice(1).every(p=>NET.worldReadyPlayers.get(p.id))&&
+  (selectedMode!=='arena140'||chosen.every(p=>Number(p.level)>=NS140_TEMP_UNLOCK_LEVEL));
  if(!ready){
   if(lobbyAutoStartTimer)clearTimeout(lobbyAutoStartTimer);
   lobbyAutoStartTimer=null;lobbyAutoStartPendingKey='';
@@ -7469,7 +7470,7 @@ function scheduleLobbyAutoStart(){
   return;
  }
  if(selectedMode==='arena140'&&window.NS140_ARENA?.busy)return;
- const key=[NET.code,NET.round,selectedMode,...roster.map(p=>p.id)].join('|');
+ const key=[NET.code,NET.round,selectedMode,...chosen.map(p=>p.id)].join('|');
  if(key===lobbyAutoStartKey||key===lobbyAutoStartPendingKey)return;
  if(lobbyAutoStartTimer)clearTimeout(lobbyAutoStartTimer);
  lobbyAutoStartPendingKey=key;
@@ -7477,11 +7478,12 @@ function scheduleLobbyAutoStart(){
   lobbyAutoStartTimer=null;lobbyAutoStartPendingKey='';
   if(NET.role!=='host'||NET.phase!=='lobby'||NS97_POST.active)return;
   const latest=currentLobbyRoster();
-  if(latest.length<2||lobbyPendingReturn().length>0||!latest.every(p=>p.ready)||
-     !latest.slice(1).every(p=>NET.worldReadyPlayers.get(p.id))||
-     [NET.code,NET.round,selectedMode,...latest.map(p=>p.id)].join('|')!==key)return;
+  const nowReady=ns249ReadyRoster();
+   if(!NET.localReady||nowReady.length<2||lobbyPendingReturn().length>0||
+      !nowReady.slice(1).every(p=>NET.worldReadyPlayers.get(p.id))||
+      [NET.code,NET.round,selectedMode,...nowReady.map(p=>p.id)].join('|')!==key)return;
   if(selectedMode==='arena140'&&
-     (window.NS140_ARENA?.busy||latest.some(p=>Number(p.level)<NS140_TEMP_UNLOCK_LEVEL)))return;
+     (window.NS140_ARENA?.busy||nowReady.some(p=>Number(p.level)<NS140_TEMP_UNLOCK_LEVEL)))return;
   lobbyAutoStartKey=key;
   startLobbyMatch();
  },650);
@@ -7589,7 +7591,7 @@ function ns248Presence(kind,id,name){
 }
 let ns248QueueAt=0,ns248ChatSeq=0;
 function ns248QueueStatus(force=false){
- if(NET.role!=='host'||NET.phase!=='playing'||!NET.waitingPeers.size)return;
+ if(NET.role!=='host'||!ns249MatchRunning()||!NET.waitingPeers.size)return;
  if(!force&&Date.now()-ns248QueueAt<1100)return;
  ns248QueueAt=Date.now();
  const players=[...currentLobbyRoster().map(p=>({...p,inGame:true})),
@@ -7598,27 +7600,26 @@ function ns248QueueStatus(force=false){
    level:e.profile?.level||1,heroLevel:e.profile?.heroLevel||1,heroName:e.profile?.heroName||'STRAŽAR',
    avatarId:e.profile?.avatarId,avatarImg:e.profile?.avatarImg}))];
  const msg={t:'ns248Waiting',code:NET.code,round:NET.round,hostId:NET.localId,
-  specialMode:selectedMode,players:players.slice(0,6),waiting:true};
+  specialMode:selectedMode,players:players.slice(0,6),waiting:true,successor:NETMIG.hostRoster()?.leader||''};
  for(const e of NET.waitingPeers.values())if(e.conn?.open)try{e.conn.send(msg)}catch{}
 }
 function startLobbyMatch(){
  if(NET.role!=='host'||NET.phase!=='lobby')return false;
  if(window.NS177_WORKSHOP?.blocksStart){NET.forceRequest=false;netStatus('Zatvori kreativnu radionicu pre početka partije.');return false}
  if(NS97_POST.active&&!NET.ns97Results.startAt)return false;
- const roster=currentLobbyRoster();
- if(roster.length<1||lobbyPendingReturn().length>0||(roster.length>1&&!NET.forceRequest&&!roster.every(p=>p.ready))||roster.slice(1).some(p=>!NET.worldReadyPlayers.get(p.id))){NET.forceRequest=false;netStatus('Nisu svi spremni. Ostali igrači prvo moraju da učitaju mapu.');renderLobby();return false}
+ const roster=ns249ReadyRoster();
+ if(roster.length<1||lobbyPendingReturn().length>0||roster.slice(1).some(p=>!NET.worldReadyPlayers.get(p.id))){NET.forceRequest=false;netStatus('Nisu svi spremni. Ostali igrači prvo moraju da učitaju mapu.');renderLobby();return false}
  if(selectedMode==='arena140'){
   NET.forceRequest=false;
-  window.NS165_CLASSIC_VOICE?.suspend?.();
   if(roster.some(p=>Number(p.level)<NS140_TEMP_UNLOCK_LEVEL)){netStatus('Nova Zona privremeno dozvoljava sve naloge od nivoa 0.');return false}
   if(!window.NS140_ARENA){netStatus('V140 modul nije učitan. Osveži igru.');return false}
   // V148: NEVER redirect players from New Zone to old co-op.
   window.NS140_ARENA.startHost(ns197Rule).then(ok=>{
-   if(!ok){window.NS165_CLASSIC_VOICE?.resume?.();netStatus('Nova Zona se nije povezala. Svi ostaju u istoj sobi; koristi POKUŠAJ PONOVO.');}
-  }).catch(()=>{window.NS165_CLASSIC_VOICE?.resume?.();netStatus('Greška pokretanja Nove Zone. Ostajemo u istoj sobi.')});
+   if(!ok){netStatus('Nova Zona se nije povezala. Svi ostaju u istoj sobi; koristi POKUŠAJ PONOVO.');}
+  }).catch(()=>{netStatus('Greška pokretanja Nove Zone. Ostajemo u istoj sobi.')});
   return true;
  }
- NET.forceRequest=false;NET.lastEarned=null;NS97_POST.clear();NS99_TEAM.reset();window.NS109_VILLAGE?.close?.();NET.phase='playing';NS92_DIR.publish(true);NET.migrationEpoch=0;NETMIG.reset();NET.round++;NET.sessionToken=NET.sessionToken||('session-'+Math.floor(Math.random()*1e9).toString(36));NET.lastRoundText='';NET.startAcks.clear();NET.spectateTargets.clear();
+ NET.forceRequest=false;NET.lastEarned=null;NS97_POST.clear();NS99_TEAM.reset();window.NS109_VILLAGE?.close?.();NET.phase='playing';ns249MoveUnreadyToVillage(roster);NS92_DIR.publish(true);NET.migrationEpoch=0;NETMIG.reset();NET.round++;NET.sessionToken=NET.sessionToken||('session-'+Math.floor(Math.random()*1e9).toString(36));NET.lastRoundText='';NET.startAcks.clear();NET.spectateTargets.clear();
  // Host is authoritative: start the battle only here, never when a room is created.
  startGame({specialMode:selectedMode,difficulty:NSX.opt.difficulty});
  markMultiplayerNames();
@@ -8478,7 +8479,7 @@ const NS92_DIR=(()=>{
   if(!force&&Date.now()-advertiseAt<2500)return false;
   const data={t:'ROOM_STATUS',name:opts.name,maxPlayers:opts.maxPlayers,public:!remove&&opts.public,
    password:opts.password,mode:selectedMode,difficulty:NSX.opt.difficulty,waitlist:true,
-   status:NET.phase==='playing'||window.NS140_ARENA?.busy?'playing':'waiting'};
+   status:ns249MatchRunning()?'playing':'waiting'};
   try{const ok=NET.peer._send(data);if(ok)advertiseAt=Date.now();return ok}catch{return false}
  }
  function startHeartbeat(){
@@ -9745,7 +9746,7 @@ window.__NS110_BRIDGE={arenaBaseView:()=>({points:meta.points,items:Object.entri
  currentLobbyRoster,currentProfileLevel,getActiveAccount,coopVoiceUpdatePreference,unlockSound,voiceLine,toast,meta,heroStyle,arenaGuardVoicePrefs:()=>({enabled:!!cfgSettings.voice,volume:Number(cfgSettings.sfxVolume)||0}),arenaClassicSlash:(g,angle,weapon,life)=>{const wp=MEDIEVAL_WEAPONS[weapon]||MEDIEVAL_WEAPONS.sword,r=65+wp.range*.65,spread=wp.arc||1.25,phase=1-life,begin=-spread*.65+phase*.22,end=spread*.55+phase*.22;g.save();g.rotate(angle);g.globalAlpha*=life*Math.max(.05,life);g.shadowColor=weapon==='axe'?'#f6d499':'#dff4f2';g.shadowBlur=12*life;g.strokeStyle=weapon==='axe'?'#f6d99e':'#d9eef3';g.lineWidth=(weapon==='axe'?8:weapon==='spear'?3:5)*life+1;g.lineCap='round';g.beginPath();g.ellipse(0,0,r,r*.69,0,begin,end);g.stroke();g.shadowBlur=0;g.strokeStyle='#fffce0';g.lineWidth=2*life;g.beginPath();g.ellipse(0,0,r*.9,r*.62,0,begin+.07,end-.08);g.stroke();g.fillStyle='#fff3c8';g.beginPath();g.ellipse(r*Math.cos(end),r*.69*Math.sin(end),3*life+1.4,2*life+1.2,0,0,Math.PI*2);g.fill();g.restore()},arenaClassicSfx:(name,gain)=>sfx(name,Math.max(0,Math.min(1,gain)),true),arenaSpellDraw:(g,e,life)=>NS93_MAGIC.drawSpell(e,life,g),arenaSpellSound:(id,x,y,listener)=>NS93_MAGIC.soundAt(id,x,y,listener),arenaWormSound:()=>sfx('wormSpit'),arenaClassicEnemy:(g,kind,o)=>{if(!['crawler','skeleton','brute','boss','goblin','troll','elephant','rotfiend','worm','werewolf','werewolfAlpha','caveSpider','caveThief'].includes(kind)||!g)return false;const old=ctx;ctx=g;try{const model=DEFAULT[kind==='caveSpider'?'brute':kind==='caveThief'?'goblin':kind],radius={rotfiend:38,elephant:24,worm:18,goblin:13,troll:21,brute:18,boss:30,werewolf:17,werewolfAlpha:34}[kind]||15,r=radius*model.size*(o.scale||1),e={...o,r,type:kind,dead:!!o.dead,deathT:o.dead?.14:.39,attackT:Math.max(0,Math.min(kind.startsWith('werewolf')?.66:kind==='troll'?.82:.36,o.attackT||0)),hp:o.hp??model.hp,maxHp:o.maxHp??model.hp};if(kind==='caveSpider')drawCrystalSpider(e);else if(kind==='caveThief')drawTreasureGoblin(e);else if(kind==='elephant')drawArmoredGoblin(e);else if(kind==='rotfiend')drawRotfiend(e,model);else if(kind==='worm')drawWorm(e,model);else if(kind==='goblin')drawGoblin(e,model);else if(kind==='troll')drawTroll(e,model);else if(kind.startsWith('werewolf'))drawWerewolfV137(e);else drawFemMech(e,model);return true}finally{ctx=old}},arenaClassicProp:(g,p)=>{if(!g)return false;const draw={rock:drawRock,tree:drawTree,house:drawHouse,chest:drawChest,bush:drawBush,ruin:drawRuin,pond:drawStoneWell,cart:drawCart,torch:drawTorch,market:drawMarket,guild:drawGuild,crate:drawCrate,barrel:drawBarrel,shed:drawShed,bin:drawBin,dumpster:drawDumpster,wreck:drawWreck,haystack:drawHay,bale:drawHay,tractor:drawTractor,flower:drawFlower,shovel:drawTool,pickaxe:drawTool,crystal:drawCrystal,fence:drawFence,gate:drawGate,gateOpen:drawGate}[p.type];if(!draw)return false;const old=ctx;ctx=g;ctx.save();try{ctx.translate(p.x,p.y);draw({...p,x:0,y:0});return true}finally{ctx.restore();ctx=old}},workshopSfx:name=>sfx(({chest:'chest',hit:'hit',break:'enemyHit',xp:'xp',magic:'unlock'})[name]||'menu'),
  NS103_PARTY,NS96_INVITES,SOCIAL,startSocial,socialCheckFriends,showFriends,ensureSocialIdentity,safePlayerName,sendSocialStatus,NS92_DIR,
  importCreatorHero:(raw)=>{if(G.mode!=='menu'||NET.role||!raw?.id)return false;const c=window.NS171_CREATOR?.clean(raw);if(!c||!c.id)return false;const id='creator-'+c.id;let row=heroProfiles.find(p=>p.id===id);if(!row&&heroProfiles.length>=20)return false;const spec={...cloneHero(FACTORY_HERO),name:c.name,skin:c.skin,armor:c.armor,accent:c.accent,visualSize:.79,weapon:MEDIEVAL_WEAPONS[c.weapon]?c.weapon:c.weapon==='hammer'?'warhammer':'sword',wardrobe:{...HERO_WARDROBE,torso:c.armor,topColor:c.armor,hat:c.helmet==='none'?'none':c.helmet==='hood'?'hood':'helmet',hatColor:c.accent,leftArm:c.armor,rightArm:c.armor,glovesColor:c.armor}};if(row)row.spec=spec;else heroProfiles.push({id,spec});return applyHeroProfile(id)},drawVillageHero:ns117DrawVillageHero,getVillageHeroLook:ns117VillageLook,broadcastLobby,renderLobby,startLobbyMatch};
-window.__nightWatch={NS103_PARTY,NS95_CAGE,NS95_PROGRESS,NETMIG,NSX,NETLAB,updateHUD,draw,bossPhaseOf,bossTarget,bossSummonWave,bossStartCast,bossResolveCast,updateBossPhases,drawBossTelegraphs,WEAPON_EVOLUTIONS,checkWeaponEvolution,currentEvolution,triggerEvolutionAttack,renderEvolutionGuide,openEvolutionGuide,updateEvolutionHud,sosRequest,sosRegister,sosEligible,sosActive,sosCompassTarget,updateSOSHUD,sosObserveSnapshot,REVIVE_RANGE,REVIVE_SECONDS,REVIVE_MAX,REVIVE_HP_RATIO,REVIVE_INVUL,teamColor,drawTeamTriangle,drawTeamEdgeMarkers,reviveCandidate,setReviveHeld,interruptRevive,updateRevives,updateReviveHUD,miniMap,mapReset,mapReveal,mapDraw,mapMarkers,mapGateUnlocked,mapOpen,mapClose,mapSeen,mapFocus,completeNightRun,finishNetworkRound,startLobbyMatch,sendSnapshot,receiveSnapshot,selectPlayerAccount,performAttack,settleRun,awardMP,levelHeroAfterRun,giveSoloLifetimeRewards,earnMPReward,createArchetype,heroLevelStats,heroFreePoints,getHeroTrack,improveChosenHero,renderPreRun,showPreRun,selectPreHero,buildNightTowers,nightDark,lightAt,towerAttack,get selectedMode(){return selectedMode},get mpProgress(){return mpProgress},portableDiagnostics,exportLocalSave,importLocalSave,SOCIAL,get socialId(){return ensureSocialIdentity()},get socialFriends(){return SOCIAL.db?.friends||{}},startSocial,showFriends,socialConnectTo,socialHandlePacket,acceptSocialAction,joinFriendRoom,sendFriendInvite,requestFriendJoin,sendSocialStatus,renderFriends,mpProgress,get playerAccounts(){return playerAccounts},get activeAccount(){return getActiveAccount()},avatarFace,safeAvatarId,safeAvatarImage,saveCurrentAvatar,renderMPAvatarPreview,profileLevelStats,currentProfileLevel,safePlayerName,renderPlayerProfile,selectPlayerAccount,createPlayerAccount,commitMPName,MP_SKILLS,mpCost,buyCoopSkill,earnMPReward,awardMP,applyCoopBonuses,networkHeroStyle,showQuickChoice,coopXP,applyQuickPower,goBack,renderLobby,broadcastLobby,setMyReady,startLobbyMatch,showLobbyUI,leaveLobby,closeNet,damagePlayer,killMob,meta,calculateRunReward,settleRun,showStats,showBase,buyMetaUpgrade,applyMetaBonuses,openGuildShop,closeGuildShop,buyGuildItem,tryGuildShop,get guildItems(){return GUILD_ITEMS},renderRelicChoices,openRelicPanel,chooseRelic,tryRelicShrine,G,NET,configs,VoiceClips,CoopVoice,coopVoiceSendClip,coopVoicePreparedBlob,coopVoiceReceive,coopVoiceHandleNetwork,coopVoicePlayReceived,coopVoiceUpdatePreference,microphoneDiagnostics,FACTORY_HERO,get activeHeroProfile(){return activeHeroProfile},get heroProfiles(){return heroProfiles},applyHeroProfile,createHeroProfile,deleteActiveHero,MEDIEVAL_WEAPONS,drawMedievalWeapon,drawWardrobeExtras,recordVoice,stopVoiceRecording,checkMicPermission,microphoneDiagnostics,exportVoiceClip,saveVoiceClip,removeVoiceClip,playClip,refreshVoiceUI,WARD_CONTROLS,get props(){return props},get defaultPlayMap(){return defaultPlayMap},get levels(){return levelCollection},get editorLevelId(){return editorLevelId},get heroStyle(){return heroStyle},get settings(){return cfgSettings},get projectiles(){return G.projectiles},updateProjectiles,spawnAmbientCrystal,collectBlueCrystals,drawAmbientCrystals,Music,startMusic,stopMusic,tryLootChests,tryMarkets,showLootChoice,lootOptions,grantTreasure,updateAbilities,spawnRotfiend,spawnEnemy,addMob,selectMobTarget,availableTargets,nextSpawnTarget,TREASURES,separateMobBodies,spawnAcid,setupConnection,addRemotePlayer,sendSnapshot,receiveSnapshot,isSolidProp,turnToward,ensureLootAndHouses,saveCurrentLevel,openLevel,addLevel,deleteLevel,saveCharacter,sfx,voiceLine,command,startGame,spawnBoss,generateMap,update,updateMobs,flowDirection,obstacleInPath,invalidateNavigation,draw,move:movingCircle,worldPoint,showMenu,save:persist,xpRequirement};
+window.__nightWatch={NS103_PARTY,NS95_CAGE,NS95_PROGRESS,NETMIG,NSX,NETLAB,ns249ReadyRoster,ns249MoveUnreadyToVillage,updateHUD,draw,bossPhaseOf,bossTarget,bossSummonWave,bossStartCast,bossResolveCast,updateBossPhases,drawBossTelegraphs,WEAPON_EVOLUTIONS,checkWeaponEvolution,currentEvolution,triggerEvolutionAttack,renderEvolutionGuide,openEvolutionGuide,updateEvolutionHud,sosRequest,sosRegister,sosEligible,sosActive,sosCompassTarget,updateSOSHUD,sosObserveSnapshot,REVIVE_RANGE,REVIVE_SECONDS,REVIVE_MAX,REVIVE_HP_RATIO,REVIVE_INVUL,teamColor,drawTeamTriangle,drawTeamEdgeMarkers,reviveCandidate,setReviveHeld,interruptRevive,updateRevives,updateReviveHUD,miniMap,mapReset,mapReveal,mapDraw,mapMarkers,mapGateUnlocked,mapOpen,mapClose,mapSeen,mapFocus,completeNightRun,finishNetworkRound,startLobbyMatch,sendSnapshot,receiveSnapshot,selectPlayerAccount,performAttack,settleRun,awardMP,levelHeroAfterRun,giveSoloLifetimeRewards,earnMPReward,createArchetype,heroLevelStats,heroFreePoints,getHeroTrack,improveChosenHero,renderPreRun,showPreRun,selectPreHero,buildNightTowers,nightDark,lightAt,towerAttack,get selectedMode(){return selectedMode},get mpProgress(){return mpProgress},portableDiagnostics,exportLocalSave,importLocalSave,SOCIAL,get socialId(){return ensureSocialIdentity()},get socialFriends(){return SOCIAL.db?.friends||{}},startSocial,showFriends,socialConnectTo,socialHandlePacket,acceptSocialAction,joinFriendRoom,sendFriendInvite,requestFriendJoin,sendSocialStatus,renderFriends,mpProgress,get playerAccounts(){return playerAccounts},get activeAccount(){return getActiveAccount()},avatarFace,safeAvatarId,safeAvatarImage,saveCurrentAvatar,renderMPAvatarPreview,profileLevelStats,currentProfileLevel,safePlayerName,renderPlayerProfile,selectPlayerAccount,createPlayerAccount,commitMPName,MP_SKILLS,mpCost,buyCoopSkill,earnMPReward,awardMP,applyCoopBonuses,networkHeroStyle,showQuickChoice,coopXP,applyQuickPower,goBack,renderLobby,broadcastLobby,setMyReady,startLobbyMatch,showLobbyUI,leaveLobby,closeNet,damagePlayer,killMob,meta,calculateRunReward,settleRun,showStats,showBase,buyMetaUpgrade,applyMetaBonuses,openGuildShop,closeGuildShop,buyGuildItem,tryGuildShop,get guildItems(){return GUILD_ITEMS},renderRelicChoices,openRelicPanel,chooseRelic,tryRelicShrine,G,NET,configs,VoiceClips,CoopVoice,coopVoiceSendClip,coopVoicePreparedBlob,coopVoiceReceive,coopVoiceHandleNetwork,coopVoicePlayReceived,coopVoiceUpdatePreference,microphoneDiagnostics,FACTORY_HERO,get activeHeroProfile(){return activeHeroProfile},get heroProfiles(){return heroProfiles},applyHeroProfile,createHeroProfile,deleteActiveHero,MEDIEVAL_WEAPONS,drawMedievalWeapon,drawWardrobeExtras,recordVoice,stopVoiceRecording,checkMicPermission,microphoneDiagnostics,exportVoiceClip,saveVoiceClip,removeVoiceClip,playClip,refreshVoiceUI,WARD_CONTROLS,get props(){return props},get defaultPlayMap(){return defaultPlayMap},get levels(){return levelCollection},get editorLevelId(){return editorLevelId},get heroStyle(){return heroStyle},get settings(){return cfgSettings},get projectiles(){return G.projectiles},updateProjectiles,spawnAmbientCrystal,collectBlueCrystals,drawAmbientCrystals,Music,startMusic,stopMusic,tryLootChests,tryMarkets,showLootChoice,lootOptions,grantTreasure,updateAbilities,spawnRotfiend,spawnEnemy,addMob,selectMobTarget,availableTargets,nextSpawnTarget,TREASURES,separateMobBodies,spawnAcid,setupConnection,addRemotePlayer,sendSnapshot,receiveSnapshot,isSolidProp,turnToward,ensureLootAndHouses,saveCurrentLevel,openLevel,addLevel,deleteLevel,saveCharacter,sfx,voiceLine,command,startGame,spawnBoss,generateMap,update,updateMobs,flowDirection,obstacleInPath,invalidateNavigation,draw,move:movingCircle,worldPoint,showMenu,save:persist,xpRequirement};
 /* v50 — first-use hints appear only when the relevant screen is opened; no modal, no click interception. */
 const NS50MENU=(()=>{
  const KEY='ns50_context_hints_v1',readSeen=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}};
