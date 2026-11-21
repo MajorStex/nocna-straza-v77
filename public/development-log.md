@@ -1,11 +1,11 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 250 -->
-<!-- reviewed: 2026-11-21 -->
+<!-- current-release: 251 -->
+<!-- reviewed: 2026-11-22 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
 
 ## BRZI PRESEK — prvo pročitaj ovo
 - Projekat: Noćna Straža / Night Watch, HTML/JavaScript mobilni browser, landscape i desktop. Glavni stalni URL: https://nocna-straza-v77.stefanstevic1996.workers.dev/
-- Razvoj: V250 popravlja opasno rano otpuštanje Village čekalaca kad host samo zatvori Novu zonu pre serverskog kraja partije. Ako saigrač ostaje u borbi, lobby prelazi rezervnom hostu i čekaoci ne ulaze; kada server potvrdi kraj runde, sledi normalna sinhronizacija. V249 četiri izabrana pravila i centralni glas ostaju. Cloudflare LIVE V250 tek proveriti.
+- Razvoj: V251 (GitHub): jedan timski ključ za Kovnicu po partiji, odvojeni Temple ključ i pećinski kanap, vidljiv crtež oružja s kratkim svetlucanjem i zeleno-crvenim poređenjem statistika, kolizija podnožja baklji u pećini. V250 zaštita od ranog puštanja čekalaca i V249 četiri MP pravila ostaju. Cloudflare LIVE V251 tek proveriti.
 - Prioritet: zadržati izgled i gameplay klasičnog moda; Nova zona je izdvojeni SOLO/MP mod. Cilj 60 FPS, stabilna sinhronizacija, 0 EUR mesečno. NEMA dinamičkog menjanja grafike, efekata, rezolucije likova. Engleski default + srpski u meniju.
 - Pristup: Nova zona planirano opšti nivo 7; privremeno otvoreno od nivoa 0. MP 2–6, Ready svih, host-independent server, reconnect istog slota, PC tastatura + mobilni joystick.
 - Sada se radi: odvajanje browser background statusa od timske pauze i provera glasanja.
@@ -32,6 +32,13 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+### V251 — 22.11.2026 (KOD GitHub; TEST i LIVE proveriti odvojeno)
+- Arena u Solo i serverski autoritativnom MP sada izbacuje najviše jedan običan timski ključ za Staru Kovnicu po rundi. Prvi ključ nastaje nakon šest potvrđenih ubistava; sledeći slični dropovi daju dijamant, a pećinski lopov daje dijamante umesto ključeva za Kovnicu. Prvi terenски zadatak takođe nagrađuje dijamantima. Ovaj ključ nije ključ Trola za Temple niti kanap za pećinu.
+- Preuzimanje ključa sa zemlje uklanja jedan objekt iz sveta i svim članovima postojeće sesije daje po najviše jedan ključ, bez dupliranja na bliskom istovremenom preuzimanju. Forge key lifecycle se čuva uz explore state i šalje u relay snapshotu za migraciju. Zavet Žetve daje po najviše jedan ključ svakom neuvezanom članu tima; potrošnja u Kovnici ostaje pojedinačna.
+- Oružje na zemlji se crta kao malo stvarno oružje (glejva, mač, sekira, koplje, buzdovan itd.) umesto nedefinisanog romba, povremeno svetluca bez novih tekstura i senki po frejmu. Blizu oružja piše naziv i pojavljuje se dugme s poređenjem štete, dometa, brzine i širine zamaha: zeleno bolje, crveno lošije.
+- Pećina V241 ostaje identična u tri layouta; šest podnožja baklji dobija mali solidni collider koji koristi postojeći spatial index, bez kolizije svetla i bez promene detalja crteža. U izolovanoj proveri svi izlazi, odmor i tajna soba ostaju prohodni po odgovarajućim pravilima.
+- Izmena u oba GitHub repozitorijuma i verzija HTML V251 nisu dokaz da su oba Cloudflare servisa objavljena. Testove CI, realan HTTP LIVE, dva fizička telefona, FPS i reconnect proveriti zasebno. Zahtev za konverziju već započetog solo sveta u javni MP je dodatni složen zahvat, nije implementiran ovom ispravkom.
+
 ### V250 — 21.11.2026 (KOD u pripremi; LIVE zasebna potvrda)
 - Opravka V249 race condition: završetak lokalne Arena sesije (ručnim izlaskom, prekidom) nije isto što i serverom potvrđen završetak multiplayer partije. `ns250ExitPlan` izričito dozvoljava oslobađanje čekalaca samo na `phase==='ended'` uz serverski `mpResult`; ranije je `stop(false)` mogao preuranjeno da pozove `ns249ArenaFinished`.
 - Ručni izlazak domaćina iz još aktivne Nove zone automatski inicira postojeći `NS155_LOBBY.prepareLeave` pre prekida njegovog Arena kanala. Ako postoji drugi aktivni borac, novi lobby domaćin preuzima isti kod sobe, a čekanje traje do serverskog kraja meča. Ako je domaćin jedini borac i nema rezervnog aktivnog borca, partija se predaje kao odustajanje (nije moguće nastaviti isti svet) i svi mogu u novu rundu.
