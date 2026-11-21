@@ -1,0 +1,32 @@
+name: V252 Friends, Solo Invitations and V251 Loot QA
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'public/index.html'
+      - 'public/v140-net-mode.js'
+      - 'tests/v251-keys-weapons-cave.test.cjs'
+      - 'tests/v252-friend-online-solo-invite.test.cjs'
+      - '.github/workflows/v252-social-solo-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  safety:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: V251 keys, weapons and three cave collision layouts
+        run: node tests/v251-keys-weapons-cave.test.cjs
+      - name: V252 global online invitations, audio safety and solo waitlist
+        run: node tests/v252-friend-online-solo-invite.test.cjs
+      - name: Current release, portable handoff and older voice/swipe regression
+        run: |
+          node tests/current-deployment.test.cjs
+          node tests/v199-development-log.test.cjs
+          node tests/v129-version-watermark.test.cjs
+          node tests/v245-lobby-voice-swipe.test.cjs
