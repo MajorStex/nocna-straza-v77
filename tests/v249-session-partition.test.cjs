@@ -7,10 +7,11 @@ const check=(ok,label)=>{assert.ok(ok,label);checks++};
 for(const file of files.slice(1)){new vm.Script(src[file]);checks++}
 const html=src[files[0]],arena=src[files[2]],voice=src[files[3]];
 for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi))if(!/\bsrc=/.test(m[1])){new vm.Script(m[2]);checks++}
-check(/name="ns-release" content="249"/.test(html),'V249 marker');
-check(html.includes('v140-net-mode.js?v=249&amp;release=249'),'Arena cache key');
-check(html.includes('v115-village.js?v=249&amp;ui=249'),'Village cache key');
-check(html.includes('v165-classic-voice.js?v=249&amp;ui=249'),'Voice cache key');
+const release=Number(html.match(/name="ns-release" content="(\d+)"/)?.[1]||0);
+check(release>=249,'V249 or newer marker');
+check(html.includes('v140-net-mode.js?v='+release+'&amp;release='+release),'Arena cache key');
+check(html.includes('v115-village.js?v='+release+'&amp;ui='+release),'Village cache key');
+check(html.includes('v165-classic-voice.js?v='+release+'&amp;ui='+release),'Voice cache key');
 check(html.includes("waitingReservations:new Map()"),'reservations');
 check(html.includes("if(data.t==='ns249Wait'"),'waiting guest notification');
 check(html.includes("if(NET.role==='host'&&waitingForRound){"),'host waiters cannot send combat packets');
