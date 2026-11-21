@@ -46,4 +46,8 @@ ck(sidecar.invite('ABCDEF12')===true&&sent===1&&hostClicks===1,'new tap reuses e
 window.NS140_ARENA.solo=false;window.NS140_ARENA.active=false;
 ck(sidecar.onSoloEnd()===true&&openLobby===1&&finished===1,'solo end promotes ready lobby');
 ck(sidecar.active===false&&sidecar.onSoloEnd()===false,'idempotent, no duplicated post-match transition');
+ck(html.includes('SOCIAL.deferredInvite={type:')&&html.includes("socialPacket('inviteReceived')"),'incoming invitation is deferred, not forcibly opened during battle');
+ck(html.includes('function maybeDeferred(){')&&html.includes('socialOpenAlert(a);return true;'),'safe post-match acceptance prompt');
+ck(arena.includes('window.NS252_NOTICE?.maybeDeferred?.()'),'solo finishes before showing deferred invite');
+ck(html.includes('v115-village.js?v=252&amp;ui=252')&&!html.includes('v115-village.js?v=252&amp;ui=252&amp;ui='),'exactly one Village cache version');
 console.log('V252 ONLINE FRIEND + SOLO INVITE PASS',JSON.stringify({checks,onlineSeconds:5.2,antiSpamSec:120,nextRoundOnly:true,hostClicks}));
