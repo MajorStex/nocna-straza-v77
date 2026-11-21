@@ -3460,7 +3460,7 @@ function addRemotePlayer(id){
  G.spawnCursor=n-1;for(let i=0;i<G.mobs.length;i++){const m=G.mobs[i];if(!m.dead&&i%G.players.length===n%G.players.length){m.targetId=id;m.targetLockUntil=G.time+3.5}}
  announce('IGRAČ '+n+' SE PRIDRUŽIO',3);
 }
-function showMenu(){NS105_TEMPLE.reset();NS103_PARTY.reset();$('nsQuickLoot')?.classList.add('hidden');NS93_MAGIC.reset();$('ns93SpellDock')?.classList.add('hidden');$('ns95SpellPicker')?.classList.add('hidden');$('nsSwapWeapon')?.classList.add('hidden');NSX.onMenu();WORLD.w=4200;WORLD.h=4200;G.caveMode=false;G.nsOverworldState=null;updateUpgradeHints();hideGameplayOverlayBoxes();NSX.reloadArmory();$('reviveDock').classList.add('hidden');$('sosCompass').classList.add('hidden');$('sosBtn').classList.add('hidden');G.reviveHeld=false;mapHide();$('nightHud').classList.add('hidden');$('preRunPanel').classList.add('hidden');$('spectatorPanel').classList.add('hidden');$('statsPanel').classList.add('hidden');$('basePanel').classList.add('hidden');$('guildPanel').classList.add('hidden');$('relicPanel').classList.add('hidden');$('vowHudWrap').classList.add('hidden');$('vowHudPopup').classList.add('hidden');$('evoHudWrap').classList.add('hidden');$('evoHudPopup').classList.add('hidden');closeEvolutionGuide();$('pauseBtn').classList.add('hidden');stopMusic();resetFloatingJoystick();closeNet();props=ensureMapLife(cloneProps(defaultPlayMap));activePlayMap=props;invalidateNavigation();G.mode='menu';G.paused=false;G.mobs=[];G.projectiles=[];G.blasts=[];G.lootPending=null;G.marketPending=null;G.marketSeen=false;G.relicPending=null;$('chestPanel').classList.add('hidden');$('marketPanel').classList.add('hidden');G.players=[player('p1',START.x,START.y)];$('home').classList.remove('hidden');['hud','controls','pausePanel','settingsPanel','gameOver','upgradePanel','chestPanel','marketPanel','editorPanel','coopPanel'].forEach(id=>$(id).classList.add('hidden'));$('veil').classList.remove('hidden');G.camera={x:START.x,y:START.y};renderFriendsCorner()}
+function showMenu(){NS105_TEMPLE.reset();NS103_PARTY.reset();$('nsQuickLoot')?.classList.add('hidden');NS93_MAGIC.reset();$('ns93SpellDock')?.classList.add('hidden');$('ns95SpellPicker')?.classList.add('hidden');$('nsSwapWeapon')?.classList.add('hidden');NSX.onMenu();WORLD.w=4200;WORLD.h=4200;G.caveMode=false;G.nsOverworldState=null;updateUpgradeHints();hideGameplayOverlayBoxes();NSX.reloadArmory();$('reviveDock').classList.add('hidden');$('sosCompass').classList.add('hidden');$('sosBtn').classList.add('hidden');G.reviveHeld=false;mapHide();$('nightHud').classList.add('hidden');$('preRunPanel').classList.add('hidden');$('spectatorPanel').classList.add('hidden');$('statsPanel').classList.add('hidden');$('basePanel').classList.add('hidden');$('guildPanel').classList.add('hidden');$('relicPanel').classList.add('hidden');$('vowHudWrap').classList.add('hidden');$('vowHudPopup').classList.add('hidden');$('evoHudWrap').classList.add('hidden');$('evoHudPopup').classList.add('hidden');closeEvolutionGuide();$('pauseBtn').classList.add('hidden');stopMusic();resetFloatingJoystick();closeNet();props=ensureMapLife(cloneProps(defaultPlayMap));activePlayMap=props;invalidateNavigation();G.mode='menu';G.paused=false;G.mobs=[];G.projectiles=[];G.blasts=[];G.lootPending=null;G.marketPending=null;G.marketSeen=false;G.relicPending=null;$('chestPanel').classList.add('hidden');$('marketPanel').classList.add('hidden');G.players=[player('p1',START.x,START.y)];$('home').classList.remove('hidden');['hud','controls','pausePanel','settingsPanel','gameOver','upgradePanel','chestPanel','marketPanel','editorPanel','coopPanel'].forEach(id=>$(id).classList.add('hidden'));$('veil').classList.remove('hidden');G.camera={x:START.x,y:START.y};renderFriendsCorner();queueMicrotask(()=>window.NS252_NOTICE?.maybeDeferred?.())}
 function announce(s,time=2){G.waveNotice=s;G.waveNoticeT=time;updateHUD()}
 function hideGameplayOverlayBoxes(){['nsExtractionBtn','nsMissionHUD','nsTutorialHint','nsCaveGuide'].forEach(id=>$(id)?.classList.add('hidden'));G.waveNotice='';G.waveNoticeT=0;$('notice').textContent='';}
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.add('hidden'),1800)}
@@ -6749,7 +6749,7 @@ $('exportBtn').onclick=exportData;$('importBtn').onclick=()=>$('importFile').cli
 
 // v2.9 — opt-in P2P friends prototype. No server authentication or offline storage.
 // Social and game use INDEPENDENT PeerJS connections, so leaving a room does not hide friends.
-const SOCIAL={peer:null,connected:false,starting:false,db:null,conns:new Map(),pending:new Map(),selected:null,action:null,ticker:null,pendingInvite:null,quietUntil:0,waitingJoins:new Set(),expandedNames:new Set()};
+const SOCIAL={peer:null,connected:false,starting:false,db:null,conns:new Map(),pending:new Map(),selected:null,action:null,ticker:null,pendingInvite:null,deferredInvite:null,quietUntil:0,waitingJoins:new Set(),expandedNames:new Set()};
 
 /* V252: unobtrusive friend-online and invitation notices, independent of gameplay. */
 const NS252_NOTICE=(()=>{
@@ -6808,8 +6808,14 @@ const NS252_NOTICE=(()=>{
      null,null,'invite');
  }
  function inviteSent(){tone('invite')}
+ function maybeDeferred(){
+  const a=SOCIAL.deferredInvite;if(!a)return false;
+  if(Date.now()-a.at>300000||!socialFriend(a.id)){SOCIAL.deferredInvite=null;return false}
+  if(NET.role||NET.phase!=='idle'||window.NS140_ARENA?.busy||G.mode==='play'||!$('friendActionAlert')?.classList.contains('hidden'))return false;
+  SOCIAL.deferredInvite=null;socialOpenAlert(a);return true;
+ }
  function reset(){queue.length=0;active=null;clearTimeout(timer);timer=null;if(node)node.hidden=true;cooldown.clear()}
- return {friendOpen,friendConnected,inviteArrived,inviteSent,tone,reset,show};
+ return {friendOpen,friendConnected,inviteArrived,inviteSent,tone,reset,show,maybeDeferred};
 })();
 /* A second live room advertises an active solo match; guests wait in Village until next round.
  * It does not copy local physics into server authority or allow mid-round joins. */
@@ -6884,7 +6890,7 @@ function socialPacket(t){return {t,id:ensureSocialIdentity(),name:safePlayerName
 function socialSend(id,data){const c=SOCIAL.conns.get(id);if(!c?.open)return false;try{c.send(data);return true}catch{return false}}
 function sendSocialStatus(){for(const id of Object.keys(SOCIAL.db?.friends||{}))socialSend(id,socialPacket('status'));NS96_INVITES.flushPending();renderFriendsCorner();if(!$('friendsPanel').classList.contains('hidden'))renderFriends();NS96_INVITES.render()}
 function socialDisconnect(){if(SOCIAL.ticker)clearInterval(SOCIAL.ticker);SOCIAL.ticker=null;const peer=SOCIAL.peer;SOCIAL.peer=null;SOCIAL.connected=false;SOCIAL.starting=false;for(const c of SOCIAL.conns.values())try{c.close()}catch{}SOCIAL.conns.clear();try{peer?.destroy()}catch{}renderFriendsCorner()}
-function socialRefreshProfile(){socialDisconnect();SOCIAL.pending.clear();SOCIAL.expandedNames.clear();SOCIAL.action=null;SOCIAL.selected=null;NS103_PARTY.reset();loadSocialData();ensureSocialIdentity();renderFriends();startSocial()}
+function socialRefreshProfile(){socialDisconnect();SOCIAL.deferredInvite=null;NS252_NOTICE.reset();SOCIAL.pending.clear();SOCIAL.expandedNames.clear();SOCIAL.action=null;SOCIAL.selected=null;NS103_PARTY.reset();loadSocialData();ensureSocialIdentity();renderFriends();startSocial()}
 async function startSocial(){if(SOCIAL.peer||SOCIAL.starting)return;SOCIAL.starting=true;ensureSocialIdentity();if(!SOCIAL.db)loadSocialData();try{const pending=JSON.parse(localStorage.getItem('ns60_friend_pending_'+getActiveAccount().id)||'[]');for(const id of pending)if(FRIEND_CODE_RE.test(id)&&id!==ensureSocialIdentity()&&!socialFriend(id))SOCIAL.pending.set(id,'add')}catch{}renderFriendsCorner();
  try{await loadPeer();if(!SOCIAL.starting)return;const peer=relayActive()?new window.NSRelayPeer(friendPeerId(ensureSocialIdentity()),{relayUrl:relayUrl(),roomCode:'FRNDSS'}):new Peer(friendPeerId(ensureSocialIdentity()),{debug:0});SOCIAL.peer=peer;
  peer.on('open',()=>{if(SOCIAL.peer!==peer)return;SOCIAL.connected=true;SOCIAL.starting=false;socialCheckFriends();SOCIAL.ticker=setInterval(()=>{if(SOCIAL.peer===peer&&SOCIAL.connected){socialCheckFriends();sendSocialStatus()}},7000);renderFriends()});
@@ -6947,7 +6953,12 @@ function socialHandlePacket(id,d,c){if(!d||typeof d!=='object'||d.id!==id||!['he
  if(NET.code===d.room&&(NET.phase==='lobby'||NET.phase==='connecting')){
   socialSend(id,{...socialPacket('inviteAccepted'),room:d.room});return;
  }
- if(NET.phase==='playing'||NET.phase==='connecting'||(NET.role==='host'&&NET.phase==='lobby')||
+ if(window.NS140_ARENA?.busy||NET.phase==='playing'||G.mode==='play'){
+   SOCIAL.deferredInvite={type:'invite',id,name:f.name,level:f.level,room:d.room,locked:!!d.locked,at:Date.now()};
+   socialSend(id,{...socialPacket('inviteReceived'),room:d.room});
+   return;
+  }
+  if(NET.phase==='connecting'||(NET.role==='host'&&NET.phase==='lobby')||
     !$('friendActionAlert').classList.contains('hidden')){
   socialSend(id,{...socialPacket('inviteReject'),room:d.room});return;
  }
@@ -10306,6 +10317,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   <div class="ns82-footer"><button id="ns82-guest" type="button" class="ns82-muted" data-ns82-en="PLAY LOCALLY AS GUEST" data-ns82-sr="IGRAJ LOKALNO KAO GOST">PLAY LOCALLY AS GUEST</button><button id="ns82-close" type="button" class="ns82-muted" data-ns82-en="CLOSE" data-ns82-sr="ZATVORI">CLOSE</button></div>
  </section>
 </div>
-<script src="./firebase-config.js?v=92"></script><script src="./v115-village.js?v=252&amp;ui=252&amp;ui=250"></script><script src="./v172-character-voices.js?v=178&amp;release=227"></script><script src="./v173-ability-forge.js?v=173"></script><script src="./v175-faction-relations.js?v=176&amp;release=225"></script><script src="./v174-independent-ai.js?v=175&amp;release=225"></script><script src="./v176-scenes.js?v=176&amp;release=225"></script><script src="./v178-workshop-social.js?v=178&amp;release=200"></script><script src="./v177-workshop.js?v=178&amp;release=226"></script><script src="./v171-character-creator.js?v=241&amp;release=241"></script><script src="./v165-classic-voice.js?v=252&amp;ui=252"></script>
+<script src="./firebase-config.js?v=92"></script><script src="./v115-village.js?v=252&amp;ui=252"></script><script src="./v172-character-voices.js?v=178&amp;release=227"></script><script src="./v173-ability-forge.js?v=173"></script><script src="./v175-faction-relations.js?v=176&amp;release=225"></script><script src="./v174-independent-ai.js?v=175&amp;release=225"></script><script src="./v176-scenes.js?v=176&amp;release=225"></script><script src="./v178-workshop-social.js?v=178&amp;release=200"></script><script src="./v177-workshop.js?v=178&amp;release=226"></script><script src="./v171-character-creator.js?v=241&amp;release=241"></script><script src="./v165-classic-voice.js?v=252&amp;ui=252"></script>
 <script src="./v152-arena-audio.js?v=237"></script><script src="./v154-goblin-renderer.js?v=157"></script><script src="./v157-arena-scenery.js?v=168"></script><script src="./v162-troll.js?v=162"></script><script src="./v140-net-mode.js?v=252&amp;release=252"></script><script type="module" src="./auth-v82.js?v=92&amp;release=227"></script>
 </body></html>
