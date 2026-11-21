@@ -7616,7 +7616,7 @@ function ns249MoveUnreadyToVillage(participants){
  if(ns249MatchRunning())NS92_DIR.publish(true);
  window.NS165_CLASSIC_VOICE?.syncAll?.();
 }
-let ns249PresenceNode=null,ns249PresenceTimer=null;
+let ns249PresenceNode=null,ns249PresenceTimer=null,ns249PresenceLines=[];
 function ns249Notice(text,kind='info'){
  if(typeof document==='undefined'||!text)return;
  if(!ns249PresenceNode){
@@ -7624,10 +7624,14 @@ function ns249Notice(text,kind='info'){
   el.style.cssText='position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);z-index:200050;pointer-events:none;user-select:none;-webkit-user-select:none;max-width:min(92vw,440px);padding:9px 15px;background:#132721f5;color:#fff4d7;border:1px solid #81ac94;border-radius:13px;text-align:center;font:700 13px/1.4 system-ui;box-shadow:0 10px 30px #0009';
   document.body.append(el);ns249PresenceNode=el;
  }
- ns249PresenceNode.textContent=text;ns249PresenceNode.style.display='block';
+ const now=Date.now();ns249PresenceLines=ns249PresenceLines.filter(x=>now-x.at<3300);
+ ns249PresenceLines.push({text:String(text).slice(0,95),at:now});
+ if(ns249PresenceLines.length>4)ns249PresenceLines.shift();
+ ns249PresenceNode.textContent=ns249PresenceLines.map(x=>x.text).join('\n');
+ ns249PresenceNode.style.whiteSpace='pre-line';ns249PresenceNode.style.display='block';
  ns249PresenceNode.style.borderColor=kind==='left'?'#ba7e69':'#81ac94';
  if(ns249PresenceTimer)clearTimeout(ns249PresenceTimer);
- ns249PresenceTimer=setTimeout(()=>{if(ns249PresenceNode)ns249PresenceNode.style.display='none'},3300);
+ ns249PresenceTimer=setTimeout(()=>{ns249PresenceLines=[];if(ns249PresenceNode)ns249PresenceNode.style.display='none'},3300);
 }
 window.NS249_NOTICE=ns249Notice;
 /* V248: social waitlist is separate from the current combat roster. Nothing
@@ -7774,7 +7778,7 @@ function setupConnection(c){
   const oldProfile=profile||NET.profiles.get(assigned)||prior?.profile||null;
   const name=oldProfile?.name||prior?.name||'STRAŽAR '+assigned.slice(1);
   const entry={conn:c,identity:presentedIdentity||oldProfile?.sessionIdentity||prior?.identity||'',
-   name,profile:oldProfile,x:840,y:506,lastMoveAt:0,noticed:!!oldProfile,
+   name,profile:oldProfile,x:840,y:506,lastMoveAt:0,noticed:!!oldProfile||rejoined,
    promote:()=>{
     if(!c.open||NET.role!=='host'||NET.phase!=='lobby'||ns249ArenaBusy()||NET.waitingPeers.get(assigned)!==entry)return false;
     NET.waitingPeers.delete(assigned);NET.waitingReservations.delete(entry.identity);waitingForRound=false;
@@ -8103,7 +8107,7 @@ function setupConnection(c){
    }
    if(data.t==='welcome'){
     if(NET.waitingForNextRound&&data.waiting!==true&&NET.phase==='lobby'){
-     NET.waitingForNextRound=false;NET.worldReady=false;NET.localReady=false;worldReceive=null;
+     NET.waitingForNextRound=false;NET.waitingHostPeer='';NET.worldReady=false;NET.localReady=false;worldReceive=null;
      netStatus('Runda je završena · sada sinhronizujem mapu za sledeći meč.');
     }
     if(data.v!==107){NET.joinRetryCount=4;netStatus('RAZLIČITE VERZIJE: oba telefona moraju otvoriti Noćnu Stražu V108.');$('retryJoinBtn').classList.remove('hidden');return;}
