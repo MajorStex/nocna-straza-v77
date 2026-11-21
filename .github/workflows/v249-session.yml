@@ -1,0 +1,26 @@
+name: V249 Full multiplayer session and Village waiting QA
+on:
+  push:
+    branches: [feature/v249-session-partition-voice-handoff]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  session:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - name: V249 ready subset, chat waiting, host alias, room voice, reconciliation
+        run: node tests/v249-session-partition.test.cjs
+      - name: V248 waiting, V247 microphone, V246 scroll and release log
+        run: |
+          node tests/v248-live-waiting-room.test.cjs
+          node tests/v247-compact-lobby-mic.test.cjs
+          node tests/v246-lobby-roster-scroll.test.cjs
+          node tests/v199-development-log.test.cjs
+          node tests/current-deployment.test.cjs
