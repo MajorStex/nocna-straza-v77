@@ -1,11 +1,11 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 249 -->
+<!-- current-release: 250 -->
 <!-- reviewed: 2026-11-21 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
 
 ## BRZI PRESEK — prvo pročitaj ovo
 - Projekat: Noćna Straža / Night Watch, HTML/JavaScript mobilni browser, landscape i desktop. Glavni stalni URL: https://nocna-straza-v77.stefanstevic1996.workers.dev/
-- Razvoj: V249 razdvaja spremne borce od nespremnih članova sobe (Classic i Nova zona): dve osobe mogu da počnu, ostale ostaju u Village-u do kraja cele partije. Jedinstven glasovni server za Village i borbu; 120 s rezervisano mesto pri prekidu; host migration backup nosi identitete čekalaca i novi host ponovo registruje javni kod sobe. Prikaz obaveštenja je iznad svih UI slojeva. V248 je temelj; LIVE V249 treba proveriti zasebno.
+- Razvoj: V250 popravlja opasno rano otpuštanje Village čekalaca kad host samo zatvori Novu zonu pre serverskog kraja partije. Ako saigrač ostaje u borbi, lobby prelazi rezervnom hostu i čekaoci ne ulaze; kada server potvrdi kraj runde, sledi normalna sinhronizacija. V249 četiri izabrana pravila i centralni glas ostaju. Cloudflare LIVE V250 tek proveriti.
 - Prioritet: zadržati izgled i gameplay klasičnog moda; Nova zona je izdvojeni SOLO/MP mod. Cilj 60 FPS, stabilna sinhronizacija, 0 EUR mesečno. NEMA dinamičkog menjanja grafike, efekata, rezolucije likova. Engleski default + srpski u meniju.
 - Pristup: Nova zona planirano opšti nivo 7; privremeno otvoreno od nivoa 0. MP 2–6, Ready svih, host-independent server, reconnect istog slota, PC tastatura + mobilni joystick.
 - Sada se radi: odvajanje browser background statusa od timske pauze i provera glasanja.
@@ -32,6 +32,12 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+### V250 — 21.11.2026 (KOD u pripremi; LIVE zasebna potvrda)
+- Opravka V249 race condition: završetak lokalne Arena sesije (ručnim izlaskom, prekidom) nije isto što i serverom potvrđen završetak multiplayer partije. `ns250ExitPlan` izričito dozvoljava oslobađanje čekalaca samo na `phase==='ended'` uz serverski `mpResult`; ranije je `stop(false)` mogao preuranjeno da pozove `ns249ArenaFinished`.
+- Ručni izlazak domaćina iz još aktivne Nove zone automatski inicira postojeći `NS155_LOBBY.prepareLeave` pre prekida njegovog Arena kanala. Ako postoji drugi aktivni borac, novi lobby domaćin preuzima isti kod sobe, a čekanje traje do serverskog kraja meča. Ako je domaćin jedini borac i nema rezervnog aktivnog borca, partija se predaje kao odustajanje (nije moguće nastaviti isti svet) i svi mogu u novu rundu.
+- Ažuriran release HTML V250 i cache key izmene v115/v140/v165. Test `tests/v250-safe-arena-exit.test.cjs` pokriva osam različitih završetaka i sintaksu; V161 i V163 audio regresije više ne zahtevaju zastareli `v159-voice.js?v=166`; V249 test prihvata buduće verzije bez preskakanja logike.
+- Nije izmenjena snaga ili kvalitet grafike, broj FPS ciljeva ili autoritativna serverska ekonomija. Fizičko ispitivanje sa šest telefona i potvrda LIVE kroz stvarne Cloudflare fajlove ostaju zasebni uslovi.
+
 ### V249 — 21.11.2026 (KOD feature grana; TEST/LIVE odvojeno)
 - Odabrana pravila: novi igrači ulaze tek po završetku CELE partije; dovoljno je da domaćin i još jedan spreman član krenu (ostali su u Village-u). Ručni online START SOLO ostaje. Kod rematch glasanja 2 ZA započinju novu partiju bez čekanja svih neodlučnih glasova; druga mesta ostaju u čekaonici.
 - Classic: aktivni članovi izdvojeni su u battle NET.clients, nespremni su eksplicitno premešteni u NET.waitingPeers. Njihovi podaci ne dolaze do G.players, snapshots, damage, XP, revive i ugrađeni su u postojeći ns248 filter. Čekalac ne dobija START dok ne završi cela partija i zatim prolazi kroz standardni welcome/worldAck/worldDone prenos mape.
