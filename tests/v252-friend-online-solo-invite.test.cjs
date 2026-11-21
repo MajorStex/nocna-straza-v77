@@ -35,7 +35,7 @@ const dom=id=>{if(!ui.has(id))ui.set(id,{id,value:'',checked:true,disabled:false
 const window={NS140_ARENA:{solo:true,active:true}},NET={role:'',phase:'idle',code:''},SOCIAL={pendingInvite:null};
 const factory=new Function('window','NET','SOCIAL','socialFriend','NS96_INVITES','sendFriendInvite','toast','getActiveAccount','$','NS92_DIR','sendSocialStatus','showLobbyUI','ns249ArenaFinished','NS252_NOTICE','G',
  'let selectedMode="arena140";'+fragment+';return NS252_SOLO_SHARE');
-const sidecar=factory(window,NET,SOCIAL,id=>id==='ABCDEF12',{invite:()=>{sent++;return true}},()=>false,s=>toasts.push(s),()=>({name:'Stražar'}),dom,{publish(){hostPublishes++}},()=>{},()=>{openLobby++},()=>{finished++},{show(){toasts.push('message')}},{mode:'play'});
+const sidecar=factory(window,NET,SOCIAL,id=>id==='ABCDEF12',{invite:()=>{sent++;return true},render:()=>{}},()=>false,s=>toasts.push(s),()=>({name:'Stražar'}),dom,{publish(){hostPublishes++}},()=>{},()=>{openLobby++},()=>{finished++},{show(){toasts.push('message')}},{mode:'play'});
 window.NS252_SOLO_SHARE=sidecar;
 ck(sidecar.invite('ABCDEF12')===true&&hostClicks===1,'one tap begins one lobby asynchronously');
 ck(ui.get('ns92Public').checked===false&&ui.get('ns92Locked').checked===false,'safe code-only room, not forcibly public');
