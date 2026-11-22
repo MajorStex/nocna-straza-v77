@@ -117,13 +117,16 @@ jobs:
         run: node tests/v255-smart-pursuit.test.cjs
       - name: V256 loaded build label beside SOLO/MP FPS
         run: node tests/v256-hud-version-fps.test.cjs
-      - name: Verify portrait lobby width at 320/360/393/412px on actual Chromium
-        run: |
-          npm install --no-save --no-package-lock playwright-core@1.58.2
-          node tests/v166-lobby-mobile-width.test.cjs
-          node tests/v166-lobby-mobile-browser.test.cjs
-          node tests/v246-lobby-roster-browser.test.cjs
-          node tests/v220-temple-art.test.cjs
+      - name: Install browser test dependency
+        run: npm install --no-save --no-package-lock playwright-core@1.58.2
+      - name: V166 static responsive lobby width
+        run: node tests/v166-lobby-mobile-width.test.cjs
+      - name: V166 Chromium portrait widths 320/360/393/412
+        run: node tests/v166-lobby-mobile-browser.test.cjs
+      - name: V246 Chromium lobby scroll and gestures
+        run: node tests/v246-lobby-roster-browser.test.cjs
+      - name: V220 Chromium temple art regression
+        run: node tests/v220-temple-art.test.cjs
       - name: Select authenticated deploy or verify existing Cloudflare Builds integration
         id: deploy_auth
         shell: bash
