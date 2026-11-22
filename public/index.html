@@ -5535,7 +5535,8 @@ if(!G.caveMode&&!G.ns95TestOnly&&G.runType!=='wave40Preview'){G.spawnClock+=dt;}
  if(G.wave===40){G.ns135WolfRetryAt=G.time;ns135SpawnWolfPack();}
  if(G.runType==='campaign'){G.stageWaveIndex++;const stage=findLevel(G.stageId);if(stage&&G.stageWaveIndex>=stage.waves){advanceStage()}else{announce(`KAMPANJA ${G.stageId} · TALAS ${G.stageWaveIndex+1}`,2);sfx('wave');voiceLine('wave');coopVoiceRequestOneGuest('wave')}}else{announce('TALAS '+G.wave+' · INTENZITET RASTE',2);sfx('wave');voiceLine('wave');coopVoiceRequestOneGuest('wave')}if(!G.campaignDone&&G.runType!=='wave40Preview')for(let i=0;i<Math.min(11,2+Math.ceil(G.wave*1.1));i++)spawnEnemy();
  // V258: after a complete wave transition, activate a compatible SOLO update once.
- if(window.NS257_LIVE_REFRESH?.onSoloWaveBoundary?.())return;}
+ if(window.NS257_LIVE_REFRESH?.onSoloWaveBoundary?.())return;
+ if(!NET.role&&G.runType==='default')NSX.autoSave();}
 let target=G.players.filter(p=>!p.dead).reduce((a,p)=>({x:a.x+p.x,y:a.y+p.y,n:a.n+1}),{x:0,y:0,n:0});if(target.n){target.x/=target.n;target.y/=target.n;const me=G.players.find(p=>p.id===(NET.role==='host'?NET.localId:'p1'));const watch=NET.role==='host'&&!me?.dead?me:me?.dead?G.players.find(p=>p.id===NET.viewTarget&&!p.dead)||G.players.find(p=>!p.dead):null;if(watch){target.x=watch.x;target.y=watch.y}G.camera.x+=(target.x-G.camera.x)*Math.min(1,dt*4);G.camera.y+=(target.y-G.camera.y)*Math.min(1,dt*4)}
 if(NET.role==='host'&&NET.phase==='playing'){if(G.players.find(p=>p.id===NET.localId)?.dead)syncSpectator()}if(NET.role==='host'&&NET.phase==='playing'&&NET.clients.size){
  if(G.time-NET.lastSnapshot>(relayActive()?.070:.085)){NET.lastSnapshot=G.time;sendSnapshot()}
@@ -9886,7 +9887,7 @@ function applyCaveVisuals(){return !!(progress.cave?.active||G.caveMode);}
  const achievementList=[{id:'firstblood',title:lang('First Blood','Prva krv'),desc:lang('Defeat your first enemy','Pobedi prvog neprijatelja'),points:1},{id:'slayer',title:lang('Horde Breaker','Razbijač hordi'),desc:lang('Defeat 60 enemies in one run','Pobedi 60 neprijatelja u partiji'),points:3},{id:'bossHunter',title:lang('Boss Hunter','Lovac na bossove'),desc:lang('Defeat a boss','Pobedi bossa'),points:3},{id:'wave5',title:lang('Survivor','Preživeli'),desc:lang('Reach wave 5','Stigni do 5. talasa'),points:2},{id:'mission',title:lang('Field Agent','Terenski agent'),desc:lang('Finish a field mission','Završi misiju'),points:3}];
  function unlock(id){if(permanent.achievements.includes(id)||G.debugRun||NET.role==='guest'||G.runType!=='default')return false;permanent.achievements.push(id);write(KEY,permanent);const a=achievementList.find(a=>a.id===id);if(a){meta.points+=a.points;meta.totalEarned+=a.points;persistMeta();toast(lang(`🏆 Achievement: ${a.title} · +${a.points} Honor`,`🏆 Dostignuće: ${a.title} · +${a.points} časti`));}return true;}
  function tick(dt){if(G.mode!=='play'||G.paused)return;if(!eligible()&&!progress.caveTestMode)return;
-  if(progress.cave?.active){caveDripTick();if(authority())caveTick();if(NET.role===''){if(G.time-progress.lastAuto>=20){progress.lastAuto=G.time;autoSave();}}updateHud();return;}
+  if(progress.cave?.active){caveDripTick();if(authority())caveTick();if(NET.role===''){if(G.time-progress.lastAuto>=(progress.lastAuto===0?5:20)){progress.lastAuto=G.time;autoSave();}}updateHud();return;}
   if(NET.role!=='guest'){
    sideQuestTick(dt);explorationTick(dt);
    // A cave transition can occur during explorationTick. Stop overworld ambushes
@@ -9897,7 +9898,7 @@ function applyCaveVisuals(){return !!(progress.cave?.active||G.caveMode);}
    if(G.time>=progress.nextEvent){triggerEvent();progress.nextEvent=G.time+80+Math.random()*28;}
    if(opt.role==='medic'||G.players.some(p=>p.nsRole==='medic')){if(G.time-progress.roleLastHeal>=15){progress.roleLastHeal=G.time;for(const healer of G.players){if(healer.dead||healer.nsRole!=='medic')continue;for(const p of G.players){if(!p.dead&&Math.hypot(p.x-healer.x,p.y-healer.y)<250)p.hp=Math.min(p.maxHp,p.hp+7);}}}}
   }
-  if(NET.role===''){if(G.time-progress.lastAuto>=20){progress.lastAuto=G.time;autoSave()}}
+  if(NET.role===''){if(G.time-progress.lastAuto>=(progress.lastAuto===0?5:20)){progress.lastAuto=G.time;autoSave()}}
   if(progress.tutorialStage===0&&G.players.some(p=>Math.hypot(p.x-START.x,p.y-START.y)>70))advanceTutorial(1);if(progress.tutorialStage===1&&G.kills>=1)advanceTutorial(2);if(progress.tutorialStage===2&&(G.players.some(p=>(p.crystals||0)>0)||G.level>=2))finishTutorial();
   updateCaveGuide();updateHud();
  }
@@ -9936,7 +9937,7 @@ function applyCaveVisuals(){return !!(progress.cave?.active||G.caveMode);}
  }
  function validContinue(d){return d?.version===1&&d.account===getActiveAccount().id&&Number.isFinite(d.savedAt)&&
   Date.now()>=d.savedAt&&Date.now()-d.savedAt<7*864e5&&d.time>=4&&Number.isInteger(d.wave)&&d.wave>=1&&d.wave<=100&&
-  Array.isArray(d.players)&&d.players.length>0&&d.runNonce&&typeof d.runNonce==='string';}
+  Array.isArray(d.players)&&d.players.length>0&&(!d.runNonce||typeof d.runNonce==='string');}
  function clearSave(){try{localStorage.removeItem(SAVE_KEY);localStorage.removeItem(newSaveKey())}catch{}updateResumeButton();}
  function getSave(){const d=read(SAVE_KEY,null);return validContinue(d)?d:null;}
  function getNewVersionSave(){
@@ -10000,7 +10001,11 @@ function applyCaveVisuals(){return !!(progress.cave?.active||G.caveMode);}
   $x('nsDifficulty').addEventListener('change',e=>setDifficulty(e.target.value));$x('nsQuality').addEventListener('change',e=>setQuality(e.target.value));$x('nsRole').addEventListener('change',e=>setRole(e.target.value));
   $x('nsLobbyRole').addEventListener('change',e=>setRole(e.target.value));$x('nsLobbyDifficulty').addEventListener('change',e=>{if(NET.role==='host'){setDifficulty(e.target.value);broadcastLobby()}});
   $x('nsExtractionBtn').addEventListener('click',extract);$x('nsTutorialSkip').addEventListener('click',finishTutorial);$x('nsResetTutorial').addEventListener('click',resetTutorial);
-  $x('nsResumeBtn').addEventListener('click',()=>resume());$x('ns259ResumeNewBtn').addEventListener('click',resumeNewVersion);$x('nsBestiaryBtn').addEventListener('click',()=>showList('bestiary'));$x('nsAchievementsBtn').addEventListener('click',()=>showList('achievements'));
+  $x('nsResumeBtn').addEventListener('click',()=>resume());$x('ns259ResumeNewBtn').addEventListener('click',resumeNewVersion);
+  // A browser close or Android task switch may be the last lifecycle callback.
+  // Only the SOLO run saves; never persist unverified multiplayer snapshots.
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)autoSave()});
+  window.addEventListener('pagehide',()=>autoSave());$x('nsBestiaryBtn').addEventListener('click',()=>showList('bestiary'));$x('nsAchievementsBtn').addEventListener('click',()=>showList('achievements'));
   $x('nsGuideClose').addEventListener('click',()=>closeModal('nsGuidePanel'));
   $x('nsOpenShop').addEventListener('click',openShop);$x('nsShopClose').addEventListener('click',()=>closeModal('nsShopPanel'));$x('ns64PaypalPreviewClose').addEventListener('click',()=>{$x('ns64PaypalPreview').classList.add('hidden')});
   syncDifficultyUI();updateResumeButton();
