@@ -63,7 +63,9 @@ function currentSave(){const out=new Map();try{for(let i=0;i<localStorage.length
 // a different run is ordered by the time it was created/saved.
 function isRunArchiveKey(k){return /^nsx_v262_run_[a-zA-Z0-9_-]{1,90}$/.test(k)}
 function isNewZoneRunKey(k){return /^ns140_v263_solo_[a-zA-Z0-9_-]{1,40}$/.test(k)}
-function isRunSaveKey(k){return k==='nsx_v43_continue'||/^nsx_v259_new_release_continue_[a-zA-Z0-9_-]{1,80}$/.test(k)||isRunArchiveKey(k)||isNewZoneRunKey(k)}
+// V265: per-match metadata (never credentials) is shared through the existing per-UID cloud saves.
+function isPersistentMpIndexKey(k){return /^ns265_mp_[a-f0-9]{24}$/.test(k)}
+function isRunSaveKey(k){return k==='nsx_v43_continue'||/^nsx_v259_new_release_continue_[a-zA-Z0-9_-]{1,80}$/.test(k)||isRunArchiveKey(k)||isNewZoneRunKey(k)||isPersistentMpIndexKey(k)}
 function newerCloudRun(remoteRaw,localRaw){
  let a,b;try{a=JSON.parse(remoteRaw);b=JSON.parse(localRaw)}catch{return false}
  if(!a||!b||!Number.isFinite(a.savedAt)||!Number.isFinite(b.savedAt))return false;
@@ -225,7 +227,7 @@ async function bootstrapCloud(user){
   // A same-UID phone may have finished a later wave while offline.
   // Preserve its verified newer run; never import a different UID's local save.
   if(sameRunOwner(user.uid))for(const [k,v] of local){
-   if((isRunArchiveKey(k)||isNewZoneRunKey(k))&&!remoteSaved.has(k)){
+   if((isRunArchiveKey(k)||isNewZoneRunKey(k)||isPersistentMpIndexKey(k))&&!remoteSaved.has(k)){
     saved.set(k,v);localAhead=true;
    }else if(isRunSaveKey(k)&&remoteSaved.has(k)&&newerCloudRun(v,remoteSaved.get(k))){
     saved.set(k,v);localAhead=true;
@@ -428,7 +430,11 @@ function attach(){
  const observer=new MutationObserver(()=>renderLang());
  const languageSelector=el('gameLanguageHome');if(languageSelector)languageSelector.addEventListener('change',()=>setTimeout(renderLang,30));
  renderLang();setMode('signin');
- window.NS82_CLOUD={markDirty,flush,openAccount,downloadBackup,characterVoiceRead,characterVoiceWrite,get online(){return !!currentUser&&cloudReady},get user(){return currentUser?.uid||null},get lastError(){return lastError},get bootstrapping(){return bootstrap}};
+ window.NS82_CLOUD={markDirty,flush,openAccount,downloadBackup,characterVoiceRead,characterVoiceWrite,
+ async idToken(forceRefresh=false){
+  if(!currentUser||guestMode||!currentUser.emailVerified)throw Error('verified_account_required');
+  return currentUser.getIdToken(!!forceRefresh);
+ },get online(){return !!currentUser&&cloudReady},get user(){return currentUser?.uid||null},get lastError(){return lastError},get bootstrapping(){return bootstrap}};
 }
 async function begin(){
  attach();
