@@ -115,6 +115,8 @@ jobs:
         run: node tests/v252-friend-online-solo-invite.test.cjs
       - name: V255 shared steering anti-kiting and no new mobs test
         run: node tests/v255-smart-pursuit.test.cjs
+      - name: V256 loaded build label beside SOLO/MP FPS
+        run: node tests/v256-hud-version-fps.test.cjs
       - name: Verify portrait lobby width at 320/360/393/412px on actual Chromium
         run: |
           npm install --no-save --no-package-lock playwright-core@1.58.2
