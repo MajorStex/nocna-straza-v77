@@ -13,7 +13,7 @@ assert.match(arena,/savedSolo:ns263SavedSolo,resumeSolo:ns263ResumeSolo/);
 assert.match(arena,/ns263PersistSolo\(\);A\(\)\?\.play\('wave'\)/);
 assert.match(arena,/ns263DeleteFinishedSolo\(\)/);
 assert.match(auth,/function isNewZoneRunKey/);
-assert.match(auth,/isNewZoneRunKey\(k\)&&!remoteSaved\.has\(k\)/);
+assert.match(auth,/isNewZoneRunKey\(k\)\)\&\&!remoteSaved\.has\(k\)/);
 const p=arena.indexOf(' // BEGIN V263 NEW ZONE INDEPENDENT SOLO CHECKPOINT');
 const q=arena.indexOf(' // END V263 NEW ZONE INDEPENDENT SOLO CHECKPOINT',p);
 assert(p>0&&q>p);
