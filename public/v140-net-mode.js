@@ -3108,6 +3108,84 @@ function attachVoiceToArena(){
 // V196: explicitly opt in to isolated Cloudflare preview; guests inherit the same relay.
 const EXP_PREVIEW_RELAY='https://v189-arena-abilities-nocna-straza-relay.stefanstevic1996.workers.dev';
 function arenaPreviewRequested(){try{return new URLSearchParams(location.search).get('arenaPreview')==='1'}catch{return false}}
+// BEGIN V265 AUTHENTICATED PERSISTENT MULTIPLAYER CLIENT
+const NS265_MP_RELAY='https://nocna-straza-relay.stefanstevic1996.workers.dev';
+function ns265MpKey(){
+ const uid=String(window.NS82_CLOUD?.user||'');
+ return /^[A-Za-z0-9_-]{1,128}$/.test(uid)?'ns140_mp_runs_'+uid:'';
+}
+function ns265SavedMpRuns(){
+ const key=ns265MpKey();if(!key)return [];
+ try{
+  const a=JSON.parse(localStorage.getItem(key)||'[]');
+  return Array.isArray(a)?a.filter(x=>/^[a-f0-9]{24}$/.test(x?.match||'')&&
+   /^p[1-6]$/.test(x?.seat||'')&&Number.isFinite(x.at)).slice(0,6):[];
+ }catch{return []}
+}
+function ns265RememberMp(match,seat,wave=1,expiresAt=0){
+ if(!/^[a-f0-9]{24}$/.test(match||'')||!/^p[1-6]$/.test(seat||''))return;
+ const key=ns265MpKey();if(!key)return;
+ const prev=ns265SavedMpRuns(),old=prev.find(x=>x.match===match);
+ if(old&&old.wave===wave&&Date.now()-old.at<30000&&!expiresAt)return;
+ const runs=[{match,seat,wave:Math.max(1,Math.round(Number(wave)||1)),
+  expiresAt:expiresAt||old?.expiresAt||0,at:Date.now()},...prev.filter(x=>x.match!==match)]
+  .sort((a,b)=>b.at-a.at).slice(0,6);
+ try{localStorage.setItem(key,JSON.stringify(runs));window.NS82_CLOUD?.markDirty?.();
+  window.dispatchEvent(new Event('ns265-mp-runs'))}catch{}
+}
+function ns265ForgetMp(match){
+ const key=ns265MpKey();if(!key)return;
+ try{localStorage.setItem(key,JSON.stringify(ns265SavedMpRuns().filter(x=>x.match!==match)));
+  window.NS82_CLOUD?.markDirty?.();window.dispatchEvent(new Event('ns265-mp-runs'))}catch{}
+}
+async function ns265AuthToken(){if(!window.NS82_CLOUD?.arenaToken)throw Error('PRIJAVI SE I POTVRDI EMAIL ZA MP.');return window.NS82_CLOUD.arenaToken()}
+async function ns265MpCall(action,input={}){
+ const authToken=await ns265AuthToken();
+ const res=await fetch(NS265_MP_RELAY+'/arena/'+action,{
+  method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...input,authToken}),
+  signal:typeof AbortSignal?.timeout==='function'?AbortSignal.timeout(15000):undefined});
+ const d=await res.json().catch(()=>null);
+ if(!res.ok||!d?.ok)throw Error(String(d?.error||'SERVER NEDOSTUPAN'));
+ return d;
+}
+async function ns265ResumeMp(match){
+ if(!['idle','error'].includes(N.phase)||B().NET?.role)return false;
+ try{
+  const d=await ns265MpCall('resume',{match});
+  N.relayPreview=false;
+  return connect(match,d.seat,d.ticket,false);
+ }catch(e){
+  const reason=String(e?.message||'MP nastavak nije dostupan');
+  if(/expired|not_a_member/.test(reason))ns265ForgetMp(match);
+  B().toast?.('MP RUN: '+reason.slice(0,90));return false;
+ }
+}
+async function ns265InviteMp(){
+ if(!N.match||N.solo||N.phase!=='running')return false;
+ try{
+  const d=await ns265MpCall('invite',{match:N.match});
+  const link=new URL(location.origin+'/');
+  link.searchParams.set('mp_invite',N.match+'.'+d.invite);
+  const url=link.toString();
+  if(navigator.share){try{await navigator.share({title:'Noćna straža — priključi se run-u',url});return true}catch{}}
+  if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(url);
+  else if(window.prompt)window.prompt('Pošalji link prijatelju',url);
+  B().toast?.('POZIVNICA ZA OVAJ RUN JE KOPIRANA');
+  return true;
+ }catch(e){B().toast?.('POZIVNICA: '+String(e?.message||e).slice(0,75));return false}
+}
+async function ns265AcceptMpInvite(value){
+ const raw=String(value||new URLSearchParams(location.search).get('mp_invite')||'');
+ const m=/^([a-f0-9]{24})\.([a-f0-9]{36})$/.exec(raw);
+ if(!m||!['idle','error'].includes(N.phase)||B().NET?.role)return false;
+ try{
+  const d=await ns265MpCall('accept',{match:m[1],invite:m[2]});
+  N.relayPreview=false;
+  return connect(m[1],d.seat,d.ticket,false);
+ }catch(e){B().toast?.('MP POZIV: '+String(e?.message||e).slice(0,90));return false}
+}
+// END V265 AUTHENTICATED PERSISTENT MULTIPLAYER CLIENT
+
 function connect(match,id,ticket,rejoin=false){
  if(!rejoin)forgeReset();
  if(rejoin?(N.phase!=='reconnecting'||!!N.ws):N.phase!=='idle')return false;
