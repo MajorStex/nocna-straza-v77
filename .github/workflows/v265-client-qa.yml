@@ -1,0 +1,29 @@
+name: V265 authenticated saved multiplayer client QA
+on:
+  push:
+    branches:
+      - feature/v265-client-saved-mp-auth
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/v265-persistent-mp-client.test.cjs
+      - run: node tests/v264-exact-solo-restore.test.cjs
+      - run: node tests/v263-new-zone-solo-resume.test.cjs
+      - run: node tests/v259-new-version-continue.test.cjs
+      - run: node tests/v260-wave-cloud-session.test.cjs
+      - run: node tests/v261-cloud-safety.test.cjs
+      - run: node tests/v262-run-choice.test.cjs
+      - run: node tests/v252-friend-online-solo-invite.test.cjs
+      - run: node tests/current-deployment.test.cjs
