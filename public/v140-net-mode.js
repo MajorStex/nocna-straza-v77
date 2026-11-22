@@ -4148,7 +4148,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)ns264Persis
   playerX:N.me?.x,playerY:N.me?.y,walking:!!N.me?.motion?.walking,
  facing:N.me?.motion?.side||1,attackAngle:N.me?.attackAngle??null}}};
 window.dispatchEvent?.(new Event('ns263-solo-saved'));
-const ns265MpScript=document.createElement('script');ns265MpScript.src='/v265-persistent-mp.js?v=265';ns265MpScript.defer=true;document.head.appendChild(ns265MpScript);
+const ns265MpScript=document.createElement('script');ns265MpScript.src='v265-persistent-mp.js?v=265';ns265MpScript.defer=true;document.head.appendChild(ns265MpScript);
 })();
 
 /* Lazy development handoff entry point, main menu only; no per-frame work. */
