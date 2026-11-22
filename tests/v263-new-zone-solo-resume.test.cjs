@@ -10,7 +10,7 @@ assert.match(html,/window\.NS140_ARENA\?\.savedSolo\?\.\(\)/);
 assert.doesNotMatch(html,/function resumeNewVersion\(\)\{const d=getNewVersionSave/);
 assert.match(html,/CLASSIC PARTIJE/);
 assert.match(arena,/savedSolo:ns263SavedSolo,resumeSolo:ns263ResumeSolo/);
-assert.match(arena,/ns263PersistSolo\(\);A\(\)\?\.play\('wave'\)/);
+assert.match(arena,/ns263PersistSolo\(\);N\.ns264LastSavedAt=Date\.now\(\);A\(\)\?\.play\('wave'\)/);
 assert.match(arena,/ns263DeleteFinishedSolo\(\)/);
 assert.match(auth,/function isNewZoneRunKey/);
 assert.match(auth,/isNewZoneRunKey\(k\)\)\&\&!remoteSaved\.has\(k\)/);
