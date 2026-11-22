@@ -50,5 +50,5 @@ assert(cloud.newerCloudRun(run('new',1,500),run('old',30,300)),'new run ordered 
 assert.match(auth,/sdk\.runTransaction\(db,async tx=>/);
 assert.match(auth,/getDocsFromServer\(sdk\.query\(col/);
 assert.match(auth,/known\.get\(w\.key\)!==existing\.value/);
-assert.match(auth,/localAhead\)\{markDirty\(\);await flush\(true\)\}/);
+assert.match(auth,/localAhead\)\{markDirty\(\);localAheadSynced=await flush\(true\)\}/);
 console.log('V260 WAVE / CLOUD PASS: immutable checkpoint, first wave, account-scoped cloud guard');
