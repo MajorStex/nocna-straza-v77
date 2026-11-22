@@ -1,0 +1,25 @@
+name: V265 authenticated MP saved-run QA
+on:
+  push:
+    branches:
+      - feature/v265-saved-mp-client
+  workflow_dispatch:
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/v265-mp-client.test.cjs
+      - run: node tests/v264-exact-solo-restore.test.cjs
+      - run: node tests/v263-new-zone-solo-resume.test.cjs
+      - run: node tests/v262-run-choice.test.cjs
+      - run: node tests/v261-cloud-safety.test.cjs
+      - run: node tests/v260-wave-cloud-session.test.cjs
+      - run: node tests/v259-new-version-continue.test.cjs
+      - run: node tests/v140-isolated-arena.test.cjs
+      - run: node tests/v253-android-live-refresh.test.cjs
+      - run: node tests/current-deployment.test.cjs
+      - run: node tests/v199-development-log.test.cjs
