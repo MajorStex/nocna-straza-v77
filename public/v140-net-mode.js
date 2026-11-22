@@ -2674,7 +2674,7 @@ function stepSolo(dt){
    const goblins=N.soloMobs.filter(m=>!m.cageGuard||m.guardActive);
    const locked=goblins.filter(m=>m.labFrozen).map(m=>[m,m.x,m.y]);
    const siege=!LAB.enabled&&!N.expedition?.id?arenaDefenseGroups(N.rule,goblins,N.soloTick):null;
-   if(N.soloTick%2===0){N.soloCrowd.step(siege?siege.normal:goblins,N.players,N.soloTick);if(siege)N.soloCrowd.step(siege.raid,siege.targets,N.soloTick)}
+   if(N.soloTick%2===0){N.soloCrowd.step(siege?siege.normal:goblins,N.players,N.soloTick,{pursuit:!LAB.enabled&&!N.expedition?.id&&N.rule?.mode==='normal'&&!N.explore?.invalid});if(siege)N.soloCrowd.step(siege.raid,siege.targets,N.soloTick)}
     const acid=stepArenaWorms(N.soloMobs,N.players,N.world,N.soloTick,N.soloWave,N.acidShots||[],N.acidSeq||0,(p,d)=>{if(LAB.godMode||N.soloTick<=N.soloInvul)return;p.hp=Math.max(0,p.hp-arenaIncoming(p,d));N.hurtUntil=performance.now()+290;N.soloInvul=N.soloTick+28;A()?.play('hurt')});if(acid.seq>(N.acidSeq||0)&&acid.shots.some(s=>s.id>(N.acidSeq||0)&&(s.x-me.x)**2+(s.y-me.y)**2<550**2))B().arenaWormSound?.();N.acidShots=acid.shots;N.acidSeq=acid.seq;
    stepArenaHeavy(N.soloMobs,N.players,N.world,N.soloTick,N.soloWave,(p,d)=>{if(LAB.godMode||N.soloTick<=N.soloInvul)return;p.hp=Math.max(0,p.hp-arenaIncoming(p,d));N.hurtUntil=performance.now()+290;N.soloInvul=N.soloTick+28;A()?.play('hurt')});
    N.soloCrowd.advance(siege?siege.normal:goblins,N.players);if(siege)N.soloCrowd.advance(siege.raid,siege.targets);
