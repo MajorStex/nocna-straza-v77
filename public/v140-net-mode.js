@@ -3194,7 +3194,9 @@ async function ns265InviteMp(){
  if(!N.match||N.solo||N.phase!=='running')return false;
  try{
   const d=await ns265MpCall('invite',{match:N.match});
-  const link=new URL(location.origin+'/');
+  // Keep the actual game path (GitHub Pages subpaths and Cloudflare routes),
+  // rather than sending friends to the domain root where the game may not exist.
+  const link=new URL(location.href);link.search='';link.hash='';
   link.searchParams.set('mp_invite',N.match+'.'+d.invite);
   const url=link.toString();
   if(navigator.share){try{await navigator.share({title:'Noćna straža — priključi se run-u',url});return true}catch{}}
