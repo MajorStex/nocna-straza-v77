@@ -119,6 +119,8 @@ jobs:
         run: node tests/v256-hud-version-fps.test.cjs
       - name: V257 browser and Android session-boundary auto-update safety
         run: node tests/v253-android-live-refresh.test.cjs
+      - name: V258 compatible SOLO wave checkpoint and Android/WebView resume QA
+        run: node tests/v258-safe-wave-update.test.cjs
       - name: Install browser test dependency
         run: npm install --no-save --no-package-lock playwright-core@1.58.2
       - name: V166 static responsive lobby width
