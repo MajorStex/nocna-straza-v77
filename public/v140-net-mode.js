@@ -3133,16 +3133,22 @@ function connect(match,id,ticket,rejoin=false){
   if(N.ws!==ws||!['connecting','reconnecting'].includes(N.phase))return;
   try{ws.close(4000,'handshake timeout')}catch{}
  },18000);
- ws.onopen=()=>{
+ ws.onopen=async()=>{
   if(N.ws!==ws)return;
-  // Legacy V152 rejects >500-byte hello packets. Negotiate before sending looks.
+  let authToken;
+  try{authToken=await window.NS82_CLOUD?.idToken?.()}catch{N.phase='error';status('MP: prijavi se i potvrdi Firebase nalog');try{ws.close(1008,'account required')}catch{}return}
+  if(!authToken||N.ws!==ws||ws.readyState!==1){if(!authToken)try{ws.close(1008,'account required')}catch{}return}
+  // V265: verified signed Firebase token is part of the mandatory websocket handshake.
   N.lookSyncEnabled=false;N.lastLookSignature=JSON.stringify(localArenaLook());
   N.lastLookCheck=performance.now();rememberLook(id,0,localArenaLook());
-  ws.send(JSON.stringify({t:'hello',id,ticket,protocol:140,startAck:1,baseRanks:N.mpBaseRanks||[0,0,0,0,0]}));
+  ws.send(JSON.stringify({t:'hello',id,ticket,protocol:140,startAck:1,baseRanks:N.mpBaseRanks||[0,0,0,0,0],authToken}));
  };
  ws.onmessage=e=>{
   if(N.ws!==ws)return;let m;try{m=JSON.parse(e.data)}catch{return}
   if(m.t==='versionMismatch')return ns262VersionMismatch();
+   if(m.t==='joinQueued'){status('MP · ČEKAŠ SLEDEĆI TALAS · TRENUTNI '+(m.wave||'?'));return}
+   if(m.t==='saveVote'){if(m.phase==='vote')announceArena('GLASANJE ZA ČUVANJE · '+(m.votes?.length||0)+'/'+(m.needed||1));return}
+   if(m.t==='runSaved'){window.NS265_MP?.remember?.(match,id,m.wave);announceArena('MP SAČUVAN · TALAS '+m.wave);stop(false);window.__nightWatch?.showPreRun?.();return}
   if(m.t==='ruleVictory'){announceArena(m.mode==='defense'?'SELO ODBRANJENO':m.mode==='campaign'?'KAMPANJA ZAVRŠENA':'POBEDA · TRI KULE UNIŠTENE');return}
   if(m.t==='expeditionResult'&&m.id===N.id){if(!m.ok)announceArena('OKUPI ŽIVE SAIGRAČE KOD ULAZA');return}if(m.t==='expeditionClear'){announceArena('ZONA OČIŠĆENA · +3 ČVORIŠTA');return}
   if(m.t==='legendCraftResult'){announceArena(m.ok?'LEGENDARNO ORUŽJE':'KOVANJE NIJE DOSTUPNO');if(m.ok)A()?.play('choose');N.tradeUiKey='';return}
@@ -3172,7 +3178,7 @@ function connect(match,id,ticket,rejoin=false){
   if(m.t==='welcome'){
    if(m.protocol!==140||(m.clientRelease!=null&&m.clientRelease!==Number(NS140_RELEASE)))return ns262VersionMismatch();
    if(N.timeout)clearTimeout(N.timeout);N.timeout=null;
-   N.world=m.world||N.world;resetExp(N.world);N.expSupported=m.arenaExpedition===196;N.ruleSupported=m.arenaRules===197;N.defenseSupported=m.arenaDefense===204;N.legendSupported=m.arenaLegend===205;N.accountSupported=m.arenaAccount===198;N.pingSupported=m.arenaPings===199;N.rescueSupported=m.arenaRescue===202;N.forgeSupported=m.arenaForge===203;FORGE_SERVER_READY=m.arenaForgePause===240;N.rescue=null;N.rescueVisual=null;N.rule=null;resetArenaBreakables(N.world);N.breakSupported=m.arenaBreakables===194;N.exploreSupported=m.arenaExplore===195;N.explore=null;N.tradeUiKey='';N.phase='waiting';
+   N.world=m.world||N.world;resetExp(N.world);N.expSupported=m.arenaExpedition===196;N.ruleSupported=m.arenaRules===197;N.defenseSupported=m.arenaDefense===204;N.legendSupported=m.arenaLegend===205;N.accountSupported=m.arenaAccount===198;N.pingSupported=m.arenaPings===199;N.rescueSupported=m.arenaRescue===202;N.forgeSupported=m.arenaForge===203;FORGE_SERVER_READY=m.arenaForgePause===240;N.rescue=null;N.rescueVisual=null;N.rule=null;resetArenaBreakables(N.world);N.breakSupported=m.arenaBreakables===194;N.exploreSupported=m.arenaExplore===195;N.explore=null;N.tradeUiKey='';N.phase='waiting';window.NS265_MP?.remember?.(match,id,N.wave);
    if(rejoin){N.rejoinPreviousTick=N.tick;N.tick=-1;N.lastState=0;N.rejoinCorrection=true;N.pending=[];N.delta={x:0,y:0};N.players.clear();N.me=null;N.mpMobs=[];N.mobHistory=[];N.mobRenderTick=null;N.lastMyHp=null;N.reviveHeld='';spellFx=[];spellAim=null;N.arrivalJitter=0;N.interpolationTicks=3;}
    attachVoiceToArena();
     window.NS154_GOBLINS?.prewarm();window.NS157_SCENERY?.prewarm();
@@ -3213,7 +3219,7 @@ function connect(match,id,ticket,rejoin=false){
     }
     return;
    }
-   if(m.t==='waveStart'){announceArena(m.wave===10?'🧌 TALAS 10 — TROL BOSS DOLAZI':'TALAS '+m.wave+' — neprijatelji dolaze iz daljine');return}
+   if(m.t==='waveStart'){window.NS265_MP?.remember?.(match,id,m.wave);announceArena(m.wave===10?'🧌 TALAS 10 — TROL BOSS DOLAZI':'TALAS '+m.wave+' — neprijatelji dolaze iz daljine');return}
    if(m.t==='waveEnd'){announceArena('TALAS '+m.wave+' očišćen · pripremi se za novi');return}
    if(m.t==='roster'){
    status('V'+(document.querySelector('meta[name="ns-release"]')?.content||'207')+' · NOVA ZONA: '+m.ready.length+'/'+m.total+' POVEZANIH');return;
@@ -3232,7 +3238,7 @@ function connect(match,id,ticket,rejoin=false){
   }
   if(m.t==='s'){if(N.phase!=='running')return;const before=N.diagSnapshots||0;snapshot(m);if((N.diagSnapshots||0)>before&&typeof e.data==='string')N.diagChars=(N.diagChars||0)+e.data.length;return}
   if(m.t==='pong'&&Number.isFinite(m.sent)){N.ping=Math.max(0,performance.now()-m.sent);N.diagRtt=N.ping;}
-  if(m.t==='end'){finishArenaMp(m);return}
+  if(m.t==='end'){window.NS265_MP?.finish?.(match);finishArenaMp(m);return}
  };
  ws.onclose=e=>{
   if(N.ws!==ws||['idle','ended'].includes(N.phase))return;
@@ -3240,6 +3246,7 @@ function connect(match,id,ticket,rejoin=false){
   if(N.timeout)clearTimeout(N.timeout);N.timeout=null;
   N.ws=null;
   if(e?.code===4409)return ns262VersionMismatch();
+  if(e?.code===4003){window.NS265_MP?.remember?.(match,id,N.wave);stop(false);window.__nightWatch?.showPreRun?.();return}
   if(e?.code===1008){N.phase='error';status('NOVA ZONA: nevažeći pristup sobi. Vrati se u lobby.');return}
   if(!N.lostSince)N.lostSince=Date.now();
   if(Date.now()-N.lostSince>=120000){
@@ -3281,12 +3288,14 @@ async function startHost(){
  const issue=arenaRosterIssue(net,roster);
  if(issue){N.errorCode=issue;N.phase='error';status('NOVA ZONA: '+arenaRosterLabel(issue));return false}
  const code=net.code,hostId=net.localId,seats=roster.map(p=>p.id);
+ let authToken;try{authToken=await window.NS82_CLOUD?.idToken?.()}catch{N.phase='error';status('NOVA ZONA: prijavi se i potvrdi Firebase nalog');return false}
+ if(!authToken){N.phase='error';status('NOVA ZONA: potvrđen nalog je obavezan');return false}
  const attempt=(N.prepareAttempt||0)+1;N.prepareAttempt=attempt;
  N.phase='preparing';status('V168 · PRIPREMAM ZASEBAN MP SERVER...');
  try{
   N.relayPreview=arenaPreviewRequested();const req=await fetch(N.relayPreview?EXP_PREVIEW_RELAY+'/arena/create':'https://nocna-straza-relay.stefanstevic1996.workers.dev/arena/create',{
    method:'POST',headers:{'content-type':'application/json'},
-   body:JSON.stringify({code,seats,mode}),signal:typeof globalThis.AbortSignal?.timeout==='function'?globalThis.AbortSignal.timeout(15000):undefined});
+   body:JSON.stringify({code,seats,mode,authToken}),signal:typeof globalThis.AbortSignal?.timeout==='function'?globalThis.AbortSignal.timeout(15000):undefined});
   const data=await req.json().catch(()=>null);
   if(N.prepareAttempt!==attempt||N.phase!=='preparing')return false;
   if(!req.ok||data?.protocol!==140||!data.ok||!data.tickets)throw Error(data?.error||'server_not_deployed');
@@ -4124,6 +4133,9 @@ function frame(now){
 document.addEventListener('visibilitychange',()=>{if(document.hidden)ns264PersistSolo(true)});
  window.addEventListener('pagehide',()=>ns264PersistSolo(true));
  window.NS140_ARENA={startHost,startSolo,acceptOffer,frame,stop,
+ connectSaved(match,seat,ticket){if(B().NET?.role||N.phase!=='idle'||N.solo)return false;N.relayPreview=false;return connect(match,seat,ticket)},
+ saveExitVote(yes=true){if(N.solo||N.phase!=='running'||N.ws?.readyState!==1)return false;N.ws.send(JSON.stringify({t:'saveExitVote',yes:!!yes}));return true},
+ get mpSession(){return !N.solo&&N.phase==='running'?{match:N.match,seat:N.id,wave:N.wave}:null},
  savedSolo:ns263SavedSolo,resumeSolo:ns263ResumeSolo,
  voicePosition(id){if(!['running','waiting','reconnecting','ended'].includes(N.phase))return null;
   const p=id===N.id?N.me:N.players.get(id);return p&&Number.isFinite(p.x)&&Number.isFinite(p.y)?{x:p.x,y:p.y}:null;
@@ -4136,6 +4148,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)ns264Persis
   playerX:N.me?.x,playerY:N.me?.y,walking:!!N.me?.motion?.walking,
  facing:N.me?.motion?.side||1,attackAngle:N.me?.attackAngle??null}}};
 window.dispatchEvent?.(new Event('ns263-solo-saved'));
+const ns265MpScript=document.createElement('script');ns265MpScript.src='/v265-persistent-mp.js?v=265';ns265MpScript.defer=true;document.head.appendChild(ns265MpScript);
 })();
 
 /* Lazy development handoff entry point, main menu only; no per-frame work. */
