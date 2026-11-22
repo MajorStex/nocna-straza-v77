@@ -1573,6 +1573,8 @@ function ns250ExitPlan({solo=false,phase='',mpResult=null,notify=false,host=fals
  return {releaseWaiters:verifiedEnd||(earlyHostQuit&&!handoff),handoff,verifiedEnd};
 }
 function stop(notify=false){
+ // Leaving a live New Zone SOLO run saves exact current progress first.
+ if(N.solo&&N.phase==='running')ns264PersistSolo(true);
  const exitPlan=ns250ExitPlan({
   solo:N.solo,phase:N.phase,mpResult:N.mpResult,notify,
   host:B().NET?.role==='host',roomLobby:B().NET?.phase==='lobby',
@@ -2499,14 +2501,17 @@ function soloWaveDone(){
  function ns263SavedSolo(){
   const key=ns263SoloKey();if(!key)return null;
   let d;try{d=JSON.parse(localStorage.getItem(key)||'null')}catch{return null}
-  if(!d||d.schema!==1||d.account!==B().getActiveAccount?.()?.id||
+  if(!d||(d.schema!==1&&d.schema!==2)||d.account!==B().getActiveAccount?.()?.id||
      !/^[a-zA-Z0-9_-]{8,100}$/.test(String(d.runNonce||''))||
      !Number.isInteger(d.wave)||d.wave<1||d.wave>100||
      !Number.isFinite(d.tick)||d.tick<0||d.tick>100000000||
      !Number.isFinite(d.savedAt)||d.savedAt>Date.now()+60000||
      !['normal','rush','night','campaign','defense'].includes(d.mode)||
      d.hero?.id!=='p1'||!Number.isFinite(d.hero?.hp)||d.hero.hp<=0||
-     !Number.isFinite(d.hero?.x)||!Number.isFinite(d.hero?.y))return null;
+     !Number.isFinite(d.hero?.x)||!Number.isFinite(d.hero?.y)||
+     (d.schema===2&&(!Array.isArray(d.mobs)||d.mobs.length>200||
+       !['play','between'].includes(d.soloState)||
+       !Number.isInteger(d.soloTotal)||d.soloTotal<0||d.soloTotal>20000)))return null;
   return d;
  }
  function ns263NotifySolo(){try{window.dispatchEvent(new Event('ns263-solo-saved'))}catch{}}
@@ -2550,6 +2555,12 @@ function soloWaveDone(){
   if(d.rule&&d.rule.mode===d.mode&&!d.rule.victory)N.rule={...N.rule,...d.rule};
   if(d.explore&&typeof d.explore==='object')arenaExploreRestore(N.explore,d.explore);
   if(d.expedition?.id===0)N.expedition={...N.expedition,...d.expedition,saved:null,id:0};
+  if(d.schema===2&&[1,2].includes(d.expedition?.id)){
+   N.expedition={...N.expedition,...d.expedition};
+   N.world=expWorld(N.expBase,d.expedition.id,d.expedition.layout||0);
+   resetArenaBreakables(N.world);N.breakSupported=true;
+   N.soloCrowd=createArenaCrowdSteering(N.world,(p,x,y,dt)=>moveLocal(p,x*N.world.speed*dt*(p.spellSlowFactor||1),y*N.world.speed*dt*(p.spellSlowFactor||1)));
+  }
   if(d.rescue&&typeof d.rescue==='object')N.rescue=d.rescue;
   if(Array.isArray(d.chests))N.soloChests=d.chests.slice(-18);
   if(Array.isArray(d.drops))N.soloDrops=d.drops.slice(0,160);
@@ -2567,7 +2578,24 @@ function soloWaveDone(){
   N.players.set('p1',N.me);N.soloState='play';N.soloChoice=null;
   N.soloAcc=0;N.soloSwing=N.soloTick-100;N.soloInvul=N.soloTick+40;
   N.soloBetweenUntil=0;N.choiceUiId='';N.tradeUiKey='';N.runUiKey='';
-  startSoloHorde(N.soloWave);N.soloCrowd.clear();resetArenaMap();
+  // V264 restores the exact living/dead enemies and unclaimed drops.
+  // Never respawn an already defeated mob or duplicate XP mid-wave.
+  if(d.schema===2){
+   N.soloMobs=d.mobs;
+   N.soloTotal=d.soloTotal;
+   N.soloReserve=Math.max(0,Number(d.soloReserve)||0);
+   N.soloBatch=Math.max(0,Number(d.soloBatch)||0);
+   N.soloState=d.soloState;
+   N.soloChoice=d.soloChoice&&Array.isArray(d.soloChoice.options)?
+    {...d.soloChoice,until:Date.now()+Math.max(1500,Math.min(7000,(d.soloChoice.until||d.savedAt)-d.savedAt))}:null;
+   N.soloBetweenUntil=d.soloBetweenUntil?Date.now()+Math.max(200,Math.min(10000,d.soloBetweenUntil-d.savedAt)):0;
+   N.soloSwing=Number.isFinite(d.soloSwing)?d.soloSwing:N.soloTick-100;
+   N.soloInvul=Math.max(N.soloTick+20,Number(d.soloInvul)||0);
+   N.acidShots=Array.isArray(d.acidShots)?d.acidShots.slice(0,60):[];
+   N.acidSeq=Math.max(0,Number(d.acidSeq)||0);
+   N.pings=Array.isArray(d.pings)?d.pings.slice(-20):[];
+  }else startSoloHorde(N.soloWave);
+  N.soloCrowd.clear();resetArenaMap();
   return true;
  }
  function ns263ResumeSolo(){
@@ -2575,6 +2603,42 @@ function soloWaveDone(){
   return d&&!B().NET?.role&&['idle','error'].includes(N.phase)?startSolo(d.mode,d):false;
  }
  // END V263 NEW ZONE INDEPENDENT SOLO CHECKPOINT
+
+ // BEGIN V264 PRECISE NEW ZONE SOLO RESUME
+ // V263 still provides the first checkpoint. V264 adds bounded full-state
+ // snapshots every eight seconds, and at app background / explicit exit.
+ function ns264PersistSolo(forceCloud=false){
+  if(!N.solo||N.phase!=='running'||N.soloResult||N.me?.hp<=0||
+     N.rule?.victory||LAB.enabled||N.explore?.invalid||N.soloRewardBlocked||
+     N.rewardProfile?.id!==B().getActiveAccount?.()?.id||!N.soloRunNonce||
+     !Array.isArray(N.soloMobs)||N.soloMobs.length>200)return false;
+  const key=ns263SoloKey();if(!key)return false;
+  const now=Date.now();
+  try{
+   const data={schema:2,account:N.rewardProfile.id,runNonce:N.soloRunNonce,
+    savedAt:now,release:Number(NS140_RELEASE)||264,mode:arenaRuleMode(N.rule?.mode),
+    wave:N.soloWave,tick:N.soloTick,hero:N.me,
+    soloState:N.soloState,soloChoice:N.soloChoice,soloBetweenUntil:N.soloBetweenUntil,
+    soloTotal:N.soloTotal||0,soloReserve:N.soloReserve||0,soloBatch:N.soloBatch||0,
+    mobs:N.soloMobs,soloSwing:N.soloSwing,soloInvul:N.soloInvul,
+    acidShots:N.acidShots||[],acidSeq:N.acidSeq||0,pings:N.pings||[],
+    soloKills:N.soloKills,soloChestSeq:N.soloChestSeq,soloUpgradeSeq:N.soloUpgradeSeq,
+    dropSeq:N.dropSeq,resultActiveTicks:N.resultActiveTicks||0,resultBosses:N.resultBosses||0,
+    rule:N.rule,explore:N.explore,expedition:N.expedition,rescue:N.rescue,
+    chests:N.soloChests,drops:N.soloDrops,weaponDrops:N.weaponDrops,
+    levelBossDone:N.levelBossDone,breakables:arenaBreakPacket(N.breakState)};
+   const raw=JSON.stringify(data);
+   // Keep below the Firestore single-document limit. Preserve previous save on overflow.
+   if(raw.length>660000)return false;
+   localStorage.setItem(key,raw);
+   N.ns264LastSavedAt=now;
+   window.NS82_CLOUD?.markDirty?.();
+   if(forceCloud)void window.NS82_CLOUD?.flush?.(true);
+   ns263NotifySolo();
+   return true;
+  }catch{return false}
+ }
+ // END V264 PRECISE NEW ZONE SOLO RESUME
 
 function startSolo(){
  forgeReset();resetGuardVoice();
@@ -2600,6 +2664,7 @@ function startSolo(){
  startSoloHorde(1);
  if(resumeSnapshot){if(!ns263RestoreSolo(resumeSnapshot))return false;}
  else if(!ns263PersistSolo())B().toast?.('Nova zona: lokalni checkpoint nije sačuvan.');
+ N.ns264LastSavedAt=Date.now();
  window.NS154_GOBLINS?.prewarm();window.NS157_SCENERY?.prewarm();
  status('V'+(document.querySelector('meta[name="ns-release"]')?.content||'207')+' · SOLO · PLAVI EXP KRISTALI');
  return true;
@@ -2751,7 +2816,7 @@ function stepSolo(dt){
    stepSoloXpCrystals();if(N.soloChoice)continue;
    if(Date.now()>=N.soloBetweenUntil){
     N.soloWave++;startSoloHorde(N.soloWave);
-    N.soloState='play';N.soloCrowd.clear();ns263PersistSolo();A()?.play('wave');
+    N.soloState='play';N.soloCrowd.clear();ns263PersistSolo();N.ns264LastSavedAt=Date.now();A()?.play('wave');
    }
    continue;
   }
@@ -3976,7 +4041,8 @@ function frame(now){
   const oldX=N.me.x,oldY=N.me.y;
   const dash=selecting?{x:0,y:0,speed:1}:N.rule?.mode==='defense'&&(N.solo?N.soloState==='between':N.waveState==='between')?{x:v.x,y:v.y,speed:1}:arenaDodgeVector(N.me,N.solo?N.soloTick:N.tick,v.x,v.y),speed=N.world.speed*dt*dash.speed*(N.me.speedMult||1)*((N.me.enemySlowUntil||0)>(N.solo?N.soloTick:N.tick)?.58:1);
   moveLocal(N.me,dash.x*speed,dash.y*speed);
-  if(N.solo){if(!N.paused&&!FORGE_SOLO_HOLD&&!LAB_PAUSE.paused)stepSolo(dt);if(N.phase!=='running')return;if(N.me.hp<=0||N.rule?.victory){finishSoloRun(N.me.hp<=0?'dead':'victory');return}}
+  if(N.solo){if(!N.paused&&!FORGE_SOLO_HOLD&&!LAB_PAUSE.paused)stepSolo(dt);if(N.phase!=='running')return;if(N.me.hp<=0||N.rule?.victory){finishSoloRun(N.me.hp<=0?'dead':'victory');return}
+   if(Date.now()-(N.ns264LastSavedAt||0)>=8000)ns264PersistSolo();}
   else {N.delta.x+=N.me.x-oldX;N.delta.y+=N.me.y-oldY;}
   const away=Math.hypot(N.me.x-N.me.tx,N.me.y-N.me.ty);
   if(!N.solo&&away>105){N.me.x=N.me.tx+(N.me.x-N.me.tx)*105/away;N.me.y=N.me.ty+(N.me.y-N.me.ty)*105/away}
@@ -4055,7 +4121,9 @@ function frame(now){
  }
  renderCostSum+=performance.now()-frameStart;renderCostCount++;
 }
-window.NS140_ARENA={startHost,startSolo,acceptOffer,frame,stop,
+document.addEventListener('visibilitychange',()=>{if(document.hidden)ns264PersistSolo(true)});
+ window.addEventListener('pagehide',()=>ns264PersistSolo(true));
+ window.NS140_ARENA={startHost,startSolo,acceptOffer,frame,stop,
  savedSolo:ns263SavedSolo,resumeSolo:ns263ResumeSolo,
  voicePosition(id){if(!['running','waiting','reconnecting','ended'].includes(N.phase))return null;
   const p=id===N.id?N.me:N.players.get(id);return p&&Number.isFinite(p.x)&&Number.isFinite(p.y)?{x:p.x,y:p.y}:null;

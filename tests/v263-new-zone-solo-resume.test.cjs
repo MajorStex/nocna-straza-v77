@@ -3,14 +3,14 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const html=fs.readFileSync('public/index.html','utf8');
 const arena=fs.readFileSync('public/v140-net-mode.js','utf8');
 const auth=fs.readFileSync('public/auth-v82.js','utf8');
-assert.match(html,/name="ns-release" content="263"/);
+assert.match(html,/name="ns-release" content="26[34]"/);
 assert.match(html,/CONTINUE RUN · NOVA ZONA/);
 assert.match(html,/window\.NS140_ARENA\?\.resumeSolo\?\.\(\)===true/);
 assert.match(html,/window\.NS140_ARENA\?\.savedSolo\?\.\(\)/);
 assert.doesNotMatch(html,/function resumeNewVersion\(\)\{const d=getNewVersionSave/);
 assert.match(html,/CLASSIC PARTIJE/);
 assert.match(arena,/savedSolo:ns263SavedSolo,resumeSolo:ns263ResumeSolo/);
-assert.match(arena,/ns263PersistSolo\(\);A\(\)\?\.play\('wave'\)/);
+assert.match(arena,/ns263PersistSolo\(\);N\.ns264LastSavedAt=Date\.now\(\);A\(\)\?\.play\('wave'\)/);
 assert.match(arena,/ns263DeleteFinishedSolo\(\)/);
 assert.match(auth,/function isNewZoneRunKey/);
 assert.match(auth,/isNewZoneRunKey\(k\)\)\&\&!remoteSaved\.has\(k\)/);

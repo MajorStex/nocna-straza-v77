@@ -1,5 +1,5 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 263 -->
+<!-- current-release: 264 -->
 <!-- reviewed: 2026-11-22 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
 
@@ -32,6 +32,13 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+
+### V264 (izdvojena razvojna grana) — Nastavak Nove zone iz tačne pozicije
+- SOLO tokom igranja periodično čuva stvarni XP, nivo, HP, poziciju, neprijatelje uključujući one koji su mrtvi, preostale neprijatelje, dropove, opremu, stanje izbora i kontrolisane tajmere. Čuva se i pri izlasku / gašenju / slanju aplikacije u pozadinu.
+- Novi snimak schema 2 vraća konkretne mob ID-jeve, zdravlje i preostale predmete bez njihovog novog stvaranja. Postojeći schema 1 snimci ostaju čitljivi kao fallback početka talasa.
+- Nova zona i Classic imaju odvojene ključeve; unos u drugi mod ne prepisuje prethodni. Multiplayer se ne obnavlja iz SOLO lokalnog snimka.
+- QA: tests/v264-exact-solo-restore.test.cjs plus regresioni V259–V263 i browser. Status implementacije i Cloudflare objave nije potvrđen dok QA ne bude zelen i produkcioni workflow uspešno ne proveri aktuelni HTML.
+
 
 ### V263 — 22.11.2026 (NOVA ZONA: POSEBAN SOLO CONTINUE RUN)
 - Ispravka: dugme `CONTINUE RUN · NOVA ZONA` više ne učitava V259 Classic backup. Čita zaseban `ns140_v263_solo_<profileId>` checkpoint Nove zone. Obično `CONTINUE RUN` i izbor Classic snimaka ostaju potpuno nezavisni, čak i kad se nakon Nove zone igra Classic.
