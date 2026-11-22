@@ -13,6 +13,7 @@ on:
       - 'tests/v255-smart-pursuit.test.cjs'
       - 'tests/v256-hud-version-fps.test.cjs'
       - 'tests/v258-safe-wave-update.test.cjs'
+      - 'tests/v259-new-version-continue.test.cjs'
       - '.github/workflows/v252-social-solo-qa.yml'
   pull_request:
     branches: [main]
@@ -36,6 +37,8 @@ jobs:
         run: node tests/v253-android-live-refresh.test.cjs
       - name: V258 one-shot SOLO wave transfer and multiplayer pinning
         run: node tests/v258-safe-wave-update.test.cjs
+      - name: V259 second Continue Run and SOLO crash recovery
+        run: node tests/v259-new-version-continue.test.cjs
       - name: V254 nearby weapon comparison and hero voice scenarios
         run: node tests/v254-weapon-hero-voice.test.cjs
       - name: V255 single-player smart pursuit / no-spawn regression
