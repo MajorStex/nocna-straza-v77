@@ -13,6 +13,7 @@ jobs:
         with:
           node-version: '24'
       - run: node tests/v265-mp-client.test.cjs
+      - run: node tests/v265-cloud-index.test.cjs
       - run: node tests/v264-exact-solo-restore.test.cjs
       - run: node tests/v263-new-zone-solo-resume.test.cjs
       - run: node tests/v262-run-choice.test.cjs
