@@ -13,11 +13,11 @@ const create=new Function('return ('+src.slice(a,b+2)+')')();
 const world={w:4200,h:4200,r:14,speed:156,obstacles:[]};
 const f=create(world,(m,x,y,dt)=>{m.x+=x*world.speed*dt;m.y+=y*world.speed*dt});
 const p={id:'p1',x:1100,y:1400,hp:100,online:true};
-const mobs=Array.from({length:22},(_,i)=>({id:i+1,kind:'goblin',hp:50,x:p.x-255,y:p.y+(i%5-2)*22,moveSpeed:99,bodyRadius:14}));
+const mobs=Array.from({length:30},(_,i)=>({id:i+1,kind:i===2?'troll':'goblin',hp:50,x:p.x-225-(i%3)*11,y:p.y+(i%5-2)*27,moveSpeed:99,bodyRadius:14}));
 const players=new Map([[p.id,p]]),count=mobs.length;
 for(let sec=0;sec<=12;sec++){
  p.x+=84;
- for(const m of mobs){m.x=p.x-255;m.y=p.y+(m.id%5-2)*22}
+ for(const m of mobs){m.x=p.x-225-(m.id%3)*11;m.y=p.y+(m.id%5-2)*27}
  f.step(mobs,players,sec*30,{pursuit:true});
 }
 assert(f.pursuitDebug[0].seconds>=10,'SOLO detects lengthy unproductive pursuit');
