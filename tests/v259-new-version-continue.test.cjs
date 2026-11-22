@@ -16,7 +16,7 @@ assert(html.includes("progress.lastAuto===0?5:20"),'first save after five second
 assert(html.includes("if(!NET.role&&G.runType==='default'&&!opts.restoreFromSave)clearSave()"),'fresh SOLO runs clear prior slots');
 assert(html.includes("startGame({specialMode:d.mode,restoreFromSave:true})"),'restoration never clears its own snapshot');
 assert(html.includes("if(!NET.role&&G.runType==='default')NSX.autoSave()"),'wave start also persists progress');
-assert(html.includes("function onEnd(){")&&html.includes("onEnd(){closeRareChoice();"),'run settlement path remains present');
+assert(html.includes("function onEnd(){")&&html.includes("onEnd(){if(!NET.role&&G.runType==='default')discardFinishedArchive();closeRareChoice();"),'run settlement clears only the completed archive');
 const storage=new Map(),buttons=new Map();
 function session(account='one'){
  const events={},b=id=>{if(!buttons.has(id))buttons.set(id,{hidden:true,classList:{toggle(name,hide){if(name==='hidden')this.hidden=hide}},textContent:''});return buttons.get(id)};
