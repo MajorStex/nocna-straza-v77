@@ -1,11 +1,11 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 253 -->
+<!-- current-release: 254 -->
 <!-- reviewed: 2026-11-22 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
 
 ## BRZI PRESEK — prvo pročitaj ovo
 - Projekat: Noćna Straža / Night Watch, HTML/JavaScript mobilni browser, landscape i desktop. Glavni stalni URL: https://nocna-straza-v77.stefanstevic1996.workers.dev/
-- Razvoj: V253 (GitHub): APK WebView sada proverava najnoviju web verziju pri povratku u aplikaciju ili glavni meni i sam učitava nov HTML samo kada nema aktivnog SOLO/MP meča, čekaonice, logovanja ili otvorenog editora. Oznaka verzije u glavnom meniju, pauzi i multiplayer lobbyju usklađena je na V253. Android APK verzija (1.1) je odvojena od web igre; ova ispravka ne menja već instalirani Android paket. V252 prijatelji/pozivi i V251 ključ/oružje/pećina ostaju. Cloudflare V253 objava proverava se posebno.
+- Razvoj: V254 (GitHub): poređenje oružja vidi se sa 230 world jedinica, a preuzimanje je i dalje dozvoljeno samo sa 135 (server pravilo), zbog čega panel prikazuje kada treba prići bliže. Novi heroji i nalozi imaju zasebne snimke, uz jednokratnu kopiju nasleđenih snimaka za aktivnog heroja. Nova zona sada reaguje i na napad i primanje udarca, uz ranije događaje. Android APK ostaje 1.1 i automatski dobija HTML igre kada je u meniju. V253 (GitHub): APK WebView sada proverava najnoviju web verziju pri povratku u aplikaciju ili glavni meni i sam učitava nov HTML samo kada nema aktivnog SOLO/MP meča, čekaonice, logovanja ili otvorenog editora. Oznaka verzije u glavnom meniju, pauzi i multiplayer lobbyju usklađena je na V253. Android APK verzija (1.1) je odvojena od web igre; ova ispravka ne menja već instalirani Android paket. V252 prijatelji/pozivi i V251 ključ/oružje/pećina ostaju. Cloudflare V253 objava proverava se posebno.
 - Prioritet: zadržati izgled i gameplay klasičnog moda; Nova zona je izdvojeni SOLO/MP mod. Cilj 60 FPS, stabilna sinhronizacija, 0 EUR mesečno. NEMA dinamičkog menjanja grafike, efekata, rezolucije likova. Engleski default + srpski u meniju.
 - Pristup: Nova zona planirano opšti nivo 7; privremeno otvoreno od nivoa 0. MP 2–6, Ready svih, host-independent server, reconnect istog slota, PC tastatura + mobilni joystick.
 - Sada se radi: odvajanje browser background statusa od timske pauze i provera glasanja.
@@ -32,6 +32,13 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+
+### V254 — 22.11.2026 (GitHub: test i LIVE još proveriti)
+- Pregled na zemlji prikazuje GLEJVU i ostala oružja sa 230 world jedinica, sa uporednim rezultatima štete, dometa, brzine i zamaha (zeleno bolje, crveno slabije). Preuzimanje je aktivno samo u dosadašnjih 135 jedinica i ne menja serversko ovlašćenje, tako da prikaz ne obećava nedozvoljeni pickup.
+- Glasovi iz standardnog Editora heroja: IndexedDB 'nocna_straza_voice_v20' zadržan radi kompatibilnosti, ali novi ključevi uključuju nalog i id heroja; raniji zajednički snimci kopiraju se jedanput u aktivni profil, bez brisanja starih. U editoru može da se snimi zaseban 'Napad'.
+- Nova zona čita stvarne lokalne događaje start/wave/lowHp/hurt/attack/kill/level/dead sa ograničenjem učestalosti i bez emitovanja korisničkih snimaka na multiplayer gameplay kanal. Ako su snimci u Chrome-u, a APK ima zasebnu WebView memoriju, to ostaje odvojeno i zahteva izvoz/ponovni uvoz na tom uređaju.
+- Ovaj upis nije dokaz da Android telefon ili Cloudflare objava već radi; proveriti CI, live asset SHA, pa fizički test.
+
 ### V253 — 22.11.2026 (Android WebView automatska web verzija; GitHub)
 - Problem: postojeći `rs.nocnastraza.live` Android APK 1.1 sa odvojene grane `feature/android-live-shell-v1` posle gašenja/otvaranja ume da vrati sačuvani WebView (onCreate restoreState) ili zadrži pozadinski stari HTML. Apk 1.1 `versionName` ne treba poistovećivati sa V253 oznakom HTML igre. Same izmene HTML na glavnoj grani neće izgraditi nov Android APK.
 - Dodat `public/v253-android-live-refresh.js`, aktivan samo u WebView (`?android_app=1`). Na povratak aplikacije, otvaranje stranice i u retkim vremenskim intervalima proverava početak glavne stranice sa cache:no-store, stream čita najviše 16KB i izvlači server `ns-release`, bez promene URL domena.
