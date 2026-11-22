@@ -36,7 +36,7 @@ assert.equal(env.ns264PersistSolo(true),true,'manual/exit save should persist');
 let data=JSON.parse(storage.get('ns140_v263_solo_profile-a'));assert.equal(data.schema,2);
 assert.equal(data.wave,7);assert.equal(data.hero.hp,23);assert.equal(data.hero.x,2475);assert.equal(data.hero.xp,53);
 assert.equal(data.mobs[0].hp,17);assert.equal(data.mobs[1].hp,0);
-assert.equal(data.soloDrops.length,1);
+assert.equal(data.drops.length,1);
 assert(cloud.includes('dirty')&&cloud.includes('flush'),'force save triggers cloud upload');
 n.me={id:'p1',x:2030,y:2070,hp:100,maxHp:110,xp:0,level:1};n.soloMobs=[];n.soloDrops=[];n.soloWave=1;n.soloTick=0;
 assert.equal(env.ns263RestoreSolo(env.ns263SavedSolo()),true);
