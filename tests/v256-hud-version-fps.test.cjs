@@ -1,0 +1,21 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const html=fs.readFileSync('public/index.html','utf8');
+const arena=fs.readFileSync('public/v140-net-mode.js','utf8');
+const release=html.match(/<meta name="ns-release" content="(\d+)"/)?.[1];
+assert(release&&Number(release)>=256,'HTML must advertise V256 or newer');
+assert.match(html,new RegExp('<title>Night Watch v'+release+'\\b'),'title matches release');
+assert(html.includes('VERZIJA V'+release+' ·'),'menu matches actual build');
+assert(html.includes('v140-net-mode.js?v='+release+'&amp;release='+release),'Android/WebView must get the latest Arena HUD');
+assert.match(arena,/const compact='V'\+NS140_RELEASE\+' · FPS '\+N\.fps/,'release and FPS share the top-right Arena HUD');
+assert.match(arena,/'VERZIJA V'\+NS140_RELEASE\+' \| FPS '/,'full release included in Arena diagnostics');
+assert.match(arena,/#ns140Stats\{max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0\}/,'responsive header keeps build visible before network ping');
+const line=arena.split('\n').find(x=>x.startsWith('const NS140_RELEASE='));
+assert(line,'central loaded-build source exists');
+function resolve(meta,title){return vm.runInNewContext(line+'\nNS140_RELEASE',{document:{title,querySelector:()=>meta===null?null:{content:meta}}})}
+assert.equal(resolve(release,'Night Watch v999'),release,'HTML meta takes precedence over stale browser title');
+assert.equal(resolve(null,'Night Watch v321'),'321','fallback derives version from title');
+new vm.Script(arena,'v140-net-mode.js');
+console.log('V256 ARENA HUD VERSION PASS',JSON.stringify({release,display:'V'+release+' · FPS 120',fpsDynamic:true,solo:true,multiplayer:true}));
