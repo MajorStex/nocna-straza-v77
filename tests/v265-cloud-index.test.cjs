@@ -34,6 +34,12 @@ assert.equal(JSON.parse(map.get('ns265_mp_'+match)).active,false,'late network e
 env.ns265RememberMp(other,'p2',20);
 env.ns265RememberMp(other,'p2',10);
 assert.equal(env.ns265SavedMpRuns()[0].wave,20,'never roll a saved wave backward');
+const oldDeadline=Date.now()+7*86400000;
+env.ns265RememberMp(other,'p2',20,oldDeadline);
+assert.equal(JSON.parse(map.get('ns265_mp_'+other)).expiresAt,oldDeadline,'frozen run advertises expiry');
+env.ns265RememberMp(other,'p2',20);
+assert.equal(JSON.parse(map.get('ns265_mp_'+other)).expiresAt,0,
+ 'resuming the same wave clears the previous freeze expiry');
 const cloudStart=auth.indexOf('function newerCloudRun('),cloudEnd=auth.indexOf('function byteLength(',cloudStart);
 assert(cloudStart>0&&cloudEnd>cloudStart);
 const comparator={};vm.runInNewContext(auth.slice(cloudStart,cloudEnd)+'\nthis.cmp=newerCloudRun;',comparator);
