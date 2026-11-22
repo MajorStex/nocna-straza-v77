@@ -53,8 +53,17 @@ const {chromium}=require('playwright-core');
        panel.scrollTop=Math.max(0,Math.min(Math.max(0,panel.scrollHeight-panel.clientHeight-170),roster.getBoundingClientRect().top-panel.getBoundingClientRect().top-75));
       });
       const css=targetKind==='avatar'?'#lobbyRoster .ns72AvatarFace':targetKind==='name'?'#lobbyRoster .lobbyPerson':targetKind==='friend'?'#lobbyRoster .ns74-lobby-friend':'#lobbyRoster .ns106KickBtn';
+      // V256: test the finger gesture over a *visible* control, not over an
+      // offscreen descendant clipped by the landscape modal scroll viewport.
+      // scrollIntoView only positions the fixture; the swipe still uses real CDP touches.
+      await page.locator(css).first().evaluate(e=>e.scrollIntoView({block:'center',inline:'nearest'}));
       const box=await page.locator(css).first().boundingBox();
       assert(box,'target exists: '+targetKind);
+      const hit=await page.evaluate(({x,y,css})=>{
+       const el=document.elementFromPoint(x,y),target=document.querySelector(css);
+       return !!(el&&(el===target||target?.contains(el)));
+      },{x:Math.round(box.x+box.width*.55),y:Math.round(box.y+box.height*.5),css});
+      assert(hit,'swipe fixture must hit visible '+targetKind+' control');
       if(!(box.x>=-1&&box.x+box.width<=width+1)){
        const layout=await page.evaluate(()=>{
         const ids=['#coopPanel .lobbyBox','#lobbyArea','#lobbyRoster','#lobbyRoster .lobbyPlayer','#lobbyRoster .lobbyPerson'];
