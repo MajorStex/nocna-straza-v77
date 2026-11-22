@@ -227,7 +227,7 @@ async function bootstrapCloud(user){
   // A same-UID phone may have finished a later wave while offline.
   // Preserve its verified newer run; never import a different UID's local save.
   if(sameRunOwner(user.uid))for(const [k,v] of local){
-   if((isRunArchiveKey(k)||isNewZoneRunKey(k)||isPersistentMpIndexKey(k))&&!remoteSaved.has(k)){
+   if(((isRunArchiveKey(k)||isNewZoneRunKey(k))&&!remoteSaved.has(k))||(isPersistentMpIndexKey(k)&&!remoteSaved.has(k))){
     saved.set(k,v);localAhead=true;
    }else if(isRunSaveKey(k)&&remoteSaved.has(k)&&newerCloudRun(v,remoteSaved.get(k))){
     saved.set(k,v);localAhead=true;
