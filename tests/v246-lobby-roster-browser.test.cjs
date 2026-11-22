@@ -55,6 +55,8 @@ const {chromium}=require('playwright-core');
       const css=targetKind==='avatar'?'#lobbyRoster .ns72AvatarFace':targetKind==='name'?'#lobbyRoster .lobbyPerson':targetKind==='friend'?'#lobbyRoster .ns74-lobby-friend':'#lobbyRoster .ns106KickBtn';
       const box=await page.locator(css).first().boundingBox();
       assert(box,'target exists: '+targetKind);
+      assert(box.x>=-1&&box.x+box.width<=width+1,
+       'roster control must remain inside viewport: '+targetKind+' '+JSON.stringify(box));
       const sc=page.locator('#coopPanel .lobbyBox');
       const metrics=await sc.evaluate(el=>({before:el.scrollTop,max:Math.max(0,el.scrollHeight-el.clientHeight)}));
       const before=metrics.before;
