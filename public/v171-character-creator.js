@@ -162,8 +162,9 @@ function make(){
   if(a==='restart'){
    // A changed hero/enemy selector must rebuild the test from the chosen templates.
    // An unchanged roster instead resets the existing sandbox and preserves placement.
-   const heroChoice=selectedHero==='@draft'?draft:selectedHero==='@factory'?presets.guardian:selectedHero&&find(selectedHero);
-   const enemyChoice=selectedEnemy==='@draft'?draft:selectedEnemy==='@factory'?presets.orc:selectedEnemy&&find(selectedEnemy);
+   const choice=id=>id==='@draft'?draft:id==='@factory'?presets.guardian:id&&all.find(x=>x.id===id);
+   const heroChoice=choice(selectedHero);
+   const enemyChoice=selectedEnemy==='@factory'?presets.orc:choice(selectedEnemy);
    const changed=!!sim&&(heroChoice&&sim.p.c.id!==heroChoice.id||enemyChoice&&sim.enemy.id!==enemyChoice.id||testTier!=='auto'&&sim.enemy.role!==testTier);
    if(sim&&sim.mode===labMode&&!changed)restartScene(true);else startTest();render()}if(a==='next'){if(sim&&sim.p.hp>0&&sim.mode!=='scene'){sim.wave++;resetWave()}}if(a==='pause'&&sim){if(window.NS177_WORKSHOP?.mode==='host'){window.NS177_WORKSHOP.vote('pause');return}sim.paused=!sim.paused;if(sim.paused){V()?.silence();sim.voiceQueue.length=0}b.textContent=sim.paused?'Nastavi':'Pauza'}if(a==='spawn'&&sim){const before=sim.mobs.length;if(sim.mode==='scene'){if(!sim.ignorePlayers){sim.forceObserve=false;setSceneBattle(true)}spawnEnemy(1,true)}else spawnEnemy(1,true);notice=sim.mobs.length>before?'Protivnik dodat · '+sim.mobs.length+'/'+MAX_MOBS:sim.mobs.length>=MAX_MOBS?'Dostignut limit '+MAX_MOBS:'Nema slobodnog mesta';render()}
   if(b.dataset.pose){preview=b.dataset.pose;render()}

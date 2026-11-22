@@ -42,7 +42,7 @@ const world={w:4200,h:4200},players=new Map();for(let i=1;i<=6;i++){const id='p'
  const start=src.indexOf('// BEGIN V194 BREAKABLES'),end=src.indexOf('// END V194 BREAKABLES',start);
  const cs=src.indexOf('function arenaAcidClear('),ce=src.indexOf('\nfunction stepArenaWorms',cs);
  assert(start>=0&&end>start&&cs>=0&&ce>cs);
- const caveSecret=src.match(/function expCaveSecretOpen\(b\)\{[^\n]*\}/)?.[0];assert(caveSecret,'cave secret integration helper exists');
+ const caveSecret=src.slice(src.indexOf('function expCaveSecretOpen(b)'),src.indexOf('\nfunction expCaveStep(',src.indexOf('function expCaveSecretOpen(b)')));assert(caveSecret,'cave secret integration helper exists');
  const A=new Function(caveSecret+'\n'+src.slice(cs,ce)+'\n'+src.slice(start,end)+'\nreturn {arenaBreakInit,arenaBreakPacket,arenaBreakRestore,arenaBreakHit,arenaFieldKits}')();
  const o={kind:'barrel',x:90,y:90,w:20,h:20},solid={kind:'tree',x:222,y:222,w:30,h:30};
  const base={w:4200,h:4200,obstacles:[o,solid],classicProps:[{type:'barrel',x:100,y:100,r:18,seed:0},{type:'tree',x:237,y:237,r:20,seed:3}]};

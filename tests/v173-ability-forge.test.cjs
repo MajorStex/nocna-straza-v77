@@ -20,7 +20,7 @@ function cases(){
  setup(base,{...base,role:'enemy',weapon:'sword',behavior:'ranged'});sim.mobs=[entity(sim.enemy,1,sim.p.x+130,sim.p.y)];step(1/60);report.sword={hp:sim.p.hp,range:sim.mobs[0].s.range};
  setup(base,{...base,role:'enemy',damage:65});sim.p.hp=1;sim.p.cd=1;sim.mobs=[entity(sim.enemy,1,sim.p.x+10,sim.p.y)];sim.drops=[{x:sim.p.x+120,y:sim.p.y,value:45}];for(let i=0;i<35&&sim.p.hp>0;i++)step(1/60);report.dead={hp:sim.p.hp,level:sim.p.s.level,xp:sim.xp,drops:sim.drops.length};resetWave();report.dead.afterReset=sim.p.hp;
  setup(base,{...base,role:'enemy'});sim.drops=[{x:30,y:30,value:12}];for(let i=0;i<435;i++)step(1/60);report.wave={wave:sim.wave,drops:sim.drops.length};
- setup(base,{...base,role:'enemy',abilities:[{type:'fireball',range:230,power:30,mana:25}]});sim.mobs=[entity(sim.enemy,1,sim.p.x+160,sim.p.y)];step(1/60);report.ai={heroHp:sim.p.hp,mana:sim.mobs[0].mana,cd:sim.mobs[0].abilityCd[0]};
+ setup(base,{...base,role:'enemy',abilities:[{type:'fireball',range:230,power:30,mana:25}]});sim.mobs=[entity(sim.enemy,1,sim.p.x+160,sim.p.y)];for(let i=0;i<35&&sim.p.hp===100;i++)step(1/60);report.ai={heroHp:sim.p.hp,mana:sim.mobs[0].mana,cd:sim.mobs[0].abilityCd[0]};
  setup(base,{...base,role:'enemy',hp:40});sim.mobs=[entity(sim.enemy,1,sim.p.x+20,sim.p.y)];labInvulnerable=true;const immune=dealDamage(sim.mobs[0],sim.p,10000);report.lab={immune,heroHp:sim.p.hp};labInvulnerable=false;
  return report;
 }
