@@ -125,9 +125,28 @@
 #coopPanel #lobbyRoster .lobbyPlayer{
  width:100%;max-width:100%;min-width:0;box-sizing:border-box;flex-wrap:wrap;
 }
-#coopPanel #lobbyRoster .lobbyPerson{min-width:0;overflow-wrap:anywhere}
+#coopPanel #lobbyRoster .lobbyPerson{min-width:0;max-width:100%;overflow-wrap:anywhere}
 #coopPanel #lobbyRoster .ns74-lobby-friend,
 #coopPanel #lobbyRoster .ns106KickBtn{max-width:100%;box-sizing:border-box}
+/* V256 mobile roster: explicit minmax(0,1fr) prevents long names/buttons from
+   defining a wider content track than the phone; no new touch listeners. */
+@media(max-width:600px){
+ #coopPanel .lobbyBox{width:calc(100vw - 28px);max-width:calc(100vw - 28px);min-width:0;box-sizing:border-box}
+ #coopPanel #lobbyArea,#coopPanel #lobbyRoster{width:100%;min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr)}
+ #coopPanel #lobbyRoster .lobbyPlayer{
+  display:grid;grid-template-columns:44px minmax(0,1fr) auto;
+  width:100%;max-width:100%;min-width:0;overflow:hidden;
+ }
+ #coopPanel #lobbyRoster .lobbyPerson{
+  min-width:0;max-width:100%;width:100%;overflow:hidden;
+  overflow-wrap:anywhere;flex:none;
+ }
+ #coopPanel #lobbyRoster .lobbyPerson small{min-width:0;overflow-wrap:anywhere}
+ #coopPanel #lobbyRoster .ns74-lobby-friend,
+ #coopPanel #lobbyRoster .ns106KickBtn{
+  grid-column:2 / 4;justify-self:end;margin-left:0;max-width:100%;min-width:0;
+ }
+}
 
 #coopPanel #lobbyRoster .lobbyPlayer,
 #coopPanel #lobbyRoster .lobbyPerson,
