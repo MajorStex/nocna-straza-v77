@@ -3124,33 +3124,49 @@ const EXP_PREVIEW_RELAY='https://v189-arena-abilities-nocna-straza-relay.stefans
 function arenaPreviewRequested(){try{return new URLSearchParams(location.search).get('arenaPreview')==='1'}catch{return false}}
 // BEGIN V265 AUTHENTICATED PERSISTENT MULTIPLAYER CLIENT
 const NS265_MP_RELAY='https://nocna-straza-relay.stefanstevic1996.workers.dev';
-function ns265MpKey(){
+function ns265MpAccount(){
  const uid=String(window.NS82_CLOUD?.user||'');
- return /^[A-Za-z0-9_-]{1,128}$/.test(uid)?'ns140_mp_runs_'+uid:'';
+ return /^[A-Za-z0-9_-]{1,128}$/.test(uid)?uid:'';
+}
+function ns265MpKey(match){return /^[a-f0-9]{24}$/.test(match||'')?'ns265_mp_'+match:''}
+function ns265MpRecord(match){
+ const key=ns265MpKey(match),account=ns265MpAccount();if(!key||!account)return null;
+ try{
+  const row=JSON.parse(localStorage.getItem(key)||'null');
+  return row?.schema===265&&row.account===account&&row.match===match&&/^p[1-6]$/.test(row.seat||'')&&Number.isFinite(row.savedAt)?row:null;
+ }catch{return null}
 }
 function ns265SavedMpRuns(){
- const key=ns265MpKey();if(!key)return [];
- try{
-  const a=JSON.parse(localStorage.getItem(key)||'[]');
-  return Array.isArray(a)?a.filter(x=>/^[a-f0-9]{24}$/.test(x?.match||'')&&
-   /^p[1-6]$/.test(x?.seat||'')&&Number.isFinite(x.at)).slice(0,6):[];
- }catch{return []}
+ if(!ns265MpAccount())return [];
+ const rows=[],now=Date.now();
+ try{for(let i=0;i<localStorage.length;i++){
+  const key=localStorage.key(i);if(!/^ns265_mp_[a-f0-9]{24}$/.test(key||''))continue;
+  const row=ns265MpRecord(key.slice('ns265_mp_'.length));
+  if(row&&row.active!==false&&(!row.expiresAt||row.expiresAt>now)&&now-row.savedAt<7*86400000)
+   rows.push({...row,at:row.savedAt});
+ }}catch{}
+ return rows.sort((a,b)=>b.savedAt-a.savedAt).slice(0,12);
 }
 function ns265RememberMp(match,seat,wave=1,expiresAt=0){
- if(!/^[a-f0-9]{24}$/.test(match||'')||!/^p[1-6]$/.test(seat||''))return;
- const key=ns265MpKey();if(!key)return;
- const prev=ns265SavedMpRuns(),old=prev.find(x=>x.match===match);
- if(old&&old.wave===wave&&Date.now()-old.at<30000&&!expiresAt)return;
- const runs=[{match,seat,wave:Math.max(1,Math.round(Number(wave)||1)),
-  expiresAt:expiresAt||old?.expiresAt||0,at:Date.now()},...prev.filter(x=>x.match!==match)]
-  .sort((a,b)=>b.at-a.at).slice(0,6);
- try{localStorage.setItem(key,JSON.stringify(runs));window.NS82_CLOUD?.markDirty?.();
-  window.dispatchEvent(new Event('ns265-mp-runs'))}catch{}
+ const key=ns265MpKey(match),account=ns265MpAccount();
+ if(!key||!account||!/^p[1-6]$/.test(seat||''))return;
+ const old=ns265MpRecord(match),now=Date.now(),level=Math.max(1,Math.floor(Number(wave)||1));
+ if(old?.active===false)return; // Completed runs cannot be revived by stale callbacks.
+ if(old&&old.wave===level&&now-old.savedAt<30000&&!expiresAt)return;
+ const row={schema:265,account,match,seat,wave:Math.max(level,old?.wave||1),
+  expiresAt:Number(expiresAt)||old?.expiresAt||0,savedAt:now,active:true,runNonce:match};
+ try{
+  localStorage.setItem(key,JSON.stringify(row));window.NS82_CLOUD?.markDirty?.();
+  window.dispatchEvent(new Event('ns265-mp-runs'));
+ }catch{}
 }
 function ns265ForgetMp(match){
- const key=ns265MpKey();if(!key)return;
- try{localStorage.setItem(key,JSON.stringify(ns265SavedMpRuns().filter(x=>x.match!==match)));
-  window.NS82_CLOUD?.markDirty?.();window.dispatchEvent(new Event('ns265-mp-runs'))}catch{}
+ const key=ns265MpKey(match),old=ns265MpRecord(match);if(!key||!old)return;
+ try{
+  // A tombstone syncs to other devices and blocks resurrection by stale cloud saves.
+  localStorage.setItem(key,JSON.stringify({...old,active:false,savedAt:Date.now()}));
+  window.NS82_CLOUD?.markDirty?.();window.dispatchEvent(new Event('ns265-mp-runs'));
+ }catch{}
 }
 async function ns265AuthToken(){if(!window.NS82_CLOUD?.arenaToken)throw Error('PRIJAVI SE I POTVRDI EMAIL ZA MP.');return window.NS82_CLOUD.arenaToken()}
 async function ns265MpCall(action,input={}){
@@ -3235,7 +3251,7 @@ function ns265AttachMpMenu(){
 
 function connect(match,id,ticket,rejoin=false){
  if(!rejoin)forgeReset();
- if(rejoin?(N.phase!=='reconnecting'||!!N.ws):N.phase!=='idle')return false;
+ if(rejoin?(N.phase!=='reconnecting'||!!N.ws):(!['idle','error'].includes(N.phase)||!!N.ws))return false;
  if(B().currentProfileLevel?.()<NS140_TEMP_UNLOCK_LEVEL){N.phase='error';status('NOVA ZONA privremeno dostupna od nivoa 0');return false}
  if(!rejoin){
   arenaHeroVoiceState=null;
@@ -3307,8 +3323,8 @@ function connect(match,id,ticket,rejoin=false){
   }
   if(m.t==='pauseState'){const previous=LAB_PAUSE;LAB_PAUSE={paused:!!m.paused,votes:Array.isArray(m.votes)?m.votes:[],needed:m.needed||1,expires:m.expires||0};refreshArenaPauseVote();if(N.phase==='running'&&LAB_PAUSE.expires&&LAB_PAUSE.expires!==previous.expires)announceArena('GLASANJE ZA PAUZU · MENI · '+LAB_PAUSE.votes.length+'/'+LAB_PAUSE.needed);window.NS160_LAB?.refresh();return}
   if(m.t==='welcome'){
-   ns265RememberMp(N.match,N.id,N.wave);
    if(m.protocol!==140||(m.clientRelease!=null&&m.clientRelease!==Number(NS140_RELEASE)))return ns262VersionMismatch();
+   ns265RememberMp(N.match,N.id,N.wave);
    if(N.timeout)clearTimeout(N.timeout);N.timeout=null;
    N.world=m.world||N.world;resetExp(N.world);N.expSupported=m.arenaExpedition===196;N.ruleSupported=m.arenaRules===197;N.defenseSupported=m.arenaDefense===204;N.legendSupported=m.arenaLegend===205;N.accountSupported=m.arenaAccount===198;N.pingSupported=m.arenaPings===199;N.rescueSupported=m.arenaRescue===202;N.forgeSupported=m.arenaForge===203;FORGE_SERVER_READY=m.arenaForgePause===240;N.rescue=null;N.rescueVisual=null;N.rule=null;resetArenaBreakables(N.world);N.breakSupported=m.arenaBreakables===194;N.exploreSupported=m.arenaExplore===195;N.explore=null;N.tradeUiKey='';N.phase='waiting';
    if(rejoin){N.rejoinPreviousTick=N.tick;N.tick=-1;N.lastState=0;N.rejoinCorrection=true;N.pending=[];N.delta={x:0,y:0};N.players.clear();N.me=null;N.mpMobs=[];N.mobHistory=[];N.mobRenderTick=null;N.lastMyHp=null;N.reviveHeld='';spellFx=[];spellAim=null;N.arrivalJitter=0;N.interpolationTicks=3;}
