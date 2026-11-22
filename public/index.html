@@ -6930,8 +6930,26 @@ const NS252_NOTICE=(()=>{
 /* A second live room advertises an active solo match; guests wait in Village until next round.
  * It does not copy local physics into server authority or allow mid-round joins. */
 const NS252_SOLO_SHARE=(()=>{
- let silent=false,pending='';
+ let silent=false,pending='',announcedRoom='';
  function solo(){return window.NS140_ARENA?.solo===true&&window.NS140_ARENA?.active===true}
+ // Do not migrate an ongoing solo run to the network; friends wait in Village.
+ function createBackgroundLobby(id=''){
+  if(silent||NET.role||NET.phase!=='idle'){toast('Online soba je već otvorena ili se povezuje');return false}
+  silent=true;pending=id;announcedRoom='';SOCIAL.pendingInvite=id||null;selectedMode='arena140';
+  $('ns92Public').checked=false;$('ns92Locked').checked=false;$('ns92Max').value='6';
+  $('mpNameInput').value=getActiveAccount().name;
+  $('hostBtn').disabled=false;$('hostBtn').click();
+  toast('Otvaram multiplayer sobu. SOLO talas se nastavlja.');
+  return true;
+ }
+ function open(){
+  if(!solo()){toast('Otvori multiplayer je dostupan tokom SOLO partije Nove zone');return false}
+  if(silent&&NET.role==='host'&&NET.phase==='lobby'){
+   toast('MP SOBA OTVORENA · KOD '+NET.code+' · drugari čekaju u Village-u');return true;
+  }
+  if(NET.role||NET.phase!=='idle'||silent){toast('Povezivanje multiplayer sobe je u toku');return false}
+  return createBackgroundLobby();
+ }
  function invite(id){
   if(!socialFriend(id))return false;
   if(NET.role==='host'&&['lobby','playing'].includes(NET.phase))return NS96_INVITES.invite(id);
@@ -6941,13 +6959,7 @@ const NS252_SOLO_SHARE=(()=>{
   }
   if(NET.phase==='connecting'){toast('Online soba se već otvara');return false}
   if(solo()&&NET.phase==='idle'&&!NET.role){
-   if(silent)return false;
-   silent=true;pending=id;SOCIAL.pendingInvite=id;selectedMode='arena140';
-   $('ns92Public').checked=false;$('ns92Locked').checked=false;$('ns92Max').value='6';
-   $('mpNameInput').value=getActiveAccount().name;
-   $('hostBtn').disabled=false;$('hostBtn').click();
-   toast('Online čekaonica se otvara · solo borba se nastavlja');
-   return true;
+   return createBackgroundLobby(id);
   }
   if(G.mode==='play'&&NET.phase==='idle'){
    toast('Classic solo ne može bezbedno da postane MP usred talasa');return false;
@@ -6958,6 +6970,7 @@ const NS252_SOLO_SHARE=(()=>{
   if(!silent||!solo())return false;
   $('roomCode').textContent=NET.code;
   NS92_DIR.publish(true);sendSocialStatus();NS96_INVITES.render();
+  if(announcedRoom!==NET.code){announcedRoom=NET.code;toast('✓ MP SOBA OTVORENA · KOD '+NET.code+' · drugari čekaju kraj SOLO partije')}
   return true;
  }
  function onSoloEnd(){
@@ -6969,8 +6982,8 @@ const NS252_SOLO_SHARE=(()=>{
   }
   return false;
  }
- function failed(){if(!silent)return;silent=false;pending='';SOCIAL.pendingInvite=null;toast('Online soba nije otvorena, solo ostaje aktivan')}
- return {invite,onLobbyUi,onSoloEnd,failed,get active(){return silent},get target(){return pending}};
+ function failed(){if(!silent)return;silent=false;pending='';announcedRoom='';SOCIAL.pendingInvite=null;if(NET.role==='host'&&NET.phase==='connecting')closeNet();toast('Online soba nije otvorena, solo ostaje aktivan')}
+ return {open,invite,onLobbyUi,onSoloEnd,failed,get active(){return silent},get target(){return pending}};
 })();
 window.NS252_SOLO_SHARE=NS252_SOLO_SHARE;
 const FRIEND_CODE_RE=/^[A-Z2-9]{8}$/;
