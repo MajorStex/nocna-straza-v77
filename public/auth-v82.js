@@ -61,7 +61,8 @@ function isSaveKey(key){return typeof key==='string'&&key.length>0&&key.length<=
 function currentSave(){const out=new Map();try{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(isSaveKey(key)){const value=localStorage.getItem(key);if(typeof value==='string')out.set(key,value);}}}catch{}return out}
 // V260 cloud conflict comparator. Completed waves beat stale same-run writes;
 // a different run is ordered by the time it was created/saved.
-function isRunSaveKey(k){return k==='nsx_v43_continue'||/^nsx_v259_new_release_continue_[a-zA-Z0-9_-]{1,80}$/.test(k)}
+function isRunArchiveKey(k){return /^nsx_v262_run_[a-zA-Z0-9_-]{1,90}$/.test(k)}
+function isRunSaveKey(k){return k==='nsx_v43_continue'||/^nsx_v259_new_release_continue_[a-zA-Z0-9_-]{1,80}$/.test(k)||isRunArchiveKey(k)}
 function newerCloudRun(remoteRaw,localRaw){
  let a,b;try{a=JSON.parse(remoteRaw);b=JSON.parse(localRaw)}catch{return false}
  if(!a||!b||!Number.isFinite(a.savedAt)||!Number.isFinite(b.savedAt))return false;
@@ -223,13 +224,23 @@ async function bootstrapCloud(user){
   // A same-UID phone may have finished a later wave while offline.
   // Preserve its verified newer run; never import a different UID's local save.
   if(sameRunOwner(user.uid))for(const [k,v] of local){
-   if(isRunSaveKey(k)&&remoteSaved.has(k)&&newerCloudRun(v,remoteSaved.get(k))){
+   if(isRunArchiveKey(k)&&!remoteSaved.has(k)){
+    saved.set(k,v);localAhead=true;
+   }else if(isRunSaveKey(k)&&remoteSaved.has(k)&&newerCloudRun(v,remoteSaved.get(k))){
     saved.set(k,v);localAhead=true;
    }
   }
   const pending=getDirty(user.uid);
   // Local changes from a previously offline session win only for the same UID.
-  if(pending){known=remoteSaved;cloudReady=true;rememberRunOwner(user.uid);markDirty();status(tr('Restoring offline changes…','Čuvam izmene nastale bez interneta…'),'pending');return;}
+  if(pending){
+   // Offline save and remote independent SOLO runs coexist. Never import
+   // from a different Firebase UID, and never overwrite an existing local run.
+   if(sameRunOwner(user.uid))for(const [k,v] of remoteSaved){
+    if(isRunArchiveKey(k)&&!local.has(k))safeSet(k,v);
+   }
+   known=remoteSaved;cloudReady=true;rememberRunOwner(user.uid);markDirty();
+   status(tr('Restoring offline changes…','Čuvam izmene nastale bez interneta…'),'pending');return;
+  }
   if(items.empty){
    if((sessionUid&&sessionUid!==user.uid)||(formerOwner&&formerOwner!==user.uid)){
     backupLocal('before_account_switch');gameReset();known=new Map();cloudReady=true;rememberRunOwner(user.uid);
