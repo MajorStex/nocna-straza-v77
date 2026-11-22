@@ -62,7 +62,7 @@ console.log('V206 SOLO RESULTS PASS',checks,'checks');
  let checks=0;const ck=(v,m)=>{checks++;assert(v,m)};
  const ps=new Map(Array.from({length:6},(_,i)=>['p'+i,{id:'p'+i,x:2100,y:2100,online:true,hp:60,maxHp:100,xpCollected:0,arenaKeys:0,xp:0}]));
  let e={kills:0,worms:0,field:api.fieldObjectiveInit()},tick=10;const reward=(p,n)=>p.xp+=n;
- ck(!api.fieldObjectiveStep(e,ps,W,tick++,reward),'no initial reward');e.kills=19;ck(!api.fieldObjectiveStep(e,ps,W,tick++,reward),'19 insufficient');e.kills=20;ck(api.fieldObjectiveStep(e,ps,W,tick++,reward),'20 done');ck([...ps.values()].every(p=>p.arenaKeys===1&&p.hp===72),'one initial key each');ck(!api.fieldObjectiveStep(e,ps,W,tick++,reward),'no repeat');
+ ck(!api.fieldObjectiveStep(e,ps,W,tick++,reward),'no initial reward');e.kills=19;ck(!api.fieldObjectiveStep(e,ps,W,tick++,reward),'19 insufficient');e.kills=20;ck(api.fieldObjectiveStep(e,ps,W,tick++,reward),'20 done');ck([...ps.values()].every(p=>!p.arenaKeys&&p.arenaShards===2&&p.hp===72),'initial objective grants two shards and 12 HP to all six players, not duplicate forge keys');ck(!api.fieldObjectiveStep(e,ps,W,tick++,reward),'no repeat');
  for(let stage=1;stage<=24;stage++){
   tick=e.field.next;api.fieldObjectiveStep(e,ps,W,tick++,reward);ck(e.field.stage===stage,'next stage');
   const [type,target]=api.fieldObjectiveSpec(e.field),p=ps.values().next().value;
