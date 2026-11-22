@@ -19,9 +19,11 @@ assert(html.includes("if(!NET.role&&G.runType==='default')NSX.autoSave()"),'wave
 assert(html.includes("function onEnd(){")&&html.includes("onEnd(){if(!NET.role&&G.runType==='default')discardFinishedArchive();closeRareChoice();"),'run settlement clears only the completed archive');
 const storage=new Map(),buttons=new Map();
 function session(account='one'){
- const events={},b=id=>{if(!buttons.has(id))buttons.set(id,{hidden:true,classList:{toggle(name,hide){if(name==='hidden')this.hidden=hide}},textContent:''});return buttons.get(id)};
+ const events={},b=id=>{if(!buttons.has(id))buttons.set(id,{hidden:true,classList:{toggle(name,hide){if(name==='hidden')this.hidden=hide},add(name){if(name==='hidden')this.hidden=true}},textContent:''});return buttons.get(id)};
  let activeAccount=account;
+ const zone={saved:null,resumeCount:0};
  const env={
+  window:{addEventListener(){},NS140_ARENA:{savedSolo:()=>zone.saved,resumeSolo:()=>{zone.resumeCount++;return !!zone.saved}}},
   localStorage:{getItem:k=>storage.has(k)?storage.get(k):null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
   read:(k,v)=>{try{return JSON.parse(storage.get(k))??v}catch{return v}},
   write:(k,v)=>{storage.set(k,JSON.stringify(v));return true},
@@ -46,7 +48,7 @@ function session(account='one'){
  };
  vm.createContext(env);
  vm.runInContext(slice,env,{timeout:1000});
- return {env,buttons,storage,getAccount:()=>activeAccount,setAccount:x=>{activeAccount=x}};
+ return {env,zone,buttons,storage,getAccount:()=>activeAccount,setAccount:x=>{activeAccount=x}};
 }
 const one=session('one');
 assert.equal(one.env.autoSave(),true,'SOLO checkpoint persisted to two slots');
@@ -56,9 +58,11 @@ assert.equal(backup.wave,8);assert.equal(backup.players[0].hp,66);assert.equal(b
 assert.equal(backup.runNonce,old.runNonce);assert.equal(backup._resumeSchema,1);
 one.env.updateResumeButton();
 assert.equal(buttons.get('nsResumeBtn').classList.hidden,false);
+assert.equal(buttons.get('ns259ResumeNewBtn').classList.hidden,true,'Classic backup must NOT show New Zone Continue');
+one.zone.saved={wave:5};one.env.updateResumeButton();
 assert.equal(buttons.get('ns259ResumeNewBtn').classList.hidden,false);
-assert.match(buttons.get('ns259ResumeNewBtn').textContent,/NOVA VERZIJA · TALAS 8/);
-one.setAccount('two');
+assert.match(buttons.get('ns259ResumeNewBtn').textContent,/NOVA ZONA · TALAS 5/);
+one.setAccount('two');one.zone.saved=null;
 assert.equal(one.env.getNewVersionSave(),null,'a different account cannot borrow checkpoint');
 one.env.updateResumeButton();
 assert.equal(buttons.get('ns259ResumeNewBtn').classList.hidden,true);
@@ -66,8 +70,10 @@ one.setAccount('one');
 const two=session('one');
 assert.equal(two.env.getNewVersionSave().wave,8,'closing/reopening on new release keeps same run');
 let resumed=null;two.env.resume=d=>{resumed=d;return true};
-assert.equal(two.env.resumeNewVersion(),true);
-assert.equal(resumed.wave,8);assert.equal(resumed.players[0].keys,1);
+assert.equal(two.env.resumeNewVersion(),false,'Classic backup is never New Zone');
+two.zone.saved={wave:13};assert.equal(two.env.resumeNewVersion(),true);
+assert.equal(two.zone.resumeCount,2);
+assert.equal(resumed,null,'New Zone action never restores Classic run');
 two.env.NET.role='guest';resumed=null;
 assert.equal(two.env.resumeNewVersion(),false,'MP never restores local SOLO slot');
 assert.equal(resumed,null);
