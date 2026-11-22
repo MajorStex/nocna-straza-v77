@@ -25,7 +25,11 @@ const end=arena.indexOf('// END V265 AUTHENTICATED PERSISTENT MULTIPLAYER CLIENT
 assert(start>0&&end>start);
 const client=arena.slice(start,end);
 new vm.Script(client);
-assert.match(client,/ns140_mp_runs_/,'account-scoped local pointer only');
+assert.match(client,/ns265_mp_/,'each persistent multiplayer run has its own cloud pointer');
+assert.match(client,/schema:265,account,match,seat/,'per-run records bind the owning account');
+assert.match(client,/active:false,savedAt:Date.now\(\)/,'finished runs write terminal tombstones');
+assert.match(client,/old\?\.active===false/,'late packets cannot resurrect completed runs');
+assert.doesNotMatch(client,/localStorage\.setItem\([^\n]*(?:authToken|ticket)/,'no account tokens or room tickets persisted');
 assert.match(client,/ns265MpCall\('resume'/,'resume obtains server-revalidated ticket');
 assert.match(client,/ns265MpCall\('accept'/,'invitation revalidated by server');
 assert.doesNotMatch(client,/revivesUsed\s*=|\.xp\s*\+=|N\.soloMobs\s*=/,
