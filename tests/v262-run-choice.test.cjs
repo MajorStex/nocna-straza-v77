@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync('public/index.html','utf8'),auth=fs.readFileSync('public/auth-v82.js','utf8'),arena=fs.readFileSync('public/v140-net-mode.js','utf8');
-assert.match(html,/name="ns-release" content="262"/);
+assert.match(html,/name="ns-release" content="26[23]"/);
 for(const id of ['ns262RunPicker','ns262RunSelect','ns262RunContinue','ns262RunRefresh','ns262VersionNotice'])
  assert(html.includes('id="'+id+'"'),id+' must exist');
 const p=html.indexOf(' function autoSave(){',html.indexOf('const NSX=(()=>{'));
@@ -25,7 +25,7 @@ const env={localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(
  wave:3,time:101,level:4,xp:0,xpNeed:120,kills:15,players:[{hp:80,maxHp:100,weapon:'sword',x:200,y:250}],mobs:[],ns100RotfiendWaves:new Set()},
  progress:{cave:{active:false}},props:[],runNonce:'run-A-1234',
  opt:{difficulty:'normal',role:'guardian'},NS91:{save:()=>({})},NS92_CHALLENGES:{saveRun:()=>({})},NS95_CAGE:{save:()=>({})},
- window:{NS82_CLOUD:{online:false}}};
+ window:{NS82_CLOUD:{online:false},addEventListener(){},NS140_ARENA:{savedSolo:()=>null}}};
 vm.createContext(env);vm.runInContext(slice,env);
 assert(env.autoSave(),'first run saved');
 const runA=[...store.keys()].find(k=>k.startsWith('nsx_v262_run_'));assert(runA);
@@ -45,8 +45,8 @@ assert.equal(env.resumeSelectedRun(),true);assert.equal(restored.wave,3);
 assert.equal(env.availableRuns().length,2,'selecting must never erase the other run');
 assert.match(auth,/function isRunArchiveKey\(k\)/);
 assert.match(auth,/isRunSaveKey\(k\).*isRunArchiveKey\(k\)/);
-assert.match(auth,/isRunArchiveKey\(k\)&&!remoteSaved\.has\(k\)/);
-assert.match(auth,/isRunArchiveKey\(k\)&&!local\.has\(k\)/);
+assert.match(auth,/isRunArchiveKey\(k\)\|\|isNewZoneRunKey\(k\)\)\&\&!remoteSaved\.has\(k\)/);
+assert.match(auth,/isRunArchiveKey\(k\)\|\|isNewZoneRunKey\(k\)\)\&\&!local\.has\(k\)/);
 assert.match(arena,/function ns262VersionMismatch\(\)/);
 assert.doesNotMatch(arena,/b\.leaveLobby\?\.\(\)/);
 assert.match(arena,/window\.NS109_VILLAGE\?\.open\?\.\(\)/);
