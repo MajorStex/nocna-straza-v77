@@ -3175,7 +3175,8 @@ async function ns265InviteMp(){
  }catch(e){B().toast?.('POZIVNICA: '+String(e?.message||e).slice(0,75));return false}
 }
 async function ns265AcceptMpInvite(value){
- const raw=String(value||new URLSearchParams(location.search).get('mp_invite')||'');
+ let raw=String(value||new URLSearchParams(location.search).get('mp_invite')||'');
+ if(raw.includes('://')){try{raw=new URL(raw).searchParams.get('mp_invite')||''}catch{}}
  const m=/^([a-f0-9]{24})\.([a-f0-9]{36})$/.exec(raw);
  if(!m||!['idle','error'].includes(N.phase)||B().NET?.role)return false;
  try{
@@ -3229,7 +3230,7 @@ function connect(match,id,ticket,rejoin=false){
  ws.onmessage=e=>{
   if(N.ws!==ws)return;let m;try{m=JSON.parse(e.data)}catch{return}
   if(m.t==='versionMismatch')return ns262VersionMismatch();
-  if(m.t==='joinQueued'){status('ČEKAŠ SLEDEĆI TALAS · '+Math.max(1,Number(m.wave)||1));B().toast?.('ULAZIŠ NA SLEDEĆEM TALASU');return}
+  if(m.t==='joinQueued'){status('ČEKAŠ SLEDEĆI TALAS · '+Math.max(1,Number(m.wave)||1));B().toast?.('ULAZIŠ NA SLEDEĆEM TALASU');window.NS109_VILLAGE?.open?.();return}
   if(m.t==='runSaved'){ns265RememberMp(N.match,N.id,m.wave,m.expiresAt);N.ns265SavedExit=true;
    B().toast?.('MP RUN SAČUVAN · TALAS '+Math.round(m.wave||1));return}
   if(m.t==='saveVote'){announceArena(m.phase==='vote'?'SAVE & EXIT · '+(m.votes?.length||0)+'/'+(m.needed||1):'SAVE GLASANJE ZAVRŠENO');return}
@@ -3312,6 +3313,7 @@ function connect(match,id,ticket,rejoin=false){
   if(m.t==='start'||m.t==='s'&&N.phase==='waiting'&&Number.isFinite(m.startedAt)&&m.startedAt>0&&Array.isArray(m.players)&&m.players.some(q=>q[0]===N.id&&q[5]===1)){
    if(ws.readyState===1)try{ws.send(JSON.stringify({t:'startAck'}))}catch{}
    if(N.phase==='waiting'){
+    window.NS109_VILLAGE?.close?.();
     N.phase='running';N.retry=0;N.lostSince=0;N.netStartedAt=performance.now();N.netStalled=false;
     if(N.retryTimer)clearTimeout(N.retryTimer);N.retryTimer=null;
     if(N.timeout)clearTimeout(N.timeout);N.timeout=null;
@@ -3326,7 +3328,9 @@ function connect(match,id,ticket,rejoin=false){
   if(m.t==='end'){ns265ForgetMp(N.match);finishArenaMp(m);return}
  };
  ws.onclose=e=>{
-  if(N.ws!==ws||['idle','ended'].includes(N.phase))return;
+  if(N.ws!==ws)return;
+  if(N.ns265SavedExit){N.ns265SavedExit=false;stop(false);B().toast?.('MP SAČUVAN · NASTAVI KAD POŽELIŠ');return}
+  if(['idle','ended'].includes(N.phase))return;
   if(!ns249SharedClassicVoice())window.NS159_VOICE?.stop();
   if(N.timeout)clearTimeout(N.timeout);N.timeout=null;
   N.ws=null;
