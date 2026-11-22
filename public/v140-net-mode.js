@@ -3193,6 +3193,38 @@ async function ns265AcceptMpInvite(value){
 }
 // END V265 AUTHENTICATED PERSISTENT MULTIPLAYER CLIENT
 
+function ns265RefreshSavedMpMenu(){
+ const panel=document.getElementById('ns265MpRuns'),select=document.getElementById('ns265MpSelect');
+ if(!panel||!select)return;
+ const runs=ns265SavedMpRuns();
+ panel.classList.toggle('hidden',!runs.length);
+ const previous=select.value;select.replaceChildren();
+ for(const run of runs){
+  const option=document.createElement('option');option.value=run.match;
+  option.textContent='TALAS '+run.wave+' · '+run.seat.toUpperCase()+' · RUN '+run.match.slice(0,6).toUpperCase();
+  select.append(option);
+ }
+ if(runs.some(r=>r.match===previous))select.value=previous;
+ const invite=document.getElementById('ns265JoinInviteBtn');
+ if(invite&&new URLSearchParams(location.search).has('mp_invite'))invite.textContent='🔗 PRIHVATI MP POZIVNICU';
+}
+function ns265AttachMpMenu(){
+ const resume=document.getElementById('ns265ResumeMpBtn'),join=document.getElementById('ns265JoinInviteBtn');
+ if(resume)resume.addEventListener('click',()=>{
+  const match=document.getElementById('ns265MpSelect')?.value;
+  if(match)void ns265ResumeMp(match);
+ });
+ if(join)join.addEventListener('click',()=>{
+  let value=new URLSearchParams(location.search).get('mp_invite');
+  if(!value&&typeof window.prompt==='function')value=window.prompt('Nalepi MP pozivnicu ili link:', '');
+  if(value)void ns265AcceptMpInvite(value);
+ });
+ window.addEventListener('ns82-account-ready',ns265RefreshSavedMpMenu);
+ window.addEventListener('ns265-mp-runs',ns265RefreshSavedMpMenu);
+ window.addEventListener('pageshow',ns265RefreshSavedMpMenu);
+ ns265RefreshSavedMpMenu();
+}
+
 function connect(match,id,ticket,rejoin=false){
  if(!rejoin)forgeReset();
  if(rejoin?(N.phase!=='reconnecting'||!!N.ws):N.phase!=='idle')return false;
@@ -4224,6 +4256,7 @@ function frame(now){
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)ns264PersistSolo(true)});
  window.addEventListener('pagehide',()=>ns264PersistSolo(true));
+ ns265AttachMpMenu();
  window.NS140_ARENA={startHost,startSolo,acceptOffer,frame,stop,
  savedMpRuns:ns265SavedMpRuns,resumeMpRun:ns265ResumeMp,inviteMp:ns265InviteMp,acceptMpInvite:ns265AcceptMpInvite,saveExitVote(yes=true){if(!N.solo&&N.ws?.readyState===1){N.ws.send(JSON.stringify({t:'saveExitVote',yes:!!yes}));return true}return false},
  savedSolo:ns263SavedSolo,resumeSolo:ns263ResumeSolo,
