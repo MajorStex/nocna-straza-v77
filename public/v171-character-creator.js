@@ -162,7 +162,7 @@ function make(){
   if(a==='restart'){
    // A changed hero/enemy selector must rebuild the test from the chosen templates.
    // An unchanged roster instead resets the existing sandbox and preserves placement.
-   const choice=id=>id==='@draft'?draft:id==='@factory'?presets.guardian:id&&all.find(x=>x.id===id);
+   const choice=id=>id==='@draft'?draft:id==='@factory'?presets.guardian:id?.startsWith('@')?presets[id.slice(1)]:id&&all.find(x=>x.id===id);
    const heroChoice=choice(selectedHero);
    const enemyChoice=selectedEnemy==='@factory'?presets.orc:choice(selectedEnemy);
    const changed=!!sim&&(sim.wave!==level||heroChoice&&sim.p.c.id!==heroChoice.id||enemyChoice&&sim.enemy.id!==enemyChoice.id||testTier!=='auto'&&sim.enemy.role!==testTier);

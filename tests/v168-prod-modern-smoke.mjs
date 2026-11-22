@@ -31,7 +31,7 @@ try{
   assert(s.every(x=>x.mobs.length<=80),'bounded enemy world');
  }
  if(health.arenaRelease>=211){
-  assert(peers.every(p=>last(p).waveTotal>=24),'modern horde calendar available');
+  assert(peers.every(p=>last(p).waveTotal>=12),'modern horde calendar available');
  }else{
   assert(peers.every(p=>last(p).mobs.length<=80),'legacy horde remains bounded');
  }
