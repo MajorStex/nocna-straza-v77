@@ -119,7 +119,7 @@ async function flush(force=false){
     tx.set(ref,{key:w.key,value:w.value,deleted:w.deleted,part:0,total:1,schema:1,updatedAt:sdk.serverTimestamp()});
     return true;
    });
-   if(!accepted){cloudConflict=true;known.set(w.key,w.full||'');continue;}
+   if(!accepted){cloudConflict=true;if(w.deleted)known.delete(w.key);else known.set(w.key,w.full);continue;}
    if(w.deleted)known.delete(w.key);else known.set(w.key,w.full);
   }
   // Non-run preferences, achievements and split records retain existing batches.
@@ -212,7 +212,15 @@ async function bootstrapCloud(user){
    saved.set(k,Array.from({length:g.total},(_,i)=>g.parts.get(i)).join(''));
   }
   const remoteSignature=cloudSignature(saved);
-  const local=currentSave();
+  const local=currentSave(),remoteSaved=new Map(saved);
+  let localAhead=false;
+  // A same-UID phone may have finished a later wave while offline.
+  // Preserve its verified newer run; never import a different UID's local save.
+  if(sessionUid===user.uid)for(const [k,v] of local){
+   if(isRunSaveKey(k)&&remoteSaved.has(k)&&newerCloudRun(v,remoteSaved.get(k))){
+    saved.set(k,v);localAhead=true;
+   }
+  }
   const pending=getDirty(user.uid);
   // Local changes from a previously offline session win only for the same UID.
   if(pending){known=saved;cloudReady=true;markDirty();status(tr('Restoring offline changes…','Čuvam izmene nastale bez interneta…'),'pending');return;}
@@ -240,9 +248,10 @@ async function bootstrapCloud(user){
     }
    }else status(tr('Cloud account ready ✓','Cloud nalog spreman ✓'),'ok');
   }else{
-   known=saved;
+   known=remoteSaved;
    const changedDevice=applyCloud(saved);
    cloudReady=true;snapshotSaved=currentSave();
+   if(localAhead){markDirty();await flush(true)}
    if(changedDevice){
     sessionUid=user.uid;window.sessionStorage.setItem('ns82_verified_uid',user.uid);
     if(reloadOnceFor(user.uid,remoteSignature))return;
