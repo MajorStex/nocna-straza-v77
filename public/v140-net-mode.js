@@ -2985,6 +2985,7 @@ function connect(match,id,ticket,rejoin=false){
  };
  ws.onmessage=e=>{
   if(N.ws!==ws)return;let m;try{m=JSON.parse(e.data)}catch{return}
+  if(m.t==='versionMismatch')return ns262VersionMismatch();
   if(m.t==='ruleVictory'){announceArena(m.mode==='defense'?'SELO ODBRANJENO':m.mode==='campaign'?'KAMPANJA ZAVRŠENA':'POBEDA · TRI KULE UNIŠTENE');return}
   if(m.t==='expeditionResult'&&m.id===N.id){if(!m.ok)announceArena('OKUPI ŽIVE SAIGRAČE KOD ULAZA');return}if(m.t==='expeditionClear'){announceArena('ZONA OČIŠĆENA · +3 ČVORIŠTA');return}
   if(m.t==='legendCraftResult'){announceArena(m.ok?'LEGENDARNO ORUŽJE':'KOVANJE NIJE DOSTUPNO');if(m.ok)A()?.play('choose');N.tradeUiKey='';return}
@@ -3012,7 +3013,7 @@ function connect(match,id,ticket,rejoin=false){
   }
   if(m.t==='pauseState'){const previous=LAB_PAUSE;LAB_PAUSE={paused:!!m.paused,votes:Array.isArray(m.votes)?m.votes:[],needed:m.needed||1,expires:m.expires||0};refreshArenaPauseVote();if(N.phase==='running'&&LAB_PAUSE.expires&&LAB_PAUSE.expires!==previous.expires)announceArena('GLASANJE ZA PAUZU · MENI · '+LAB_PAUSE.votes.length+'/'+LAB_PAUSE.needed);window.NS160_LAB?.refresh();return}
   if(m.t==='welcome'){
-   if(m.protocol!==140){N.phase='error';status('Nepodudarne MP verzije');try{ws.close()}catch{}return}
+   if(m.protocol!==140||(m.clientRelease!=null&&m.clientRelease!==Number(NS140_RELEASE)))return ns262VersionMismatch();
    if(N.timeout)clearTimeout(N.timeout);N.timeout=null;
    N.world=m.world||N.world;resetExp(N.world);N.expSupported=m.arenaExpedition===196;N.ruleSupported=m.arenaRules===197;N.defenseSupported=m.arenaDefense===204;N.legendSupported=m.arenaLegend===205;N.accountSupported=m.arenaAccount===198;N.pingSupported=m.arenaPings===199;N.rescueSupported=m.arenaRescue===202;N.forgeSupported=m.arenaForge===203;FORGE_SERVER_READY=m.arenaForgePause===240;N.rescue=null;N.rescueVisual=null;N.rule=null;resetArenaBreakables(N.world);N.breakSupported=m.arenaBreakables===194;N.exploreSupported=m.arenaExplore===195;N.explore=null;N.tradeUiKey='';N.phase='waiting';
    if(rejoin){N.rejoinPreviousTick=N.tick;N.tick=-1;N.lastState=0;N.rejoinCorrection=true;N.pending=[];N.delta={x:0,y:0};N.players.clear();N.me=null;N.mpMobs=[];N.mobHistory=[];N.mobRenderTick=null;N.lastMyHp=null;N.reviveHeld='';spellFx=[];spellAim=null;N.arrivalJitter=0;N.interpolationTicks=3;}
@@ -3081,6 +3082,7 @@ function connect(match,id,ticket,rejoin=false){
   if(!ns249SharedClassicVoice())window.NS159_VOICE?.stop();
   if(N.timeout)clearTimeout(N.timeout);N.timeout=null;
   N.ws=null;
+  if(e?.code===4409)return ns262VersionMismatch();
   if(e?.code===1008){N.phase='error';status('NOVA ZONA: nevažeći pristup sobi. Vrati se u lobby.');return}
   if(!N.lostSince)N.lostSince=Date.now();
   if(Date.now()-N.lostSince>=120000){
@@ -3138,7 +3140,7 @@ async function startHost(){
    if(peer.id===net.localId)continue;
    const c=net.clients.get(peer.id);
    if(!c?.open)throw Error('guest_disconnected');
-   c.send({t:'arena140Offer',match:data.match,id:peer.id,ticket:data.tickets[peer.id],protocol:140,...(N.relayPreview?{previewRelay:1}:{})});
+   c.send({t:'arena140Offer',match:data.match,id:peer.id,ticket:data.tickets[peer.id],protocol:140,clientRelease:Number(NS140_RELEASE),...(N.relayPreview?{previewRelay:1}:{})});
   }
   N.phase='idle';const joined=connect(data.match,net.localId,data.tickets[net.localId]);
    if(joined)b.ns249MoveUnreadyToVillage?.(roster);
@@ -3150,9 +3152,20 @@ async function startHost(){
   N.phase='error';status('NOVA ZONA NIJE SPREMNA: '+arenaRosterLabel(N.errorCode).slice(0,70)+' · POKUŠAJ PONOVO');return false;
  }
 }
+// V262: a detected version mismatch is terminal for this connection.
+function ns262VersionMismatch(){
+ stop(false);
+ const b=B();b.leaveLobby?.();
+ const menu=document.getElementById('ns50MenuPlay');if(menu)menu.open=true;
+ const notice=document.getElementById('ns262VersionNotice');
+ if(notice){notice.classList.remove('hidden');notice.textContent='Nekompatibilna multiplayer verzija. Ažuriraj igru i pokreni novu partiju.';}
+ b.toast?.('Nekompatibilna MP verzija — vraćen si u glavni meni.');
+ return false;
+}
 function acceptOffer(d){
- const b=B(),net=b.NET;if(net?.role!=='guest'||net.phase!=='lobby'||d?.protocol!==140||
- !/^[a-f0-9]{24}$/.test(d.match)||d.id!==net.localId||typeof d.ticket!=='string')return false;
+ const b=B(),net=b.NET;
+ if(net?.role!=='guest'||net.phase!=='lobby'||!/^[a-f0-9]{24}$/.test(d?.match)||d.id!==net.localId||typeof d.ticket!=='string')return false;
+ if(d.protocol!==140||d.clientRelease!==Number(NS140_RELEASE))return ns262VersionMismatch();
  if(N.phase!=='idle')return N.match===d.match;
  N.relayPreview=d.previewRelay===1;return connect(d.match,d.id,d.ticket);
 }
