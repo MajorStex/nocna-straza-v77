@@ -1,0 +1,19 @@
+name: V260 SOLO + cloud QA (no production deployment)
+on:
+  push:
+    branches:
+      - feature/v260-safe-wave-cloud-release
+  workflow_dispatch:
+jobs:
+  wave-cloud:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/v259-new-version-continue.test.cjs
+      - run: node tests/v258-safe-wave-update.test.cjs
+      - run: node tests/v260-wave-cloud-session.test.cjs
+      - run: node tests/current-deployment.test.cjs
+      - run: node tests/v199-development-log.test.cjs
