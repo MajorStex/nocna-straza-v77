@@ -17,9 +17,9 @@ assert(room.ok&&/^[a-f0-9]{24}$/.test(room.match)&&room.tickets.p1&&room.tickets
 const openPeer=id=>{
  const messages=[],url=base.replace(/^http/,'ws')+'/arena/'+room.match;
  const ws=new WebSocket(url);
- ws.addEventListener('open',()=>ws.send(JSON.stringify({t:'hello',id,protocol:140,ticket:room.tickets[id]})));
+ ws.addEventListener('open',()=>ws.send(JSON.stringify({t:'hello',id,protocol:140,ticket:room.tickets[id],startAck:1})));
  ws.addEventListener('message',event=>{
-  try{messages.push(JSON.parse(event.data));if(messages.length>240)messages.shift()}catch{}
+  try{const m=JSON.parse(event.data);messages.push(m);if(m.t==='start'&&ws.readyState===1)ws.send(JSON.stringify({t:'startAck'}));if(messages.length>240)messages.shift()}catch{}
  });
  return {id,ws,messages,send:m=>ws.readyState===1&&ws.send(JSON.stringify(m))};
 };

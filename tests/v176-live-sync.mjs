@@ -10,8 +10,8 @@ const resp=await fetch(base+'/arena/create',{method:'POST',headers:{'content-typ
 const peers=[],timers=[];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function connect(id,seq=0){const ws=new WebSocket(room.ws),p={ws,id,seq,started:false,snaps:[],times:[],sizes:[],closed:false};peers.push(p);
-ws.addEventListener('open',()=>ws.send(JSON.stringify({t:'hello',id,protocol:140,ticket:room.tickets[id]})));
-ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t==='start')p.started=true;if(m.t==='s'){p.snaps.push(m);p.times.push(Date.now());p.sizes.push(Buffer.byteLength(e.data))}});
+ws.addEventListener('open',()=>ws.send(JSON.stringify({t:'hello',id,protocol:140,ticket:room.tickets[id],startAck:1})));
+ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t==='start'){p.started=true;if(ws.readyState===1)ws.send(JSON.stringify({t:'startAck'}))}if(m.t==='s'){p.snaps.push(m);p.times.push(Date.now());p.sizes.push(Buffer.byteLength(e.data))}});
 ws.addEventListener('close',()=>p.closed=true);return p}
 async function until(fn,label,limit=18000){const start=Date.now();while(Date.now()-start<limit){if(fn())return;await sleep(70)}throw Error(label+' '+JSON.stringify(peers.map(p=>[p.id,p.started,p.snaps.length,p.closed])))}
 function move(p,i){timers.push(setInterval(()=>{if(p.ws.readyState===1)p.ws.send(JSON.stringify({t:'i',seq:++p.seq,ax:i%2?50:-50,ay:i%3?15:-15,attack:1}))},50))}
