@@ -96,8 +96,8 @@ function refresh(){
     const runs=savedRuns();if(!runs.length)return;
     let ix=0;
     if(runs.length>1){
-     const options=runs.map((r,i)=>(i+1)+'. Talas '+r.wave+' · '+r.match.slice(0,8)).join('\\n');
-     const value=window.prompt('Izaberi multiplayer partiju:\\n'+options,'1');
+     const options=runs.map((r,i)=>(i+1)+'. Talas '+r.wave+' · '+r.match.slice(0,8)).join('\n');
+     const value=window.prompt('Izaberi multiplayer partiju:\n'+options,'1');
      if(value===null)return;ix=Number(value)-1;
      if(!Number.isInteger(ix)||ix<0||ix>=runs.length)return;
     }
@@ -123,7 +123,7 @@ let pendingLink=null;
 function checkLink(){
  if(pendingLink||!uid()||!cloud()?.online||game()?.busy)return;
  const value=new URLSearchParams(location.search).get('mpInvite')||'';
- const match=/^([a-f0-9]{24})\\.([a-f0-9]{36})$/.exec(value);
+ const match=/^([a-f0-9]{24})\.([a-f0-9]{36})$/.exec(value);
  if(!match)return;
  pendingLink=value;
  const url=new URL(location.href);url.searchParams.delete('mpInvite');
