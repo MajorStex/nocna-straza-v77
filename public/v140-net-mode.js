@@ -3152,14 +3152,21 @@ async function startHost(){
   N.phase='error';status('NOVA ZONA NIJE SPREMNA: '+arenaRosterLabel(N.errorCode).slice(0,70)+' · POKUŠAJ PONOVO');return false;
  }
 }
-// V262: a detected version mismatch is terminal for this connection.
+// V262 (3A): refuse a mismatched Arena connection, but keep the existing
+// Classic lobby / Voice room alive. Stay in the shared Village until next run.
 function ns262VersionMismatch(){
  stop(false);
- const b=B();b.leaveLobby?.();
- const menu=document.getElementById('ns50MenuPlay');if(menu)menu.open=true;
+ const b=B(),inLobby=b.NET?.phase==='lobby'&&!!b.NET?.role;
+ if(inLobby){
+  const entered=window.NS109_VILLAGE?.open?.();
+  if(entered){
+   const hint=document.getElementById('ns109Hint');
+   if(hint)hint.textContent='Različite verzije igre · ostaješ u Village-u do sledeće kompatibilne partije.';
+  }
+ }
  const notice=document.getElementById('ns262VersionNotice');
- if(notice){notice.classList.remove('hidden');notice.textContent='Nekompatibilna multiplayer verzija. Ažuriraj igru i pokreni novu partiju.';}
- b.toast?.('Nekompatibilna MP verzija — vraćen si u glavni meni.');
+ if(notice){notice.classList.remove('hidden');notice.textContent='Verzije nisu kompatibilne. Čekaš sledeću partiju u Village-u.';}
+ b.toast?.('Različite verzije · sačekaj sledeću partiju u Village-u.');
  return false;
 }
 function acceptOffer(d){
