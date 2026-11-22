@@ -10036,8 +10036,8 @@ function applyCaveVisuals(){return !!(progress.cave?.active||G.caveMode);}
   }
   if(picker?.classList?.toggle)picker.classList.toggle('hidden',!(runs.length>1||runs.length===1&&!getSave()&&!classicBackup));
  }
- window.addEventListener('ns263-solo-saved',()=>updateResumeButton());
- window.addEventListener('pageshow',()=>updateResumeButton());
+ window.addEventListener?.('ns263-solo-saved',()=>updateResumeButton());
+ window.addEventListener?.('pageshow',()=>updateResumeButton());
  function resumeNewVersion(){if(NET.role||NET.phase!=='idle')return false;
   const ok=window.NS140_ARENA?.resumeSolo?.()===true;
   if(ok){$x('home')?.classList?.add?.('hidden');$x('preRunPanel')?.classList?.add?.('hidden');}
