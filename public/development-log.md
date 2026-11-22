@@ -33,11 +33,11 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 
 <!-- HISTORY -->
 
-### V262 — 22.11.2026 (odluke 1A, 2B, 3B)
+### V262 — 22.11.2026 (odluke 1A, 2B, 3A)
 - 1A: Classic SOLO nastavlja početak nedovršenog talasa i ne zadržava oružje/XP stečeno nakon početnog checkpoint-a. Globalne cave/achievement nagrade koriste zasebne postojeće claim ID-jeve; ne dirati bez dodatne provere.
 - 2B: svaka nezavršena SOLO partija čuva se pod sopstvenim account-bound ključem `nsx_v262_run_<profile>_<runNonce>`, zasebno u browseru/WebView i kroz postojeći Firebase sync. Izbor u PLAY meniju pojavljuje se kada postoji više sačuvanih partija. Dugme osvežavanja cloud-a bezbedno ponovo učitava sačuvane partije kada si u meniju. Stari V259 snapshot se migrira u nezavisni ključ, bez gubitka prethodne partije; završetak briše samo završeni run.
 - U toku CLOUD prijave postojeći arhivski ključ sa drugog telefona ne sme da obriše neuploadovanu lokalnu partiju istog naloga, i obrnuto. Optimističke Firestore transakcije štite ključ po run nonce-u. Sedmodnevna provera valjanosti postojećeg Continue Run formata ostaje.
-- 3B: New Zone multiplayer ponuda sadrži učitani release; klijent na neusaglašenu ponudu, poznati protocol/versionMismatch odgovor ili WS close 4409 prijavljuje grešku i izlazi u glavni meni. Stari server ne proverava svaki release, jer V260 serverski PR #12 još nije LIVE. Klijentska provera na ponudi nije potpuna zaštita od svih nekompatibilnih verzija; aktivna partija ne menja JS usred meča.
+- 3A (konačna odluka korisnika, zamenjuje raniju 3B): New Zone ponuda nosi učitani release; na neusaglašenu ponudu, protocol/versionMismatch odgovor ili WS close 4409 igrač izlazi samo iz Arena veze, ZADRŽAVA postojeći multiplayer lobby, i ostaje u Village-u da sačeka sledeću kompatibilnu partiju. Ne menja JS usred meča. Stari relay još ne proverava svaki release: puna server-side zaštita zahteva zasebni PR #12 i dokazanu objavu.
 - Testovi i Cloudflare LIVE se potvrđuju zasebno; Android WebView učitava web update bez novog APK paketa.
 
 ### V261 — 22.11.2026 (POVRATAK OFFLINE CLOUD PARTIJE)
