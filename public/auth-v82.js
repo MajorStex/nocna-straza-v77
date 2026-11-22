@@ -468,7 +468,7 @@ async function begin(){
   ]);
   sdk={...authModule,...firestoreModule};
   const app=appModule.initializeApp(CONFIG);auth=sdk.getAuth(app);db=sdk.getFirestore(app);
-  sdk.onAuthStateChanged(auth,u=>{void loadSession(u)},e=>{setMessage(errorText(e),'error');setVisible(true)});
+  sdk.onAuthStateChanged(auth,u=>{void loadSession(u).finally(()=>window.dispatchEvent(new Event('ns82-account-ready')))},e=>{setMessage(errorText(e),'error');setVisible(true)});
  }catch(err){setMessage(tr('Firebase SDK unavailable. Check the connection and configuration.','Firebase nije dostupan. Proveri vezu i konfiguraciju.'),'error');setVisible(true)}
 }
 if(ROOT)void begin();
