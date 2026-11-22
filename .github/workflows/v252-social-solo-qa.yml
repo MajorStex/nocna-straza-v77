@@ -1,4 +1,4 @@
-name: V254 loot comparison and recorded hero voice regression
+name: V255 smart pursuit, V254 hero voice and loot regressions
 on:
   push:
     branches: [main]
@@ -10,6 +10,7 @@ on:
       - 'tests/v252-friend-online-solo-invite.test.cjs'
       - 'tests/v253-android-live-refresh.test.cjs'
       - 'tests/v254-weapon-hero-voice.test.cjs'
+      - 'tests/v255-smart-pursuit.test.cjs'
       - '.github/workflows/v252-social-solo-qa.yml'
   workflow_dispatch:
 permissions:
@@ -31,6 +32,8 @@ jobs:
         run: node tests/v253-android-live-refresh.test.cjs
       - name: V254 nearby weapon comparison and hero voice scenarios
         run: node tests/v254-weapon-hero-voice.test.cjs
+      - name: V255 single-player smart pursuit / no-spawn regression
+        run: node tests/v255-smart-pursuit.test.cjs
       - name: Current release, portable handoff and older voice/swipe regression
         run: |
           node tests/current-deployment.test.cjs

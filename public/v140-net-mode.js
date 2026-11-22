@@ -32,6 +32,7 @@ function createArenaCrowdSteering(world,move){
  const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),BLOCK=128,collisionCells=new Map(),flows=new Map(),graphs=new Map(),pending=new Map(),goalMemo=new Map(),targets=new Map();
  let obstacleRef=null,budgetTick=-1,budget=2,builds=0,lastWork=0;
+ const pursuit=new Map(); // V255: 6 bounded per-player states, authoritative in MP.
  const cx=i=>(i%COLS+.5)*CELL,cy=i=>(Math.floor(i/COLS)+.5)*CELL;
  const grid=(x,y)=>clamp(Math.floor(y/CELL),0,ROWS-1)*COLS+clamp(Math.floor(x/CELL),0,COLS-1);
  function indexObstacles(){
@@ -149,8 +150,41 @@ function createArenaCrowdSteering(world,move){
   }
   return [cx(next)-m.x,cy(next)-m.y,1];
  }
- function step(mobs,players,tick){
+ // V255: Evasive-pursuit detector, sampled once each second, never per render frame.
+ // Existing enemies ONLY: no hidden spawns, extra XP, or new network packets.
+ const pursuitMob=m=>m.hp>0&&!m.labFrozen&&!m.cageGuard&&!m.expSleeping&&
+  ['goblin','crawler','skeleton','brute'].includes(m.kind);
+ const pursuitPlayer=p=>p&&p.online!==false&&!p.knocked&&!p.finalDead&&
+  !p.paused&&!p.background&&p.hp>0&&/^p[1-6]$/.test(p.id);
+ function updatePursuit(mobs,players,tick){
+  if(tick%30!==0)return;
+  for(const id of pursuit.keys())if(!pursuitPlayer(players.get(id)))pursuit.delete(id);
+  for(const p of players.values()){
+   if(!pursuitPlayer(p))continue;
+   let nearest=Infinity,closeCount=0;
+   for(const m of mobs){
+    if(!pursuitMob(m))continue;
+    const d2=(p.x-m.x)**2+(p.y-m.y)**2;
+    if(d2>850**2)continue;
+    closeCount++;
+    if(d2<nearest)nearest=d2;
+   }
+   nearest=Math.sqrt(nearest);
+   const old=pursuit.get(p.id);
+   if(!old){pursuit.set(p.id,{x:p.x,y:p.y,nearest,seconds:0,vx:0,vy:0});continue}
+   const dx=p.x-old.x,dy=p.y-old.y,moved=Math.hypot(dx,dy);
+   // Melee contact, a shrinking gap or standing still ends escalation.
+   // Casting spells is valid combat and never directly triggers a penalty.
+   const evading=closeCount>=4&&nearest>120&&nearest<730&&moved>52&&
+    nearest>=old.nearest-22;
+   old.seconds=evading?Math.min(15,old.seconds+1):Math.max(0,old.seconds-2);
+   old.vx=moved>40?dx/moved:0;old.vy=moved>40?dy/moved:0;
+   old.x=p.x;old.y=p.y;old.nearest=nearest;
+  }
+ }
+ function step(mobs,players,tick,options){
   ensure();if(budgetTick!==tick){budgetTick=tick;budget=2;goalMemo.clear();workFields()}
+  if(options?.pursuit===true)updatePursuit(mobs,players,tick);else if(pursuit.size)pursuit.clear();
   const buckets=new Map(),pressure=new Map();for(const m of mobs)if(m.hp>0){const key=Math.floor(m.x/48)+','+Math.floor(m.y/48);if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(m)}
   for(const m of mobs){
    if(m.hp<=0||m.labFrozen)continue;
@@ -166,7 +200,27 @@ function createArenaCrowdSteering(world,move){
    if(!target){m.vx=m.vy=0;continue}
    pressure.set(target.id,(pressure.get(target.id)||0)+1);
    const r=m.bodyRadius||world.r||14,range=Math.hypot(target.x-m.x,target.y-m.y),a=m.id*2.399963229728653,slot=range<145&&m.kind!=='troll'?28:0;
-   const gx=clamp(target.x+Math.cos(a)*slot,r,world.w-r),gy=clamp(target.y+Math.sin(a)*slot,r,world.h-r);
+   let gx=clamp(target.x+Math.cos(a)*slot,r,world.w-r),gy=clamp(target.y+Math.sin(a)*slot,r,world.h-r);
+   const state=options?.pursuit===true?pursuit.get(target.id):null,role=m.id%10;
+   const tactical=!!state&&state.seconds>=5&&pursuitMob(m)&&role>=7&&range>155&&range<1550&&
+    (state.vx!==0||state.vy!==0);
+   if(tactical){
+    // 70% direct, 20% flank and 10% intercept; deterministic IDs, no random teleports.
+    const forward=role===9&&state.seconds>=10?110:35;
+    const side=role===9?52:state.seconds>=10?105:78;
+    const factor=clamp((range-145)/235,0,1),sign=m.id%2?1:-1;
+    gx=clamp(target.x+(state.vx*forward-state.vy*side*sign)*factor,r,world.w-r);
+    gy=clamp(target.y+(state.vy*forward+state.vx*side*sign)*factor,r,world.h-r);
+   }
+   // A mild off-distance catch-up for a single interceptor. Near any player,
+   // all actors immediately return to their native speed before attacking.
+   m.pursuitBoost=1;
+   if(tactical&&role===9&&state.seconds>=10&&range>950){
+    let nearestPlayer=range;
+    for(const other of players.values())if(pursuitPlayer(other))
+     nearestPlayer=Math.min(nearestPlayer,Math.hypot(other.x-m.x,other.y-m.y));
+    m.pursuitBoost=1+.20*clamp((nearestPlayer-950)/350,0,1);
+   }
    let [dx,dy,route]=pathDirection(m,target,gx,gy,r),mag=Math.hypot(dx,dy);
    if(m.kind==='troll'&&range<=66&&clearPath(m.x,m.y,target.x,target.y,3)){m.vx=m.vy=0;continue}
    if(mag<.5){m.vx=m.vy=0;continue}dx/=mag;dy/=mag;
@@ -187,12 +241,12 @@ function createArenaCrowdSteering(world,move){
    if(m.hp<=0||m.labFrozen||!m.targetId||m.wormHold)continue;
    const p=players.get(m.targetId);if(!p?.online||p.knocked||p.hp<=0)continue;
    const d=Math.hypot(m.vx||0,m.vy||0);if(d<.001)continue;
-   const stride=(m.moveSpeed||(m.kind==='troll'?98:49+(m.id%5)*3.25))/world.speed;
+   const stride=(m.moveSpeed||(m.kind==='troll'?98:49+(m.id%5)*3.25))*(m.pursuitBoost||1)/world.speed;
    const x=m.x,y=m.y;move(m,m.vx/d*stride,m.vy/d*stride,1/30);
    if(Math.hypot(m.x-x,m.y-y)<.15){m.vx=m.vy=0}
   }
  }
- return {step,advance,field,nearestOpen,walkable,clearPath,refreshObstacles(){indexObstacles()},get cachedFields(){return flows.size},get fieldBuilds(){return builds},get lastFieldWork(){return lastWork},get pendingFields(){return pending.size},clear(){indexObstacles()}};
+ return {step,advance,field,nearestOpen,walkable,clearPath,refreshObstacles(){indexObstacles()},get cachedFields(){return flows.size},get fieldBuilds(){return builds},get lastFieldWork(){return lastWork},get pendingFields(){return pending.size},get pursuitDebug(){return [...pursuit].map(([id,s])=>({id,seconds:s.seconds}))},clear(){pursuit.clear();indexObstacles()}};
 }
 
 const N={phase:'idle',ws:null,match:'',id:'',world:{w:4200,h:4200,r:14,speed:156,obstacles:[]},
@@ -2620,7 +2674,7 @@ function stepSolo(dt){
    const goblins=N.soloMobs.filter(m=>!m.cageGuard||m.guardActive);
    const locked=goblins.filter(m=>m.labFrozen).map(m=>[m,m.x,m.y]);
    const siege=!LAB.enabled&&!N.expedition?.id?arenaDefenseGroups(N.rule,goblins,N.soloTick):null;
-   if(N.soloTick%2===0){N.soloCrowd.step(siege?siege.normal:goblins,N.players,N.soloTick);if(siege)N.soloCrowd.step(siege.raid,siege.targets,N.soloTick)}
+   if(N.soloTick%2===0){N.soloCrowd.step(siege?siege.normal:goblins,N.players,N.soloTick,{pursuit:!LAB.enabled&&!N.expedition?.id&&N.rule?.mode==='normal'&&!N.explore?.invalid});if(siege)N.soloCrowd.step(siege.raid,siege.targets,N.soloTick)}
     const acid=stepArenaWorms(N.soloMobs,N.players,N.world,N.soloTick,N.soloWave,N.acidShots||[],N.acidSeq||0,(p,d)=>{if(LAB.godMode||N.soloTick<=N.soloInvul)return;p.hp=Math.max(0,p.hp-arenaIncoming(p,d));N.hurtUntil=performance.now()+290;N.soloInvul=N.soloTick+28;A()?.play('hurt')});if(acid.seq>(N.acidSeq||0)&&acid.shots.some(s=>s.id>(N.acidSeq||0)&&(s.x-me.x)**2+(s.y-me.y)**2<550**2))B().arenaWormSound?.();N.acidShots=acid.shots;N.acidSeq=acid.seq;
    stepArenaHeavy(N.soloMobs,N.players,N.world,N.soloTick,N.soloWave,(p,d)=>{if(LAB.godMode||N.soloTick<=N.soloInvul)return;p.hp=Math.max(0,p.hp-arenaIncoming(p,d));N.hurtUntil=performance.now()+290;N.soloInvul=N.soloTick+28;A()?.play('hurt')});
    N.soloCrowd.advance(siege?siege.normal:goblins,N.players);if(siege)N.soloCrowd.advance(siege.raid,siege.targets);
