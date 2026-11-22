@@ -1,0 +1,22 @@
+name: V265 SOLO Open Multiplayer QA
+on:
+  push:
+    branches:
+      - feature/v265-saved-mp-client
+    paths:
+      - 'public/index.html'
+      - 'public/v140-net-mode.js'
+      - 'tests/v265-solo-open-mp.test.cjs'
+      - '.github/workflows/v265-solo-open-mp.yml'
+  workflow_dispatch:
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check public/v140-net-mode.js
+      - run: node tests/v265-solo-open-mp.test.cjs
