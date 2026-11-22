@@ -1,0 +1,41 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const html=fs.readFileSync('public/index.html','utf8');
+const src=fs.readFileSync('public/v140-net-mode.js','utf8');
+new vm.Script(src);
+for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi))if(!/\bsrc=/.test(m[1]))new vm.Script(m[2]);
+const version=Number(html.match(/name="ns-release" content="(\d+)"/)?.[1]);
+assert.equal(version,254,'release and gameplay assets must agree');
+assert(html.includes('v140-net-mode.js?v=254&amp;release=254'),'cache bust of new Arena build');
+assert(html.includes("const VOICE_EVENTS=['preview','attack','start'"),'recordable attack event');
+assert(html.includes('<option value="attack">Napad / borbeni poklič</option>'),'editor exposes attack recording');
+assert(html.includes('hero-v254:'),'voices must use hero-scoped keys');
+assert(html.includes('ns254-voice-legacy-migrated'),'V253 old clips migrated once, not deleted');
+assert(html.includes('void loadVoiceClips();return true}'),'switching hero loads its own bank');
+assert(src.includes('b.disabled=!!d&&!arenaLootTakeable(d)'),'inspection never bypasses pickup authority');
+assert(src.includes('ns251Up')&&src.includes('ns251Down'),'comparison preserves green and red');
+function extract(name){
+ const p=src.indexOf('function '+name+'(');assert(p>=0,'missing '+name);
+ const e=src.indexOf('\n}\n',p);assert(e>p,'missing function ending for '+name);
+ return src.slice(p,e+2);
+}
+const player={id:'p1',x:0,y:0,activeWeapon:'sword',hp:100,maxHp:100,kills:0,level:1,attackTick:-100};
+const N={solo:true,me:player,weaponDrops:[{id:1,x:190,y:0,weapon:'glaive'}],phase:'running',soloWave:1,match:'test'};
+const preview=new Function('N','LAB_PAUSE','el','return ('+extract('nearArenaLoot')+')')(N,{paused:false},()=>({hidden:true}));
+const canTake=new Function('N','return ('+src.match(/function arenaLootTakeable\(d\)\{[^\n]+\}/)[0]+')')(N);
+assert.equal(preview().weapon,'glaive','preview appears at 190 world units');
+assert.equal(canTake(preview()),false,'pickup still blocked outside 135 world units');
+player.x=100;assert.equal(canTake(preview()),true,'pickup permitted inside 135 world units');
+let clock=10000,cues=[];
+const makePulse=new Function('N','B','performance',
+ 'let arenaHeroVoiceState=null;const arenaHeroVoiceTimes=new Map();'+extract('arenaHeroVoicePulse')+';return arenaHeroVoicePulse;');
+const pulse=makePulse(N,()=>({voiceLine:(cue,forced,local)=>cues.push([cue,forced,local])}),{now:()=>clock});
+pulse();assert.equal(cues.at(-1)[0],'start');
+clock+=9000;N.soloWave++;pulse();assert.equal(cues.at(-1)[0],'wave');
+clock+=9000;player.hp=30;pulse();assert.equal(cues.at(-1)[0],'lowHp');
+clock+=9000;player.hp=22;pulse();assert.equal(cues.at(-1)[0],'hurt');
+clock+=9000;player.attackTick=70;pulse();assert.equal(cues.at(-1)[0],'attack');
+clock+=9000;player.kills++;pulse();assert.equal(cues.at(-1)[0],'kill');
+clock+=9000;player.hp=0;pulse();assert.equal(cues.at(-1)[0],'dead');
+assert(cues.every(c=>c[1]&&c[2]),'local recorded clips are not sent to other clients');
+console.log('PASS V254 weapon range, pickup safety, account hero voice and seven audio cues',cues.length);
