@@ -1,7 +1,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const html=fs.readFileSync('public/index.html','utf8'),src=fs.readFileSync('public/v140-net-mode.js','utf8');
 const section=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+1);assert(i>=0&&j>i);return s.slice(i,j)};
-const reward=section(html,'function earnMPReward(','function awardMP('),bridge=section(html,'let ns206SoloSession=null,ns233MpSession=null;','window.__NS110_BRIDGE=');
+const reward=section(html,'function earnMPReward(','function awardMP('),honorReward=section(html,'function calculateRunReward(','function settleRun('),bridge=section(html,'let ns206SoloSession=null,ns233MpSession=null;','window.__NS110_BRIDGE=');
 const env={account:'a',hero:'hero1',uid:'u',active:true,role:'',saved:0,dirty:0};
 const tracks=new Map(),wallet={coins:0,earned:0,runs:0};
 const window={NS140_ARENA:{get active(){return env.active}},NS82_CLOUD:{get user(){return env.uid},markDirty(){env.dirty++}}};
@@ -9,7 +9,9 @@ const getHeroTrack=id=>{if(!tracks.has(id))tracks.set(id,{xp:0,branches:{health:
 const heroLevelStats=id=>{let xp=getHeroTrack(id).xp,level=1;while(level<100){const need=34+level*23+level*level*3;if(xp<need)return {level,inside:xp,need};xp-=need;level++}return {level,inside:0,need:0}};
 const heroFreePoints=id=>heroLevelStats(id).level-1-Object.values(getHeroTrack(id).branches).reduce((a,b)=>a+b,0);
 const api=new Function('env','window','getHeroTrack','heroLevelStats','heroFreePoints','mpProgress',
- 'let activeHeroProfile=env.hero;const getActiveAccount=()=>({id:env.account}),NET={get role(){return env.role}},heroStyle={name:"Hero"};const saveMP=()=>env.saved++;const levelHeroAfterRun=(n,id)=>getHeroTrack(id).xp+=Math.min(70,Math.floor(n));\n'+reward+'\n'+bridge+'\nreturn {start(){activeHeroProfile=env.hero;return ns206SoloBegin()},finish(t,run){activeHeroProfile=env.hero;return ns206SoloFinish(t,run)},cancel:ns206SoloCancel,talent:ns206SoloTalent,earnMPReward};')(env,window,getHeroTrack,heroLevelStats,heroFreePoints,wallet);
+ 'let activeHeroProfile=env.hero;const getActiveAccount=()=>({id:env.account}),NET={get role(){return env.role}},heroStyle={name:"Hero"};const saveMP=()=>env.saved++;const levelHeroAfterRun=(n,id)=>getHeroTrack(id).xp+=Math.min(70,Math.floor(n));\n'+
+ 'const clamp=(v,low,high)=>Math.min(high,Math.max(low,v)),persistMeta=()=>{},updateUpgradeHints=()=>{};\n'+
+ 'const meta={runs:0,totalKills:0,totalSeconds:0,bestWave:0,bestLevel:0,bestKills:0,bestSeconds:0,bestScore:0,points:0,totalEarned:0,history:[],ranks:{heart:0,blade:0,stride:0,mana:0,arcana:0}};\n'+reward+'\n'+honorReward+'\n'+bridge+'\nreturn {start(){activeHeroProfile=env.hero;return ns206SoloBegin()},finish(t,run){activeHeroProfile=env.hero;return ns206SoloFinish(t,run)},cancel:ns206SoloCancel,talent:ns206SoloTalent,earnMPReward};')(env,window,getHeroTrack,heroLevelStats,heroFreePoints,wallet);
 const run=(kills,seconds,wave=1,blocked=false,reason='dead')=>({kills,seconds,wave,blocked,reason,mode:'normal'});
 let checks=0;const ck=(v,m)=>{checks++;assert(v,m)};
 for(let n=0;n<100;n++){ck(api.finish(api.start(),run(0,0)).heroXp===0,'quick deaths');ck(api.finish(api.start(),run(100,59)).coins===0,'time gate');ck(api.finish(api.start(),run(9,600)).coins===0,'kill gate')}
@@ -24,7 +26,7 @@ getHeroTrack('hero1').branches={health:2,damage:3,speed:4};t=api.start();let p={
 for(let k=10;k<200;k++)ck(api.earnMPReward(k+1,300,4)>=api.earnMPReward(k,300,4),'monotone kills');
 const resultCode=section(src,'function arenaSoloResultStats(','function showSoloResults(');
 const N={solo:true,phase:'running',me:{hp:0,kills:18,level:2,xpCollected:16},soloWave:1,resultActiveTicks:2250,resultBosses:0,explore:{chests:1},rule:{mode:'normal'},keys:new Set(['w']),stick:{},soloResultToken:{}};
-let displays=0,settlements=0;const resultAPI=new Function('N','LAB','B','syncArenaAccount','closeArenaMenu','A','status','showSoloResults','window','console','arenaRuleMode',resultCode+'\nreturn {finishSoloRun,arenaSoloResultStats}')(N,{enabled:false},()=>({arenaSoloFinish(){settlements++;return {heroXp:15}}}),()=>{},()=>{},()=>({stop(){}}),()=>{},()=>{displays++},{},console,v=>v||'normal');
+let displays=0,settlements=0;const resultAPI=new Function('N','LAB','B','syncArenaAccount','closeArenaMenu','A','status','showSoloResults','window','console','arenaRuleMode','const ns263DeleteFinishedSolo=()=>{};\n'+resultCode+'\nreturn {finishSoloRun,arenaSoloResultStats}')(N,{enabled:false},()=>({arenaSoloFinish(){settlements++;return {heroXp:15}}}),()=>{},()=>{},()=>({stop(){}}),()=>{},()=>{displays++},{},console,v=>v||'normal');
 ck(resultAPI.finishSoloRun('dead'),'death terminal');ck(N.phase==='solo_ended'&&N.keys.size===0&&displays===1,'results and stop input');ck(!resultAPI.finishSoloRun('dead')&&settlements===1,'only once');ck(N.soloResult.stats.seconds===75&&N.soloResult.stats.kills===18,'stats from current run');
 for(const reason of ['defeat','victory']){N.phase='running';N.soloResult=null;ck(resultAPI.finishSoloRun(reason)&&N.soloResult.stats.reason===reason,'terminal '+reason)}
 ck(src.includes("finishSoloRun('defeat')")&&src.includes("finishSoloRun(N.me.hp<=0?'dead':'victory')"),'wired death and victories');ck(src.includes('N.soloRewardBlocked=true;')&&src.includes('N.resultActiveTicks=(N.resultActiveTicks||0)+1'),'sticky lab exclusion and active ticks');
