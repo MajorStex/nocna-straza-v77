@@ -202,7 +202,7 @@ function createArenaCrowdSteering(world,move){
    const r=m.bodyRadius||world.r||14,range=Math.hypot(target.x-m.x,target.y-m.y),a=m.id*2.399963229728653,slot=range<145&&m.kind!=='troll'?28:0;
    let gx=clamp(target.x+Math.cos(a)*slot,r,world.w-r),gy=clamp(target.y+Math.sin(a)*slot,r,world.h-r);
    const state=options?.pursuit===true?pursuit.get(target.id):null,role=m.id%10;
-   const tactical=!!state&&state.seconds>=5&&pursuitMob(m)&&role>=7&&range>155&&range<950&&
+   const tactical=!!state&&state.seconds>=5&&pursuitMob(m)&&role>=7&&range>155&&range<1550&&
     (state.vx!==0||state.vy!==0);
    if(tactical){
     // 70% direct, 20% flank and 10% intercept; deterministic IDs, no random teleports.
