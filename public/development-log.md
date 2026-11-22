@@ -1,5 +1,5 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 257 -->
+<!-- current-release: 258 -->
 <!-- reviewed: 2026-11-22 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
 
@@ -32,6 +32,13 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+
+### V258 — 22.11.2026 (bezbedno ažuriranje između talasa, SOLO)
+- SOLO normalni Classic survival može da preuzme kompatibilnu V258+ HTML/JS verziju na kraju bezbednog talasa, bez gubitka talasa, HP/XP, oružja, ubistava ili otvorenih sanduka, koristeći postojeći NSX.autoSave / NSX.resume mehanizam.
+- `ns-wave-resume-schema=1` mora biti isti u novom i učitanom HTML-u: drugačije verzije ili specijalni modovi ostaju na V257 modelu: čekanje čistog glavnog menija. Posebne borbe, bossovi, Temple/pećina, aktivni meniji, urednik i talasi sa previše aktivnih neprijatelja ne prekidaju se.
+- Nakon snimanja na granici talasa igrač ostaje na istom talasu (npr. 39), novi HTML se učitava sa jednokratnim `wave_resume` tokenom, a ista partija se vraća iz sopstvene lokalne sačuvane partije. Updater čuva Android WebView parametar, sprečava ponovljene / istekle tokene i beskonačne reload petlje; ako se učitavanje prekine, postojeće dugme NASTAVI PARTIJU ostaje rezerva.
+- Multiplayer: ne menja se autoritativni protokol niti se jedan igrač restartuje unutar partije. Svi ostaju na tekućoj verziji do zajedničkog povratka u meni; sinhronizovani MP hot-migrate zahteva zaseban serverski checkpoint i kontrolu verzija svih klijenata.
+- Produženo čuvanje SOLO statistike za oružje/bossove, delove opreme i otvorene sanduke, kroz postojeći NSX format; automatske provere moraju da prođu pre Cloudflare live. Android instalacioni paket nije menjan.
 
 ### V257 — 22.11.2026 (Web + Android WebView bez prekida partije)
 - Jedinstvena provera HTML `ns-release` (samo početak HTML-a, no-store, najviše jednom na 120 sekundi dok je stranica vidljiva) sada važi i za browser i za postojeći Android WebView APK sa `android_app=1`.
