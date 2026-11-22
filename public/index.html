@@ -115,9 +115,20 @@
    inside the roster, including avatar/labels, friend or kick controls. */
 #coopPanel #lobbyArea #lobbyRoster{
  max-height:none!important;overflow:visible!important;min-height:0;
+ width:100%;max-width:100%;min-width:0;box-sizing:border-box;
  touch-action:pan-y;overscroll-behavior-y:auto;
  -webkit-overflow-scrolling:touch;
 }
+/* V256: prevent friend/kick buttons from spilling beyond the phone's viewport.
+   Keep the roster in the same scrolling modal; every control remains tappable. */
+#coopPanel #lobbyArea{min-width:0;max-width:100%;box-sizing:border-box}
+#coopPanel #lobbyRoster .lobbyPlayer{
+ width:100%;max-width:100%;min-width:0;box-sizing:border-box;flex-wrap:wrap;
+}
+#coopPanel #lobbyRoster .lobbyPerson{min-width:0;overflow-wrap:anywhere}
+#coopPanel #lobbyRoster .ns74-lobby-friend,
+#coopPanel #lobbyRoster .ns106KickBtn{max-width:100%;box-sizing:border-box}
+
 #coopPanel #lobbyRoster .lobbyPlayer,
 #coopPanel #lobbyRoster .lobbyPerson,
 #coopPanel #lobbyRoster .lobbyPerson *,
