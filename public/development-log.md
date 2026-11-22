@@ -1,11 +1,11 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 252 -->
+<!-- current-release: 253 -->
 <!-- reviewed: 2026-11-22 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
 
 ## BRZI PRESEK — prvo pročitaj ovo
 - Projekat: Noćna Straža / Night Watch, HTML/JavaScript mobilni browser, landscape i desktop. Glavni stalni URL: https://nocna-straza-v77.stefanstevic1996.workers.dev/
-- Razvoj: V252 (GitHub): prijatelj-online notifikacija 5,2 sekunde i poziv jednim klikom; kada Nova zona solo već traje, online čekaonica se otvara bez zaustavljanja lokalne borbe, a prijatelji ulaze tek u narednu rundu. V251 ključ, oružja i pećina ostaju. Cloudflare LIVE V252 tek proveriti.
+- Razvoj: V253 (GitHub): APK WebView sada proverava najnoviju web verziju pri povratku u aplikaciju ili glavni meni i sam učitava nov HTML samo kada nema aktivnog SOLO/MP meča, čekaonice, logovanja ili otvorenog editora. Oznaka verzije u glavnom meniju, pauzi i multiplayer lobbyju usklađena je na V253. Android APK verzija (1.1) je odvojena od web igre; ova ispravka ne menja već instalirani Android paket. V252 prijatelji/pozivi i V251 ključ/oružje/pećina ostaju. Cloudflare V253 objava proverava se posebno.
 - Prioritet: zadržati izgled i gameplay klasičnog moda; Nova zona je izdvojeni SOLO/MP mod. Cilj 60 FPS, stabilna sinhronizacija, 0 EUR mesečno. NEMA dinamičkog menjanja grafike, efekata, rezolucije likova. Engleski default + srpski u meniju.
 - Pristup: Nova zona planirano opšti nivo 7; privremeno otvoreno od nivoa 0. MP 2–6, Ready svih, host-independent server, reconnect istog slota, PC tastatura + mobilni joystick.
 - Sada se radi: odvajanje browser background statusa od timske pauze i provera glasanja.
@@ -32,6 +32,12 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+### V253 — 22.11.2026 (Android WebView automatska web verzija; GitHub)
+- Problem: postojeći `rs.nocnastraza.live` Android APK 1.1 sa odvojene grane `feature/android-live-shell-v1` posle gašenja/otvaranja ume da vrati sačuvani WebView (onCreate restoreState) ili zadrži pozadinski stari HTML. Apk 1.1 `versionName` ne treba poistovećivati sa V253 oznakom HTML igre. Same izmene HTML na glavnoj grani neće izgraditi nov Android APK.
+- Dodat `public/v253-android-live-refresh.js`, aktivan samo u WebView (`?android_app=1`). Na povratak aplikacije, otvaranje stranice i u retkim vremenskim intervalima proverava početak glavne stranice sa cache:no-store, stream čita najviše 16KB i izvlači server `ns-release`, bez promene URL domena.
+- Kada primeti veći web `ns-release`, ne prekida partiju. Čeka da se završe SOLO/MP, hostovanje, Village/čekaonica, kreiranje i logovanje. Tek u čistom glavnom meniju radi jedno bezbedno `location.replace` sa novim `launch` i potvrdom verzije. Zato jedan jedini stari Android APK može nastaviti da otvara nove web verzije bez uzastopne instalacije.
+- Oznake V253 usaglašene u glavnom meniju, multiplayer lobbyju, pauzi i ključnim URL cache parametrima za mrežni modul, Village i glas. Android manifest, package name `rs.nocnastraza.live`, portrait ekran, ikonica i potpis ostaju bez izmene. Android debug APK ranije izgrađen na posebnoj grani 21/22.11.2026; nismo kreirali novi APK niti potvrdili nadogradnju postojećeg debug potpisa.
+- `tests/v253-android-live-refresh.test.cjs`: izolovano proverava cache, aktivni duel, login modal, gost/host, buduće osvežavanje samo u meniju i pozadinski režim. Ne svedoči o stvarnom WebView onResume na korisnikovom uređaju. Potrebna je hladna ponovna pokretanja APK jednom da se učita sam updater; zatim će dalje web verzije pratiti automatski.
 ### V252 — 22.11.2026 (KOD GitHub; TEST/LIVE odvojeno)
 - Prijatelj online: globalna notifikacija sa imenom i POZOVI, 5,2 s; prikaz ispod mape i HUD-a čak tokom borbe. Debounce po prijatelju 120 s i duplikati poziva 15 s, red najviše 3. Dvotonski proceduralni zvuk poštuje SFX podešavanje, već otključan audio i skrivenu karticu.
 - Existing NS96 invites šalje pozive preko potvrđenog prijateljstva. Primaoc čuje signal, uz postojeći panel Prihvati/Odbij. Domaćin može poslati poziv i tokom Classic multiplayer partije.
