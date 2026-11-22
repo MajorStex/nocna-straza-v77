@@ -23,7 +23,11 @@ assert(soloCheckpoint.includes('localStorage.setItem(key,raw)'),'checkpoint writ
 assert.match(soloCheckpoint,/if\(!N\.solo\|\|N\.phase!=='running'/,'MP must not write SOLO checkpoint');
 const preciseCheckpoint=client.match(/\/\/ BEGIN V264 PRECISE NEW ZONE SOLO RESUME[\s\S]*?\/\/ END V264 PRECISE NEW ZONE SOLO RESUME/)?.[0]||'';
 assert(preciseCheckpoint.includes('localStorage.setItem(key,raw)'),'precise SOLO write isolated');
-const clientWithoutSoloCheckpoint=client.replace(soloCheckpoint,'').replace(preciseCheckpoint,'');
+const persistentMpClient=client.match(/\/\/ BEGIN V265 AUTHENTICATED PERSISTENT MULTIPLAYER CLIENT[\s\S]*?\/\/ END V265 AUTHENTICATED PERSISTENT MULTIPLAYER CLIENT/)?.[0]||'';
+assert(persistentMpClient.includes('localStorage.setItem(key,JSON.stringify(runs))'),
+ 'MP local writes must only store the run pointer (never server state or XP)');
+assert(!/saveCheckpoint|awardMP\(/.test(persistentMpClient),'client must not grant MP rewards');
+const clientWithoutSoloCheckpoint=client.replace(soloCheckpoint,'').replace(preciseCheckpoint,'').replace(persistentMpClient,'');
 assert.doesNotMatch(clientWithoutSoloCheckpoint,/sendSnapshot|ns132SendMotion|performAttack|coopXP|awardMP|localStorage\.setItem/,
  'arena client cannot accidentally use legacy combat/netcode or award saved XP');
 assert.match(client,/N\.pending=N\.pending\.filter\(e=>e\.seq>ack\)/,'ACK-based input reconciliation');
