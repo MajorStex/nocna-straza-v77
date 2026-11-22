@@ -4,7 +4,7 @@ const html=fs.readFileSync('public/index.html','utf8');
 const auth=fs.readFileSync('public/auth-v82.js','utf8');
 const arena=fs.readFileSync('public/v140-net-mode.js','utf8');
 assert.match(html,/<meta name="ns-release" content="260"/);
-assert.match(html,/function autoSave\(\)\{[\s\S]*?const stable=\[old,backup\]\.find\(d=>validContinue\(d\)&&d\._waveStart===true/);
+assert.match(html,/function autoSave\(\)\{[\s\S]*?const stable=\[old,backupBefore\]\.find\(d=>validContinue\(d\)&&d\._waveStart===true/);
 assert.match(html,/cage95:NS95_CAGE\.save\(\),runNonce,_waveStart:true\}/);
 assert.match(html,/NSX\.start\(opts\);NS95_CAGE\.reset\(\)/);
 assert.match(html,/voiceLine\('preview',true\);if\(!NET\.role&&G\.runType==='default'&&!opts\.restoreFromSave\)NSX\.autoSave\(\)/);
