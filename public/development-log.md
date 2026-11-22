@@ -1,5 +1,5 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 261 -->
+<!-- current-release: 262 -->
 <!-- reviewed: 2026-11-22 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
 
@@ -32,6 +32,13 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+
+### V262 — 22.11.2026 (odluke 1A, 2B, 3B)
+- 1A: Classic SOLO nastavlja početak nedovršenog talasa i ne zadržava oružje/XP stečeno nakon početnog checkpoint-a. Globalne cave/achievement nagrade koriste zasebne postojeće claim ID-jeve; ne dirati bez dodatne provere.
+- 2B: svaka nezavršena SOLO partija čuva se pod sopstvenim account-bound ključem `nsx_v262_run_<profile>_<runNonce>`, zasebno u browseru/WebView i kroz postojeći Firebase sync. Izbor u PLAY meniju pojavljuje se kada postoji više sačuvanih partija. Dugme osvežavanja cloud-a bezbedno ponovo učitava sačuvane partije kada si u meniju. Stari V259 snapshot se migrira u nezavisni ključ, bez gubitka prethodne partije; završetak briše samo završeni run.
+- U toku CLOUD prijave postojeći arhivski ključ sa drugog telefona ne sme da obriše neuploadovanu lokalnu partiju istog naloga, i obrnuto. Optimističke Firestore transakcije štite ključ po run nonce-u. Sedmodnevna provera valjanosti postojećeg Continue Run formata ostaje.
+- 3B: New Zone multiplayer ponuda sadrži učitani release; klijent na neusaglašenu ponudu, poznati protocol/versionMismatch odgovor ili WS close 4409 prijavljuje grešku i izlazi u glavni meni. Stari server ne proverava svaki release, jer V260 serverski PR #12 još nije LIVE. Klijentska provera na ponudi nije potpuna zaštita od svih nekompatibilnih verzija; aktivna partija ne menja JS usred meča.
+- Testovi i Cloudflare LIVE se potvrđuju zasebno; Android WebView učitava web update bez novog APK paketa.
 
 ### V261 — 22.11.2026 (POVRATAK OFFLINE CLOUD PARTIJE)
 - Lokalni vlasnik save-a se čuva u ključu `ns82_local_run_owner_uid`, isključivo na uređaju (ključ izuzet iz cloud sinhronizacije). I nakon gašenja aplikacije i gubitka sessionStorage, isti prijavljeni Firebase UID sme da sačuva noviji lokalni checkpoint bez odbacivanja zbog starijeg clouda. Prelazak na drugi UID nikad ne preuzima taj lokalni napredak bez potvrde; odjava briše vlasnika.
