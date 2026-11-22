@@ -1,0 +1,24 @@
+name: V260 isolated safety gates (no production deployment)
+on:
+  push:
+    branches:
+      - feature/v260-wave-cloud-mp-version
+  workflow_dispatch:
+jobs:
+  solo-cloud-mp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Existing Continue Run compatibility
+        run: node tests/v259-new-version-continue.test.cjs
+      - name: Wave update compatibility
+        run: node tests/v258-safe-wave-update.test.cjs
+      - name: V260 immutable checkpoint, cloud conflict and pinned session
+        run: node tests/v260-wave-cloud-session.test.cjs
+      - name: Release HTML syntax and static regression
+        run: node tests/current-deployment.test.cjs
+      - name: Project handoff consistency
+        run: node tests/v199-development-log.test.cjs
