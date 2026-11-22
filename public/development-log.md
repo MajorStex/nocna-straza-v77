@@ -1,5 +1,5 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 262 -->
+<!-- current-release: 263 -->
 <!-- reviewed: 2026-11-22 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
 
@@ -32,6 +32,13 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+
+### V263 — 22.11.2026 (NOVA ZONA: POSEBAN SOLO CONTINUE RUN)
+- Ispravka: dugme `CONTINUE RUN · NOVA ZONA` više ne učitava V259 Classic backup. Čita zaseban `ns140_v263_solo_<profileId>` checkpoint Nove zone. Obično `CONTINUE RUN` i izbor Classic snimaka ostaju potpuno nezavisni, čak i kad se nakon Nove zone igra Classic.
+- Nova zona čuva talas, statistiku heroja, level/XP, poziciju, oružja/magije, istraživanje, škrinje, dropove i stanje zadataka na početku prvog i svakog novog talasa. Nedovršeni talas se vraća na njegov početak, bez dupliranja dobitaka iz nedovršene borbe. Web/APK WebView koriste isti odvojeni lokalni ključ; cloud transakciona zaštita uključuje novi ključ.
+- Kada se SOLO Nova zona konačno završi (pobeda/poraz), uklanja se samo snimak tog run-a. Multiplayer ne koristi SOLO backup. Partije Nove zone koje su igrane pre V263 nisu bile trajno čuvane i ne mogu se retroaktivno rekonstruisati.
+- TEST: `tests/v263-new-zone-solo-resume.test.cjs`; LIVE i CI se potvrđuju zasebno. Nema namernih izmena vizuelnog kvaliteta, AI ni Classic gameplay-a.
+
 
 ### V262 — 22.11.2026 (odluke 1A, 2B, 3A)
 - 1A: Classic SOLO nastavlja početak nedovršenog talasa i ne zadržava oružje/XP stečeno nakon početnog checkpoint-a. Globalne cave/achievement nagrade koriste zasebne postojeće claim ID-jeve; ne dirati bez dodatne provere.
