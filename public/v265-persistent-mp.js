@@ -49,7 +49,7 @@ async function api(method,match,extra={}){
 }
 function notice(message){window.__NS110_BRIDGE?.toast?.(message);window.NS252_NOTICE?.show?.(message);}
 async function resume(match){
- if(!read(match)||game()?.busy)return false;
+ if(!read(match)||(game()?.busy&&game()?.mpPhase!=='error'))return false;
  try{
   const result=await api('resume',match);
   const old=read(match);
@@ -57,12 +57,12 @@ async function resume(match){
   if(result.finalDead||result.downed)notice('Tvoj lik je oboren ili mrtav. Ostali mogu nastaviti partiju.');
   return game()?.connectSaved?.(match,result.seat,result.ticket)===true;
  }catch(e){
-  if(e.status===410)finish(match);
+  if(e.status===403||e.status===410||e.message==='run_not_started')finish(match);
   notice('Nije moguće nastaviti MP: '+String(e.message||e).slice(0,70));return false;
  }
 }
 async function accept(match,invite){
- if(!MATCH.test(match)||!INVITE.test(invite)||game()?.busy)return false;
+ if(!MATCH.test(match)||!INVITE.test(invite)||(game()?.busy&&game()?.mpPhase!=='error'))return false;
  try{
   const result=await api('accept',match,{invite});
   if(!/^p[1-6]$/.test(result.seat)||typeof result.ticket!=='string')throw Error('Nevažeće novo mesto');
