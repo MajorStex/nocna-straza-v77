@@ -1,5 +1,5 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 258 -->
+<!-- current-release: 259 -->
 <!-- reviewed: 2026-11-22 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
 
@@ -32,6 +32,13 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+
+### V259 — 22.11.2026 (NOVI CONTINUE RUN, web i APK)
+- U glavnom PLAY meniju dugme `↻ CONTINUE RUN · NOVA VERZIJA · TALAS N` nalazi se direktno ispod postojećeg `▶ CONTINUE RUN`. Dugme se pokazuje samo ako u lokalnom skladištu tog naloga postoji kompatibilna SOLO partija, stara najviše sedam dana.
+- Ne menja se autoritativni multiplayer. Verzijski označen SOLO backup je zaseban lokalni slot po aktivnom nalogu (`nsx_v259_new_release_continue_<account>`), uz postojeći `nsx_v43_continue`. Isti nonce/talas/oprema/XP/ključevi i postojeći NSX.restore mehanizam. Nepoznati ili nekompatibilni backup ne vraća se automatski.
+- Prva automatska kopija posle 5 sekundi, potom na 20 sekundi, na svakom sledećem talasu i pri `visibilitychange(hidden)`/`pagehide`. Odmah po uspešnom `CONTINUE RUN` ponovo se snima stanje, tako da slučajno zatvaranje odmah nakon vraćanja ne obriše napredak.
+- U novoj verziji stari normalni SOLO zapis postaje dostupan i preko novog dugmeta (migracioni fallback). Kada partija zaista završi, oba lokalna zapisa se brišu; nova, odvojena SOLO partija ne može da reaktivira prethodnu. MP ili promena naloga ne mogu da učitaju SOLO backup.
+- Čuva se u okviru iste browser/WebView instalacije, bez obećanja automatskog prenosa između telefona, pregledača i odvojenih APK podataka. Novi Android instalacioni paket nije potreban za ovaj HTML/JS sistem. Live objava i mobilni QA zahtevaju zasebnu potvrdu.
 
 ### V258 — 22.11.2026 (bezbedno ažuriranje između talasa, SOLO)
 - SOLO normalni Classic survival može da preuzme kompatibilnu V258+ HTML/JS verziju na kraju bezbednog talasa, bez gubitka talasa, HP/XP, oružja, ubistava ili otvorenih sanduka, koristeći postojeći NSX.autoSave / NSX.resume mehanizam.

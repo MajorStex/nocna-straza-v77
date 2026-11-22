@@ -121,6 +121,8 @@ jobs:
         run: node tests/v253-android-live-refresh.test.cjs
       - name: V258 compatible SOLO wave checkpoint and Android/WebView resume QA
         run: node tests/v258-safe-wave-update.test.cjs
+      - name: V259 new-version Continue Run backup and app-close recovery
+        run: node tests/v259-new-version-continue.test.cjs
       - name: Install browser test dependency
         run: npm install --no-save --no-package-lock playwright-core@1.58.2
       - name: V166 static responsive lobby width
