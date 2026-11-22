@@ -258,13 +258,15 @@ async function bootstrapCloud(user){
    const changedDevice=applyCloud(saved);
    rememberRunOwner(user.uid);
    cloudReady=true;snapshotSaved=currentSave();
-   if(localAhead){markDirty();await flush(true)}
+   let localAheadSynced=true;
+   if(localAhead){markDirty();localAheadSynced=await flush(true)}
    if(changedDevice){
     sessionUid=user.uid;window.sessionStorage.setItem('ns82_verified_uid',user.uid);
     if(reloadOnceFor(user.uid,remoteSignature))return;
     // Reapply the remote save but do not create another reload loop.
    }
-   status(tr('Cloud progress loaded ✓','Cloud napredak učitan ✓'),'ok');
+   if(localAheadSynced&&!runConflicts.size)status(tr('Cloud progress loaded ✓','Cloud napredak učitan ✓'),'ok');
+   else status(tr('Newer local run is not yet confirmed in cloud.','Novija lokalna partija još nije potvrđeno sačuvana u cloudu.'),'pending');
   }
   snapshotSaved=currentSave();sessionUid=user.uid;rememberRunOwner(user.uid);
   window.sessionStorage.setItem('ns82_verified_uid',user.uid);
