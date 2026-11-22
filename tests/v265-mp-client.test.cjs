@@ -32,6 +32,8 @@ assert.match(client,/old\?\.active===false/,'late packets cannot resurrect compl
 assert.doesNotMatch(client,/localStorage\.setItem\([^\n]*(?:authToken|ticket)/,'no account tokens or room tickets persisted');
 assert.match(client,/ns265MpCall\('resume'/,'resume obtains server-revalidated ticket');
 assert.match(client,/ns265MpCall\('accept'/,'invitation revalidated by server');
+assert.match(client,/const link=new URL\(location\.href\);link\.search='';link\.hash='';/,
+ 'invite URL must preserve the exact deployed game subpath and drop stale query/hash');
 assert.doesNotMatch(client,/revivesUsed\s*=|\.xp\s*\+=|N\.soloMobs\s*=/,
  'MP helper must not modify authoritative health, kills, XP or mobs');
 assert.match(arena,/savedSolo:ns263SavedSolo,resumeSolo:ns263ResumeSolo/,
