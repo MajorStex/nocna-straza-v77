@@ -1,7 +1,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const html=fs.readFileSync('public/index.html','utf8'),src=fs.readFileSync('public/v140-net-mode.js','utf8');
 const section=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+1);assert(i>=0&&j>i);return s.slice(i,j)};
-const reward=section(html,'function earnMPReward(','function awardMP('),bridge=section(html,'let ns206SoloSession=null;','window.__NS110_BRIDGE=');
+const reward=section(html,'function earnMPReward(','function awardMP('),bridge=section(html,'let ns206SoloSession=null,ns233MpSession=null;','window.__NS110_BRIDGE=');
 const env={account:'a',hero:'hero1',uid:'u',active:true,role:'',saved:0,dirty:0};
 const tracks=new Map(),wallet={coins:0,earned:0,runs:0};
 const window={NS140_ARENA:{get active(){return env.active}},NS82_CLOUD:{get user(){return env.uid},markDirty(){env.dirty++}}};

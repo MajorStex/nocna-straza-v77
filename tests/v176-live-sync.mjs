@@ -15,7 +15,8 @@ ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t==='start'){p
 ws.addEventListener('close',()=>p.closed=true);return p}
 async function until(fn,label,limit=18000){const start=Date.now();while(Date.now()-start<limit){if(fn())return;await sleep(70)}throw Error(label+' '+JSON.stringify(peers.map(p=>[p.id,p.started,p.snaps.length,p.closed])))}
 function move(p,i){timers.push(setInterval(()=>{if(p.ws.readyState===1)p.ws.send(JSON.stringify({t:'i',seq:++p.seq,ax:i%2?50:-50,ay:i%3?15:-15,attack:1}))},50))}
-const world=s=>JSON.stringify({players:s.players,mobs:s.mobs,drops:s.drops,chests:s.chests,wave:s.wave,choice:s.choice});
+// The modern server serializes one shared world; crystals and spell status are seat-local.
+const world=s=>JSON.stringify({players:s.players,mobs:s.mobs,chests:s.chests,wave:s.wave,choice:s.choice});
 try{
 for(const id of seats)connect(id);const initial=peers.slice();
 await until(()=>initial.every(p=>p.started&&p.snaps.some(s=>s.players.length===6&&(h.arenaRelease>=211?(s.waveTotal>=12&&s.mobs.length>=4&&s.mobs.length<=38):(s.totalMobs===60&&s.mobs.length===60)))),'6 seats + authoritative horde');
