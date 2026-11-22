@@ -1,0 +1,26 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const auth=fs.readFileSync('public/auth-v82.js','utf8');
+const html=fs.readFileSync('public/index.html','utf8');
+assert.match(html,/name="ns-release" content="261"/);
+assert.match(html,/auth-v82\.js\?v=92&amp;release=261/);
+const scope=auth.slice(auth.indexOf('function localRunOwner()'),auth.indexOf('function readSessionJSON('));
+const local=new Map(),env={localStorage:{getItem:k=>local.get(k)||null,setItem:(k,v)=>local.set(k,v),removeItem:k=>local.delete(k)},RUN_OWNER:'ns82_local_run_owner_uid',sessionUid:''};
+vm.createContext(env);vm.runInContext(scope,env);
+assert.equal(env.localRunOwner(),'');
+assert.equal(env.sameRunOwner('account-one'),false);
+env.rememberRunOwner('account-one');
+assert.equal(env.localRunOwner(),'account-one');
+env.sessionUid=''; // new Android process, no sessionStorage
+assert.equal(env.sameRunOwner('account-one'),true);
+assert.equal(env.sameRunOwner('account-two'),false);
+assert.match(auth,/if\(sameRunOwner\(user\.uid\)\)for\(const \[k,v\] of local\)/);
+assert.match(auth,/formerOwner&&formerOwner!==user\.uid/);
+assert.match(auth,/gameReset\(\);try\{localStorage\.removeItem\(LOCK\);localStorage\.removeItem\(RUN_OWNER\)/);
+assert.match(auth,/runConflicts\.add\(w\.key\)/);
+assert.match(auth,/runConflicts\.delete\(w\.key\)/);
+assert.match(auth,/if\(runConflicts\.size\)status\(/);
+assert.match(auth,/return !cloudConflict&&!runConflicts\.size/);
+assert.match(auth,/currentUser&&!cloudReady&&!bootstrap/);
+assert.match(auth,/void bootstrapCloud\(currentUser\)/);
+console.log('V261 CLOUD SAFETY PASS: persistent account owner, cloud conflict state, automatic reconnect');

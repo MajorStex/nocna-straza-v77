@@ -1,5 +1,5 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 260 -->
+<!-- current-release: 261 -->
 <!-- reviewed: 2026-11-22 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
 
@@ -32,6 +32,11 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+
+### V261 — 22.11.2026 (POVRATAK OFFLINE CLOUD PARTIJE)
+- Lokalni vlasnik save-a se čuva u ključu `ns82_local_run_owner_uid`, isključivo na uređaju (ključ izuzet iz cloud sinhronizacije). I nakon gašenja aplikacije i gubitka sessionStorage, isti prijavljeni Firebase UID sme da sačuva noviji lokalni checkpoint bez odbacivanja zbog starijeg clouda. Prelazak na drugi UID nikad ne preuzima taj lokalni napredak bez potvrde; odjava briše vlasnika.
+- Kada se internet vrati ili se aplikacija vrati u prvi plan posle neuspelog clouda, sinhronizacija pokušava ponovni bootstrap sa servera. Konfliktne transakcije ostaju vidljive kao nerešen lokalni save: ne sme da se prikaže `Saved to cloud` bez potvrde.
+- Normalni SOLO i Firebase napredak su obuhvaćeni; nema menjanja trenutno aktivnog multiplayer protokola. V260 server-pinned reconnect je i dalje odvojen u PR #12 i nije LIVE. V261 radi u postojećem Android WebView-u bez novog APK-a.
 
 ### V260 — 22.11.2026 (TALAS A / CLOUD A / MULTIPLAYER A)
 - SOLO Classic pri početku talasa čuva nepromenljiv checkpoint sa talasom, životima, inventarom, napretkom i već isplaćenim nagradama. Gašenje usred talasa vraća početak istog talasa; periodično čuvanje ne prepisuje početni checkpoint. Potvrđeni prethodni talasi ne mogu se ponovo odigrati radi novih nagrada. Ne menjati posebne boss, cave ili editor režime bez dodatnog testiranja.
