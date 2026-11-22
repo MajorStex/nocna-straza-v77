@@ -19,7 +19,7 @@ for(const text of ['ns265AttachMpMenu()','ns265RefreshSavedMpMenu()','ns265Resum
 assert.match(auth,/async arenaToken\(\)/,'Firebase token exposed via dedicated cloud API');
 assert.match(auth,/currentUser\.emailVerified/,'verified sign-in required before persistent MP');
 assert.match(auth,/currentUser\.getIdToken\(\)/,'short-lived signed Firebase ID token forwarded');
-assert.match(arena,/N\.ws===ws\|\|ws\.readyState!==1/,'stale async auth handshakes never send data');
+assert.match(arena,/N\.ws!==ws\|\|ws\.readyState!==1/,'stale async auth handshakes never send data');
 const start=arena.indexOf('// BEGIN V265 AUTHENTICATED PERSISTENT MULTIPLAYER CLIENT');
 const end=arena.indexOf('// END V265 AUTHENTICATED PERSISTENT MULTIPLAYER CLIENT',start);
 assert(start>0&&end>start);
