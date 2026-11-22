@@ -4,6 +4,8 @@
 if(window.NS140_ARENA)return;
 // V164 temporary public testing: New Zone solo and co-op are open from account level 0.
 const NS140_TEMP_UNLOCK_LEVEL=0;
+// V256: read the *loaded* HTML release, not a hard-coded script/build number.
+const NS140_RELEASE=document.querySelector('meta[name="ns-release"]')?.content||((/\bv(\d+)\b/i.exec(document.title)||[])[1]||'?');
 const B=()=>window.__NS110_BRIDGE||{},A=()=>window.NS152_AUDIO||null,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // BEGIN V189 SPELL MECHANICS
 // V189 shared Nova Zone spell mechanics (classic NS93 values, zero permanent rewards).
@@ -1269,7 +1271,7 @@ function ui(){
  '#ns140Root #ns159Voice,body:has(#ns140Root:not([hidden])) #ns159Voice{display:none!important}'+
  '#ns228Spectate{position:absolute;z-index:7;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(290px,58vw);padding:7px;background:#17352fee;border:1px solid #91ac96;border-radius:10px;text-align:center;color:#f5e3ba;font:700 12px system-ui}#ns228Spectate[hidden]{display:none!important}#ns228Spectate div{display:flex;gap:4px;margin-top:5px}#ns228Spectate button{flex:1;min-height:38px;padding:4px;background:#29453e;color:#fff0cb;border:1px solid #87a596;border-radius:7px;font-weight:700;touch-action:manipulation}'+
  '#ns140Root:has(#ns158Menu:not([hidden])) #ns159Voice{visibility:hidden}#ns140Root:has(#ns152Choice:not([hidden])) #ns158MenuBtn,#ns140Root:has(#ns192MapPanel:not([hidden])) #ns158MenuBtn{visibility:hidden}'+
- '@media(max-width:780px){#ns140Bar{flex-wrap:nowrap;min-height:47px;padding:5px 8px}#ns140Status{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}#ns140Stats{max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ns152Music,#ns152Sound,#ns157Pause,#ns140Close{display:none}}'+
+ '@media(max-width:780px){#ns140Bar{flex-wrap:nowrap;min-height:47px;padding:5px 8px}#ns140Status{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}#ns140Stats{max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0}#ns152Music,#ns152Sound,#ns157Pause,#ns140Close{display:none}}'+
  '#ns140Pad.active{display:block}'+
  '#ns140Knob{position:absolute;left:27px;top:27px;width:54px;height:54px;border:2px solid #c3e2d1b8;background:radial-gradient(circle at 34% 27%,#c1e4cfb5,#547c77bd);border-radius:50%;box-shadow:0 4px 11px #081c1a9a;will-change:transform}'+
  '';
@@ -3934,10 +3936,10 @@ function frame(now){
  if(now-(N.statsAt||0)>=320){
   N.statsAt=now;
   const stats=el('ns140Stats');stats.title=N.solo?
-   ('FPS '+N.fps+' | SOLO · GOBLINI '+N.soloMobs.filter(m=>m.hp>0).length+' | VIDLJIVO '+N.visibleMobs+' | NIVO '+(N.me?.level||1)+' · EXP '+Math.floor(N.me?.xp||0)+ '/'+(N.me?.xpNeed||160)):
-   ('FPS '+N.fps+' | '+Math.round(N.ping)+'ms | GOBLINI '+N.mpMobs.length+'/'+N.hordeTotal+
+   ('VERZIJA V'+NS140_RELEASE+' | FPS '+N.fps+' | SOLO · GOBLINI '+N.soloMobs.filter(m=>m.hp>0).length+' | VIDLJIVO '+N.visibleMobs+' | NIVO '+(N.me?.level||1)+' · EXP '+Math.floor(N.me?.xp||0)+ '/'+(N.me?.xpNeed||160)):
+   ('VERZIJA V'+NS140_RELEASE+' | FPS '+N.fps+' | '+Math.round(N.ping)+'ms | GOBLINI '+N.mpMobs.length+'/'+N.hordeTotal+
     ' | VIDLJIVO '+N.visibleMobs+(LAB_SERVER_BUILD>=168?' | NIVO '+(N.me?.level||1)+' · EXP '+Math.floor(N.me?.xp||0):'')+' | CPU '+N.serverMs+'ms'+(netHealth==='ok'?'':netHealth==='unstable'?' | NESTABILNA VEZA':' | SINHRONIZACIJA…'));
-   const compact='FPS '+N.fps+(N.solo?'':' · '+Math.round(N.ping)+'ms'+(netHealth==='ok'?'':' !'));if(stats.textContent!==compact)stats.textContent=compact;
+   const compact='V'+NS140_RELEASE+' · FPS '+N.fps+(N.solo?'':' · '+Math.round(N.ping)+'ms'+(netHealth==='ok'?'':' !'));if(stats.textContent!==compact)stats.textContent=compact;
  }
  renderCostSum+=performance.now()-frameStart;renderCostCount++;
 }
