@@ -1,5 +1,5 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 256 -->
+<!-- current-release: 257 -->
 <!-- reviewed: 2026-11-22 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
 
@@ -32,6 +32,14 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+
+### V257 — 22.11.2026 (Web + Android WebView bez prekida partije)
+- Jedinstvena provera HTML `ns-release` (samo početak HTML-a, no-store, najviše jednom na 120 sekundi dok je stranica vidljiva) sada važi i za browser i za postojeći Android WebView APK sa `android_app=1`.
+- Tokom talasa, solo i multiplayer borbe, Village, lobbyja, pozivnice i menija preko igre nema prisilnog reload-a niti preuzimanja drugog JS engine-a; aktivni HUD pokazuje stvarno učitani build. Novi release se beleži kao pending uz kratku nenametljivu poruku.
+- Tek kada je prikazan čist glavni meni, mrežna faza je idle i nema otvorenih modalnih panela/borbe, radi se jedna sveža navigacija sa `launch` i `web_release_hint`. Čuva Android flag; browser ne dobija lažni Android flag.
+- Ako WebView/cache posle navigacije i dalje posluži stariji HTML, nema beskonačne petlje reloadera; sledeća zaista novija verzija se može ponovo proveriti.
+- Ne menja Android APK binarni `versionName`, instalaciju, kolizije, spawn, multiplayer protokol niti rezultate talasa; novi native APK potreban je jedino za promene u Android omotaču.
+- Provera V253 proširena na automatsko ažuriranje u browseru, zabranu hot swap-a, menu handoff i cache guard. Cloudflare/živi link zahteva zasebnu potvrdu.
 
 ### V256 — 22.11.2026 (GitHub; LIVE posebno proveriti)
 - Gornji HUD Nove zone u SOLO/MP prikazuje `V256 · FPS <broj>`; verzija dolazi iz trenutno učitane HTML `ns-release` oznake, a ne iz hardkodiranog broja u JavaScriptu. Diagnostički tooltip prikazuje punu verziju.

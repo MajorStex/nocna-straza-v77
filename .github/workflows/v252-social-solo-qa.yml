@@ -13,6 +13,8 @@ on:
       - 'tests/v255-smart-pursuit.test.cjs'
       - 'tests/v256-hud-version-fps.test.cjs'
       - '.github/workflows/v252-social-solo-qa.yml'
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,7 +31,7 @@ jobs:
         run: node tests/v251-keys-weapons-cave.test.cjs
       - name: V252 global online invitations, audio safety and solo waitlist
         run: node tests/v252-friend-online-solo-invite.test.cjs
-      - name: V253 Android WebView safe auto-refresh and in-app release badge
+      - name: V257 browser and APK safe refresh only between active sessions
         run: node tests/v253-android-live-refresh.test.cjs
       - name: V254 nearby weapon comparison and hero voice scenarios
         run: node tests/v254-weapon-hero-voice.test.cjs
