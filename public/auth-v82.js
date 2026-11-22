@@ -229,7 +229,7 @@ async function bootstrapCloud(user){
   }
   const pending=getDirty(user.uid);
   // Local changes from a previously offline session win only for the same UID.
-  if(pending){known=saved;cloudReady=true;rememberRunOwner(user.uid);markDirty();status(tr('Restoring offline changes…','Čuvam izmene nastale bez interneta…'),'pending');return;}
+  if(pending){known=remoteSaved;cloudReady=true;rememberRunOwner(user.uid);markDirty();status(tr('Restoring offline changes…','Čuvam izmene nastale bez interneta…'),'pending');return;}
   if(items.empty){
    if((sessionUid&&sessionUid!==user.uid)||(formerOwner&&formerOwner!==user.uid)){
     backupLocal('before_account_switch');gameReset();known=new Map();cloudReady=true;rememberRunOwner(user.uid);
