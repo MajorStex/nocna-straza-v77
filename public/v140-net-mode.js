@@ -2695,10 +2695,18 @@ function arenaPushXp(drops,drop,cap){
 }
 // END V207 MAP XP
 
+// V265: match server XP balancing for stronger enemies and higher waves.
+function ns265SoloXpKillValue(kind,wave=1){
+ const base=kind==='dragon'?120:kind==='werewolfAlpha'?75:kind==='boss'?65:
+  kind==='rotfiend'?55:kind==='troll'?45:kind==='elephant'?14:
+  kind==='worm'?11:kind==='spider'||kind==='crawler'?10:7;
+ const w=Math.max(1,Math.min(999,Math.floor(Number(wave)||1)));
+ return Math.min(200,Math.round(base*(1+Math.min(1,(w-1)*.05))));
+}
 function spawnSoloXpCrystal(mob){
  if(!mob.exploreCounted&&['troll','rotfiend','boss','werewolfAlpha','dragon'].includes(mob.kind))N.resultBosses=(N.resultBosses||0)+1;
  arenaExploreKill(N.explore,N.me,mob,N.soloTick,LAB.enabled);expDrop(N.expedition,mob,LAB.enabled||N.explore?.invalid);
- const d={id:++N.dropSeq,x:mob.x,y:mob.y,value:mob.kind==='dragon'?120:['troll','rotfiend','boss','werewolfAlpha'].includes(mob.kind)?45:mob.kind==='elephant'?14:7,expires:N.soloTick+1800,readyAt:N.soloTick+12};
+ const d={id:++N.dropSeq,x:mob.x,y:mob.y,value:ns265SoloXpKillValue(mob.kind,N.soloWave),expires:N.soloTick+1800,readyAt:N.soloTick+12};
  arenaPushXp(N.soloDrops,d,XP_CAP);arenaMaybeWeaponDrop(N.weaponDrops,mob,N.soloWave,N.soloTick,d.id);
 }
 function addSoloRunXp(amount){
