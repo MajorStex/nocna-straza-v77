@@ -3152,9 +3152,10 @@ function ns265RememberMp(match,seat,wave=1,expiresAt=0){
  if(!key||!account||!/^p[1-6]$/.test(seat||''))return;
  const old=ns265MpRecord(match),now=Date.now(),level=Math.max(1,Math.floor(Number(wave)||1));
  if(old?.active===false)return; // Completed runs cannot be revived by stale callbacks.
- if(old&&old.wave===level&&now-old.savedAt<30000&&!expiresAt)return;
+ if(old&&old.wave===level&&now-old.savedAt<30000&&!expiresAt&&!old.expiresAt)return;
  const row={schema:265,account,match,seat,wave:Math.max(level,old?.wave||1),
-  expiresAt:Number(expiresAt)||old?.expiresAt||0,savedAt:now,active:true,runNonce:match};
+  // Once a frozen run is resumed, its old seven-day deadline no longer applies.
+  expiresAt:Math.max(0,Number(expiresAt)||0),savedAt:now,active:true,runNonce:match};
  try{
   localStorage.setItem(key,JSON.stringify(row));window.NS82_CLOUD?.markDirty?.();
   window.dispatchEvent(new Event('ns265-mp-runs'));
