@@ -46,7 +46,7 @@ console.log('V206 SOLO RESULTS PASS',checks,'checks');
  api.stepSoloXpCrystals();ck(N.me.xp===155,'no duplicate pickup');
  N.soloDrops=JSON.parse(JSON.stringify(gems));for(let n=32;n<=3000;n++)api.arenaPushXp(N.soloDrops,{id:n,value:7,expires:1800},160);
  ck(N.soloDrops.length===160&&N.soloDrops.filter(d=>d.mapXp).length===31,'bounded map gem retention');
- ck(src.includes("if(o.classic||o.kind==='tree'||o.kind==='rock'||o.kind==='expWall')continue;"),'do not double draw classic colliders');
+ ck(src.includes("if(o.classic||o.kind==='tree'||o.kind==='rock'||o.kind==='expWall'||"),'do not double draw classic colliders (including cave objects)');
  ck(src.includes("if(p.type==='crystal')continue;"),'no duplicate static crystal art');ck(src.includes('if(Math.min(w,h)<72)'),'small collider gets crate sprite');
  console.log('V207 SOLO MAP AND SCENERY PASS',checks,'cumulative checks');
 })();
