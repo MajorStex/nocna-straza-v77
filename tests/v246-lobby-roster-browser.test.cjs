@@ -55,6 +55,13 @@ const {chromium}=require('playwright-core');
       const css=targetKind==='avatar'?'#lobbyRoster .ns72AvatarFace':targetKind==='name'?'#lobbyRoster .lobbyPerson':targetKind==='friend'?'#lobbyRoster .ns74-lobby-friend':'#lobbyRoster .ns106KickBtn';
       const box=await page.locator(css).first().boundingBox();
       assert(box,'target exists: '+targetKind);
+      if(!(box.x>=-1&&box.x+box.width<=width+1)){
+       const layout=await page.evaluate(()=>{
+        const ids=['#coopPanel .lobbyBox','#lobbyArea','#lobbyRoster','#lobbyRoster .lobbyPlayer','#lobbyRoster .lobbyPerson'];
+        return ids.map(id=>{const e=document.querySelector(id),r=e?.getBoundingClientRect();return {id,x:r?.x,width:r?.width,right:r?.right,display:e?getComputedStyle(e).display:null,columns:e?getComputedStyle(e).gridTemplateColumns:null}});
+       });
+       console.error('V256 MOBILE ROSTER OVERFLOW',JSON.stringify({targetKind,width,box,layout}));
+      }
       assert(box.x>=-1&&box.x+box.width<=width+1,
        'roster control must remain inside viewport: '+targetKind+' '+JSON.stringify(box));
       const sc=page.locator('#coopPanel .lobbyBox');
