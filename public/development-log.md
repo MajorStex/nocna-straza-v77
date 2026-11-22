@@ -1,5 +1,5 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 259 -->
+<!-- current-release: 260 -->
 <!-- reviewed: 2026-11-22 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
 
@@ -32,6 +32,12 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+
+### V260 — 22.11.2026 (TALAS A / CLOUD A / MULTIPLAYER A)
+- SOLO Classic pri početku talasa čuva nepromenljiv checkpoint sa talasom, životima, inventarom, napretkom i već isplaćenim nagradama. Gašenje usred talasa vraća početak istog talasa; periodično čuvanje ne prepisuje početni checkpoint. Potvrđeni prethodni talasi ne mogu se ponovo odigrati radi novih nagrada. Ne menjati posebne boss, cave ili editor režime bez dodatnog testiranja.
+- Autentifikovani Firebase nalog sada sinhronizuje početak talasa odmah nakon checkpoint-a; Firestore server-read i runTransaction sprečavaju stariji telefon/browser da prepiše noviji cloud checkpoint. Gost ostaje samo lokalni korisnik; cloud zahteva prijavu na isti nalog i internet. Fizički cross-device test još nije potvrđen.
+- Multiplayer nastavlja po V257 bez hot-swap-a tokom aktivne partije. Stroga server-side provera kompatibilnosti pri reconnect-u je pripremljena u zasebnom relay PR #12, ali NIJE deo ovog bezbednog SOLO/cloud release-a i ne sme se smatrati LIVE dok backend ne bude provereno objavljen.
+- Status: GitHub razvoj, CI/Cloudflare i testovi fizičkih uređaja proveravaju se odvojeno.
 
 ### V259 — 22.11.2026 (NOVI CONTINUE RUN, web i APK)
 - U glavnom PLAY meniju dugme `↻ CONTINUE RUN · NOVA VERZIJA · TALAS N` nalazi se direktno ispod postojećeg `▶ CONTINUE RUN`. Dugme se pokazuje samo ako u lokalnom skladištu tog naloga postoji kompatibilna SOLO partija, stara najviše sedam dana.

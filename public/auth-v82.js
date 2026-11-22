@@ -54,6 +54,18 @@ function setBusy(b){authBusy=b;for(const btt of ROOT.querySelectorAll('button[da
 function isPlay(){return !!document.getElementById('gameCanvas')}
 function isSaveKey(key){return typeof key==='string'&&key.length>0&&key.length<=MAX_KEY&&KEYS.test(key)&&!EXCLUDE.test(key)}
 function currentSave(){const out=new Map();try{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(isSaveKey(key)){const value=localStorage.getItem(key);if(typeof value==='string')out.set(key,value);}}}catch{}return out}
+// V260 cloud conflict comparator. Completed waves beat stale same-run writes;
+// a different run is ordered by the time it was created/saved.
+function isRunSaveKey(k){return k==='nsx_v43_continue'||/^nsx_v259_new_release_continue_[a-zA-Z0-9_-]{1,80}$/.test(k)}
+function newerCloudRun(remoteRaw,localRaw){
+ let a,b;try{a=JSON.parse(remoteRaw);b=JSON.parse(localRaw)}catch{return false}
+ if(!a||!b||!Number.isFinite(a.savedAt)||!Number.isFinite(b.savedAt))return false;
+ if(a.account!==b.account)return true;
+ if(a.runNonce&&a.runNonce===b.runNonce){
+  return Number(a.wave)>Number(b.wave)||(Number(a.wave)===Number(b.wave)&&a.savedAt>b.savedAt);
+ }
+ return a.savedAt>b.savedAt;
+}
 function byteLength(str){return new TextEncoder().encode(str).length}
 function splitSave(value){
  const parts=[];
@@ -91,20 +103,40 @@ async function flush(force=false){
  if(!writes.length){needsSync=false;try{localStorage.removeItem(LOCK)}catch{};if(!skipped.length)status(tr('Saved to cloud ✓','Sačuvano u cloudu ✓'),'ok');return true}
  syncing=true;status(tr('Saving to cloud…','Čuvam u cloudu…'),'pending');
  try{
-  // Firestore batches: bounded to 25 docs (~3.5 MB) per commit.
-  for(let start=0;start<writes.length;start+=25){
+  // V260: single-document run snapshots use optimistic Firestore transactions.
+  // A stale phone cannot overwrite or delete a newer checkpoint on another phone.
+  let cloudConflict=false;
+  const protectedRows=writes.filter(w=>isRunSaveKey(w.key)&&w.total===1);
+  const regularRows=writes.filter(w=>!protectedRows.includes(w));
+  for(const w of protectedRows){
+   const ref=sdk.doc(db,'users',currentUser.uid,'saves',encodeURIComponent(w.key)+'~0');
+   const accepted=await sdk.runTransaction(db,async tx=>{
+    const server=await tx.get(ref),existing=server.exists()?server.data():null;
+    if(w.deleted){
+     // Tombstone only the exact version this device previously observed.
+     if(!existing||existing.deleted||known.get(w.key)!==existing.value)return false;
+    }else if(existing&&!existing.deleted&&newerCloudRun(existing.value,w.full))return false;
+    tx.set(ref,{key:w.key,value:w.value,deleted:w.deleted,part:0,total:1,schema:1,updatedAt:sdk.serverTimestamp()});
+    return true;
+   });
+   if(!accepted){cloudConflict=true;if(w.deleted)known.delete(w.key);else known.set(w.key,w.full);continue;}
+   if(w.deleted)known.delete(w.key);else known.set(w.key,w.full);
+  }
+  // Non-run preferences, achievements and split records retain existing batches.
+  for(let start=0;start<regularRows.length;start+=25){
    const batch=sdk.writeBatch(db);
-   for(const w of writes.slice(start,start+25)){
+   for(const w of regularRows.slice(start,start+25)){
     const ref=sdk.doc(db,'users',currentUser.uid,'saves',encodeURIComponent(w.key)+'~'+w.part);
     batch.set(ref,{key:w.key,value:w.value,deleted:w.deleted,part:w.part,total:w.total,schema:1,updatedAt:sdk.serverTimestamp()});
    }
    await batch.commit();
-   for(const w of writes.slice(start,start+25)){if(w.deleted)known.delete(w.key);else if(w.part===w.total-1)known.set(w.key,w.full)}
+   for(const w of regularRows.slice(start,start+25)){if(w.deleted)known.delete(w.key);else if(w.part===w.total-1)known.set(w.key,w.full)}
   }
+  if(cloudConflict)status(tr('Newer run is stored on another device. Your local copy is safe.','Na drugom uređaju postoji novija partija. Lokalna kopija je sačuvana.'),'pending');
   lastSync=Date.now();snapshotSaved=currentSave();needsSync=changed(snapshotSaved,known);
   if(!needsSync)try{localStorage.removeItem(LOCK)}catch{}
-  if(!skipped.length)status(tr('Saved to cloud ✓','Sačuvano u cloudu ✓'),'ok');
-  return true;
+  if(!skipped.length&&!cloudConflict)status(tr('Saved to cloud ✓','Sačuvano u cloudu ✓'),'ok');
+  return !cloudConflict;
  }catch(err){lastError=String(err.code||err.message||err);
   status(tr('Cloud sync failed. Local save is safe.','Cloud sinhronizacija nije uspela. Lokalni napredak je sačuvan.'),'error');
   return false;
@@ -163,7 +195,7 @@ async function bootstrapCloud(user){
  status(tr('Reading cloud saves…','Učitavam napredak iz clouda…'),'pending');
  try{
   const col=sdk.collection(db,'users',user.uid,'saves');
-  const items=await sdk.getDocs(sdk.query(col,sdk.where('key','>=','ns'),sdk.where('key','<','nt')));
+  const items=await sdk.getDocsFromServer(sdk.query(col,sdk.where('key','>=','ns'),sdk.where('key','<','nt')));
   if(currentUser?.uid!==user.uid)return;
   const groups=new Map();
   for(const p of items.docs){const v=p.data();if(!isSaveKey(v.key)||typeof v.value!=='string')continue;
@@ -180,7 +212,15 @@ async function bootstrapCloud(user){
    saved.set(k,Array.from({length:g.total},(_,i)=>g.parts.get(i)).join(''));
   }
   const remoteSignature=cloudSignature(saved);
-  const local=currentSave();
+  const local=currentSave(),remoteSaved=new Map(saved);
+  let localAhead=false;
+  // A same-UID phone may have finished a later wave while offline.
+  // Preserve its verified newer run; never import a different UID's local save.
+  if(sessionUid===user.uid)for(const [k,v] of local){
+   if(isRunSaveKey(k)&&remoteSaved.has(k)&&newerCloudRun(v,remoteSaved.get(k))){
+    saved.set(k,v);localAhead=true;
+   }
+  }
   const pending=getDirty(user.uid);
   // Local changes from a previously offline session win only for the same UID.
   if(pending){known=saved;cloudReady=true;markDirty();status(tr('Restoring offline changes…','Čuvam izmene nastale bez interneta…'),'pending');return;}
@@ -208,9 +248,10 @@ async function bootstrapCloud(user){
     }
    }else status(tr('Cloud account ready ✓','Cloud nalog spreman ✓'),'ok');
   }else{
-   known=saved;
+   known=remoteSaved;
    const changedDevice=applyCloud(saved);
    cloudReady=true;snapshotSaved=currentSave();
+   if(localAhead){markDirty();await flush(true)}
    if(changedDevice){
     sessionUid=user.uid;window.sessionStorage.setItem('ns82_verified_uid',user.uid);
     if(reloadOnceFor(user.uid,remoteSignature))return;

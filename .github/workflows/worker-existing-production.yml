@@ -123,6 +123,8 @@ jobs:
         run: node tests/v258-safe-wave-update.test.cjs
       - name: V259 new-version Continue Run backup and app-close recovery
         run: node tests/v259-new-version-continue.test.cjs
+      - name: V260 wave-start and Firebase cloud conflict protection
+        run: node tests/v260-wave-cloud-session.test.cjs
       - name: Install browser test dependency
         run: npm install --no-save --no-package-lock playwright-core@1.58.2
       - name: V166 static responsive lobby width
