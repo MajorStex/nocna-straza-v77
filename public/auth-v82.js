@@ -63,11 +63,19 @@ function currentSave(){const out=new Map();try{for(let i=0;i<localStorage.length
 // a different run is ordered by the time it was created/saved.
 function isRunArchiveKey(k){return /^nsx_v262_run_[a-zA-Z0-9_-]{1,90}$/.test(k)}
 function isNewZoneRunKey(k){return /^ns140_v263_solo_[a-zA-Z0-9_-]{1,40}$/.test(k)}
-function isRunSaveKey(k){return k==='nsx_v43_continue'||/^nsx_v259_new_release_continue_[a-zA-Z0-9_-]{1,80}$/.test(k)||isRunArchiveKey(k)||isNewZoneRunKey(k)}
+// V265: each multiplayer run has its own UID-owned cloud index document; never store a ticket.
+function isPersistentMpIndexKey(k){return /^ns265_mp_[a-f0-9]{24}$/.test(k)}
+function isRunSaveKey(k){return k==='nsx_v43_continue'||/^nsx_v259_new_release_continue_[a-zA-Z0-9_-]{1,80}$/.test(k)||isRunArchiveKey(k)||isNewZoneRunKey(k)||isPersistentMpIndexKey(k)}
 function newerCloudRun(remoteRaw,localRaw){
  let a,b;try{a=JSON.parse(remoteRaw);b=JSON.parse(localRaw)}catch{return false}
  if(!a||!b||!Number.isFinite(a.savedAt)||!Number.isFinite(b.savedAt))return false;
  if(a.account!==b.account)return true;
+ if(a.schema===265&&b.schema===265&&a.match===b.match){
+  // A terminal MP result cannot be resurrected by a stale second device.
+  if(a.active===false&&b.active!==false)return true;
+  if(a.active!==false&&b.active===false)return false;
+  return Number(a.wave)>Number(b.wave)||(Number(a.wave)===Number(b.wave)&&a.savedAt>b.savedAt);
+ }
  if(a.runNonce&&a.runNonce===b.runNonce){
   return Number(a.wave)>Number(b.wave)||(Number(a.wave)===Number(b.wave)&&a.savedAt>b.savedAt);
  }
@@ -225,7 +233,7 @@ async function bootstrapCloud(user){
   // A same-UID phone may have finished a later wave while offline.
   // Preserve its verified newer run; never import a different UID's local save.
   if(sameRunOwner(user.uid))for(const [k,v] of local){
-   if((isRunArchiveKey(k)||isNewZoneRunKey(k))&&!remoteSaved.has(k)){
+   if((isRunArchiveKey(k)||isNewZoneRunKey(k)||isPersistentMpIndexKey(k))&&!remoteSaved.has(k)){
     saved.set(k,v);localAhead=true;
    }else if(isRunSaveKey(k)&&remoteSaved.has(k)&&newerCloudRun(v,remoteSaved.get(k))){
     saved.set(k,v);localAhead=true;
@@ -237,7 +245,7 @@ async function bootstrapCloud(user){
    // Offline save and remote independent SOLO runs coexist. Never import
    // from a different Firebase UID, and never overwrite an existing local run.
    if(sameRunOwner(user.uid))for(const [k,v] of remoteSaved){
-    if((isRunArchiveKey(k)||isNewZoneRunKey(k))&&!local.has(k))safeSet(k,v);
+    if((isRunArchiveKey(k)||isNewZoneRunKey(k)||isPersistentMpIndexKey(k))&&!local.has(k))safeSet(k,v);
    }
    known=remoteSaved;cloudReady=true;rememberRunOwner(user.uid);markDirty();
    status(tr('Restoring offline changes…','Čuvam izmene nastale bez interneta…'),'pending');return;
