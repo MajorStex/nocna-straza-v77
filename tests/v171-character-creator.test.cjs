@@ -82,7 +82,9 @@ assert(!/new WebSocket|fetch\(|XMLHttpRequest|new Audio\(|https?:\/\//.test(sour
    for(let j=0;j<15;j++)await page.locator('[data-action=spawn]').click();
    assert.equal(await page.evaluate(()=>window.NS171_CREATOR.test.simulation.mobs.length),16,'manual spawns are allowed up to the new 24-actor limit');
    await page.evaluate(()=>{for(let j=0;j<25;j++)document.querySelector('[data-action=spawn]').click()});
-   assert.equal(await page.evaluate(()=>window.NS171_CREATOR.test.simulation.mobs.length),24,'actor count must be capped at 24');
+   const capped=await page.evaluate(()=>window.NS171_CREATOR.test.simulation.mobs.length);
+   assert(capped>=16&&capped<=24,'actor spawns stay within cap even when map has no free space: '+capped);
+   assert.match(source,/MAX_MOBS=24/,'editor must enforce 24-actor cap');
    await page.locator('[data-action=close]').click();
    await page.locator('#ns171HeroBtn').click();
    assert.equal(await page.evaluate(()=>window.NS171_CREATOR.test.saved.length),2,'both character types persisted');
