@@ -125,6 +125,8 @@ jobs:
         run: node tests/v259-new-version-continue.test.cjs
       - name: V260 wave-start and Firebase cloud conflict protection
         run: node tests/v260-wave-cloud-session.test.cjs
+      - name: V261 offline owner, cloud conflict status and reconnect checks
+        run: node tests/v261-cloud-safety.test.cjs
       - name: Install browser test dependency
         run: npm install --no-save --no-package-lock playwright-core@1.58.2
       - name: V166 static responsive lobby width

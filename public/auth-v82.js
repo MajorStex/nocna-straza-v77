@@ -7,11 +7,15 @@ const KEYS = /^ns(?:[0-9a-z_-]*)$/i;
 const EXCLUDE = /^(?:ns61_relay_url|ns69_cloud_recovery_v1|ns82_)/;
 const MAX_KEY = 125, CHUNK_CHARS = 140000, MAX_BYTES = 4200000;
 const LOCK = 'ns82_cloud_pending';
+const RUN_OWNER = 'ns82_local_run_owner_uid'; // device-local, never uploaded
 // v87: allow at most one automatic reload per cloud hydration session.
 // Startup code may rewrite harmless local defaults after the first reload.
 const RELOAD_GUARD = 'ns87_restored_this_tab';
 const EMPTY_GUARD = 'ns87_fresh_profile_uid';
 const RELOAD_WINDOW_MS = 120000;
+function localRunOwner(){try{return localStorage.getItem(RUN_OWNER)||''}catch{return''}}
+function rememberRunOwner(uid){if(uid)try{localStorage.setItem(RUN_OWNER,uid)}catch{}}
+function sameRunOwner(uid){const previous=localRunOwner();return !!uid&&(previous===uid||(!previous&&sessionUid===uid))}
 function readSessionJSON(key){try{return JSON.parse(sessionStorage.getItem(key)||'null')}catch{return null}}
 function cloudSignature(saved){
  // Lightweight non-security fingerprint; only used to prevent duplicate reloads.
@@ -37,6 +41,7 @@ const configured = Boolean(CONFIG.apiKey && CONFIG.authDomain && CONFIG.projectI
 let sdk, db, auth, currentUser=null, cloudReady=false, guestMode=false, syncing=false;
 let known=new Map(), snapshotSaved=new Map(), debounce=null, lang='en', authBusy=false;
 let accountUid='', sessionUid='', bootstrap=false, lastSync=0, needsSync=false;
+const runConflicts=new Set();
 let lastError='';
 
 function tr(en,sr){return lang==='sr'?sr:en}
@@ -100,7 +105,7 @@ async function flush(force=false){
   for(let part=0;part<total;part++)writes.push({key:k,value:parts[part],part,total,deleted:false,full:v});
  }
  for(const k of known.keys())if(!next.has(k)&&!present.has(k))writes.push({key:k,value:'',part:0,total:1,deleted:true});
- if(!writes.length){needsSync=false;try{localStorage.removeItem(LOCK)}catch{};if(!skipped.length)status(tr('Saved to cloud ✓','Sačuvano u cloudu ✓'),'ok');return true}
+ if(!writes.length){needsSync=false;try{localStorage.removeItem(LOCK)}catch{};if(runConflicts.size)status(tr('Newer run exists on another device. Local copy retained.','Na drugom uređaju postoji novija partija. Lokalna kopija je sačuvana.'),'pending');else if(!skipped.length)status(tr('Saved to cloud ✓','Sačuvano u cloudu ✓'),'ok');return runConflicts.size===0}
  syncing=true;status(tr('Saving to cloud…','Čuvam u cloudu…'),'pending');
  try{
   // V260: single-document run snapshots use optimistic Firestore transactions.
@@ -119,7 +124,8 @@ async function flush(force=false){
     tx.set(ref,{key:w.key,value:w.value,deleted:w.deleted,part:0,total:1,schema:1,updatedAt:sdk.serverTimestamp()});
     return true;
    });
-   if(!accepted){cloudConflict=true;if(w.deleted)known.delete(w.key);else known.set(w.key,w.full);continue;}
+   if(!accepted){cloudConflict=true;runConflicts.add(w.key);if(w.deleted)known.delete(w.key);else known.set(w.key,w.full);continue;}
+   runConflicts.delete(w.key);
    if(w.deleted)known.delete(w.key);else known.set(w.key,w.full);
   }
   // Non-run preferences, achievements and split records retain existing batches.
@@ -135,8 +141,8 @@ async function flush(force=false){
   if(cloudConflict)status(tr('Newer run is stored on another device. Your local copy is safe.','Na drugom uređaju postoji novija partija. Lokalna kopija je sačuvana.'),'pending');
   lastSync=Date.now();snapshotSaved=currentSave();needsSync=changed(snapshotSaved,known);
   if(!needsSync)try{localStorage.removeItem(LOCK)}catch{}
-  if(!skipped.length&&!cloudConflict)status(tr('Saved to cloud ✓','Sačuvano u cloudu ✓'),'ok');
-  return !cloudConflict;
+  if(!skipped.length&&!cloudConflict&&!runConflicts.size)status(tr('Saved to cloud ✓','Sačuvano u cloudu ✓'),'ok');
+  return !cloudConflict&&!runConflicts.size;
  }catch(err){lastError=String(err.code||err.message||err);
   status(tr('Cloud sync failed. Local save is safe.','Cloud sinhronizacija nije uspela. Lokalni napredak je sačuvan.'),'error');
   return false;
@@ -191,7 +197,7 @@ async function characterVoiceWrite(profile,id,rows){
 }
 async function bootstrapCloud(user){
  if(bootstrap||!db)return;
- bootstrap=true;accountUid=user.uid;cloudReady=false;
+ bootstrap=true;accountUid=user.uid;cloudReady=false;runConflicts.clear();
  status(tr('Reading cloud saves…','Učitavam napredak iz clouda…'),'pending');
  try{
   const col=sdk.collection(db,'users',user.uid,'saves');
@@ -212,21 +218,21 @@ async function bootstrapCloud(user){
    saved.set(k,Array.from({length:g.total},(_,i)=>g.parts.get(i)).join(''));
   }
   const remoteSignature=cloudSignature(saved);
-  const local=currentSave(),remoteSaved=new Map(saved);
+  const local=currentSave(),remoteSaved=new Map(saved),formerOwner=localRunOwner();
   let localAhead=false;
   // A same-UID phone may have finished a later wave while offline.
   // Preserve its verified newer run; never import a different UID's local save.
-  if(sessionUid===user.uid)for(const [k,v] of local){
+  if(sameRunOwner(user.uid))for(const [k,v] of local){
    if(isRunSaveKey(k)&&remoteSaved.has(k)&&newerCloudRun(v,remoteSaved.get(k))){
     saved.set(k,v);localAhead=true;
    }
   }
   const pending=getDirty(user.uid);
   // Local changes from a previously offline session win only for the same UID.
-  if(pending){known=saved;cloudReady=true;markDirty();status(tr('Restoring offline changes…','Čuvam izmene nastale bez interneta…'),'pending');return;}
+  if(pending){known=saved;cloudReady=true;rememberRunOwner(user.uid);markDirty();status(tr('Restoring offline changes…','Čuvam izmene nastale bez interneta…'),'pending');return;}
   if(items.empty){
-   if(sessionUid && sessionUid!==user.uid){
-    backupLocal('before_account_switch');gameReset();known=new Map();cloudReady=true;
+   if((sessionUid&&sessionUid!==user.uid)||(formerOwner&&formerOwner!==user.uid)){
+    backupLocal('before_account_switch');gameReset();known=new Map();cloudReady=true;rememberRunOwner(user.uid);
     setFreshUid(user.uid);sessionUid=user.uid;window.sessionStorage.setItem('ns82_verified_uid',user.uid);
     if(reloadOnceFor(user.uid))return;
     // Do not import stale data from a previous account if already reloaded.
@@ -235,12 +241,12 @@ async function bootstrapCloud(user){
    known=new Map();cloudReady=true;
    if(local.size){
     // A new empty account should only prompt to import existing progress once.
-    const confirmImport=wasFreshUid(user.uid)?false:window.confirm(tr(
+    const confirmImport=formerOwner===user.uid?true:(wasFreshUid(user.uid)?false:window.confirm(tr(
      'Found existing Night Watch progress on this device. Import it to your new cloud account? Choose Cancel for a fresh profile.',
-     'Pronađen je postojeći napredak Noćne Straže na telefonu. Želiš li da ga prebaciš na novi cloud nalog? Otkaži za prazan profil.'));
-    if(confirmImport){markDirty();await flush(true)}
+     'Pronađen je postojeći napredak Noćne Straže na telefonu. Želiš li da ga prebaciš na novi cloud nalog? Otkaži za prazan profil.')));
+    if(confirmImport){rememberRunOwner(user.uid);markDirty();await flush(true)}
     else if(!wasFreshUid(user.uid)){
-     backupLocal('before_new_profile');gameReset();known=new Map();snapshotSaved=new Map();
+     backupLocal('before_new_profile');gameReset();known=new Map();snapshotSaved=new Map();rememberRunOwner(user.uid);
      setFreshUid(user.uid);sessionUid=user.uid;window.sessionStorage.setItem('ns82_verified_uid',user.uid);
      if(reloadOnceFor(user.uid))return;
     } else {
@@ -250,6 +256,7 @@ async function bootstrapCloud(user){
   }else{
    known=remoteSaved;
    const changedDevice=applyCloud(saved);
+   rememberRunOwner(user.uid);
    cloudReady=true;snapshotSaved=currentSave();
    if(localAhead){markDirty();await flush(true)}
    if(changedDevice){
@@ -259,7 +266,7 @@ async function bootstrapCloud(user){
    }
    status(tr('Cloud progress loaded ✓','Cloud napredak učitan ✓'),'ok');
   }
-  snapshotSaved=currentSave();sessionUid=user.uid;
+  snapshotSaved=currentSave();sessionUid=user.uid;rememberRunOwner(user.uid);
   window.sessionStorage.setItem('ns82_verified_uid',user.uid);
   setVisible(false);
  }catch(err){cloudReady=false;lastError=String(err.code||err.message||err);
@@ -336,7 +343,7 @@ async function signOut(){if(!auth||!currentUser)return;
  const saved=await flush(true);
  if(!saved){const confirm=window.confirm(tr('Cloud save has not completed. Sign out anyway?','Cloud čuvanje nije završeno. Da se ipak odjaviš?'));if(!confirm)return;}
  backupLocal('before_signout_'+currentUser.uid.slice(0,9));
- gameReset();try{localStorage.removeItem(LOCK)}catch{};
+ gameReset();try{localStorage.removeItem(LOCK);localStorage.removeItem(RUN_OWNER)}catch{};runConflicts.clear();
  window.sessionStorage.removeItem('ns82_verified_uid');
  try{sessionStorage.removeItem(RELOAD_GUARD);sessionStorage.removeItem(EMPTY_GUARD)}catch{}
  guestMode=false;cloudReady=false;known.clear();
@@ -399,8 +406,8 @@ function attach(){
  el('ns82-backup').onclick=downloadBackup;el('ns82-import').onchange=uploadBackup;
  el('ns82-guest-backup').onclick=downloadBackup;el('ns82-guest-import').onchange=uploadBackup;
  el('ns82-open').onclick=openAccount;el('ns82-profile-button').onclick=openAccount;
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&currentUser&&cloudReady)void flush(true)});
- window.addEventListener('online',()=>{if(currentUser&&cloudReady)void flush(true)});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&currentUser&&cloudReady)void flush(true);else if(document.visibilityState==='visible'&&currentUser&&!cloudReady&&!bootstrap&&navigator.onLine){guestMode=false;void bootstrapCloud(currentUser)}});
+ window.addEventListener('online',()=>{if(currentUser&&!cloudReady&&!bootstrap){guestMode=false;void bootstrapCloud(currentUser)}else if(currentUser&&cloudReady)void flush(true)});
  window.addEventListener('storage',e=>{if(isSaveKey(e.key)&&currentUser&&cloudReady)markDirty()});
  // Low frequency fallback also tracks game code that writes localStorage directly.
  setInterval(()=>{if(currentUser&&cloudReady&&!syncing&&changed(currentSave(),snapshotSaved))markDirty()},14000);
