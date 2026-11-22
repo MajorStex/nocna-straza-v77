@@ -3120,7 +3120,7 @@ function connect(match,id,ticket,rejoin=false){
   N.arrivalJitter=0;N.interpolationTicks=3;N.rejoinCorrection=false;
   N.wave=1;N.waveState='play';N.choice=null;N.choiceUiId='';N.chests=[];N.drops=[];N.lastMyHp=null;N.hurtUntil=0;
  }
- N.match=match;N.id=id;N.ticket=ticket;if(!rejoin){captureArenaAccount();N.paused=false;N.mpProgressToken=B().arenaMpBegin?.(match,id)||null;N.mpBaseRanks=B().arenaBaseRanks?.()||[0,0,0,0,0];}
+ N.match=match;N.id=id;N.ticket=ticket;N.ns265SavedWave=0;if(!rejoin){captureArenaAccount();N.paused=false;N.mpProgressToken=B().arenaMpBegin?.(match,id)||null;N.mpBaseRanks=B().arenaBaseRanks?.()||[0,0,0,0,0];}
  N.phase=rejoin?'reconnecting':'connecting';
  resetGuardVoice();
  status('V168 · '+(rejoin?'VRAĆAM ISTOG IGRAČA':'POVEZIVANJE NA NOVI SERVER')+'...');
@@ -3236,7 +3236,9 @@ function connect(match,id,ticket,rejoin=false){
    }
    if(m.t==='start')return;
   }
-  if(m.t==='s'){if(N.phase!=='running')return;const before=N.diagSnapshots||0;snapshot(m);if((N.diagSnapshots||0)>before&&typeof e.data==='string')N.diagChars=(N.diagChars||0)+e.data.length;return}
+  if(m.t==='s'){if(N.phase!=='running')return;const before=N.diagSnapshots||0;snapshot(m);
+   if(Number.isInteger(N.wave)&&N.ns265SavedWave!==N.wave){N.ns265SavedWave=N.wave;window.NS265_MP?.remember?.(match,id,N.wave)}
+   if((N.diagSnapshots||0)>before&&typeof e.data==='string')N.diagChars=(N.diagChars||0)+e.data.length;return}
   if(m.t==='pong'&&Number.isFinite(m.sent)){N.ping=Math.max(0,performance.now()-m.sent);N.diagRtt=N.ping;}
   if(m.t==='end'){window.NS265_MP?.finish?.(match);finishArenaMp(m);return}
  };
@@ -4133,7 +4135,8 @@ function frame(now){
 document.addEventListener('visibilitychange',()=>{if(document.hidden)ns264PersistSolo(true)});
  window.addEventListener('pagehide',()=>ns264PersistSolo(true));
  window.NS140_ARENA={startHost,startSolo,acceptOffer,frame,stop,
- connectSaved(match,seat,ticket){if(B().NET?.role||N.phase!=='idle'||N.solo)return false;N.relayPreview=false;return connect(match,seat,ticket)},
+ connectSaved(match,seat,ticket){if(B().NET?.role||!['idle','error'].includes(N.phase)||N.solo)return false;if(N.phase==='error')stop(false);N.relayPreview=false;return connect(match,seat,ticket)},
+ get mpPhase(){return N.phase},
  saveExitVote(yes=true){if(N.solo||N.phase!=='running'||N.ws?.readyState!==1)return false;N.ws.send(JSON.stringify({t:'saveExitVote',yes:!!yes}));return true},
  get mpSession(){return !N.solo&&N.phase==='running'?{match:N.match,seat:N.id,wave:N.wave}:null},
  savedSolo:ns263SavedSolo,resumeSolo:ns263ResumeSolo,
