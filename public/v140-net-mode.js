@@ -1204,7 +1204,7 @@ function ui(){
  '#ns192Dodge{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(64px + env(safe-area-inset-bottom));width:74px;height:58px;border-radius:16px;background:#284d46e8;border:1px solid #abc6a6;color:#fff0c9;font:bold 12px system-ui;z-index:6;touch-action:none}#ns192Dodge:disabled{opacity:.55}#ns192Dodge[hidden]{display:none}'+
  '#ns192MapBtn{position:absolute;right:12px;top:172px;z-index:5;width:90px;height:93px;padding:3px;background:#112b25e8;border:1px solid #8da891;border-radius:8px;color:#fff3cb;font:bold 9px system-ui;touch-action:none}#ns192Mini{width:78px;height:72px;display:block;margin:auto}#ns192MapPanel{position:absolute;inset:0;z-index:12;background:#071812eF;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px}#ns192MapPanel[hidden]{display:none!important}#ns192BigMap{width:min(78vw,75dvh);height:min(78vw,75dvh);border:1px solid #94b594;image-rendering:auto}#ns192MapClose{padding:8px 24px;border-radius:8px;border:1px solid #a9c4a4;background:#345d4b;color:white;font-weight:bold}'+
  '#ns192Swap{position:absolute;right:calc(96px + env(safe-area-inset-right));bottom:calc(70px + env(safe-area-inset-bottom));z-index:6;min-height:43px;max-width:132px;background:#294b39e8;border:1px solid #c6b98c;color:#ffeac0;border-radius:9px;font:bold 10px system-ui}#ns192Swap[hidden]{display:none}'+
- '#ns192SOS,#ns192Loot{position:absolute;z-index:8;border:1px solid #bea970;border-radius:9px;background:#503729ee;color:#fff4d1;padding:9px 14px;font:bold 11px system-ui;max-width:72vw}#ns192SOS{left:50%;bottom:25%;transform:translateX(-50%);background:#943f39ee}#ns192Loot{left:50%;bottom:88px;transform:translateX(-50%);white-space:pre-line;text-align:center}#ns192SOS[hidden],#ns192Loot[hidden]{display:none}#ns192Loot{width:min(248px,72vw);max-height:31dvh;overflow-y:auto;box-sizing:border-box;background:#142a27f2;border-color:#cfb875;box-shadow:0 5px 16px #0009;touch-action:manipulation;white-space:normal;padding:8px 10px}#ns192Loot .ns251LootTitle{display:block;font-weight:900;font-size:12px;color:#ffe5a5;margin-bottom:4px}#ns192Loot .ns251LootOld{display:block;font-size:9px;color:#b4cac3;margin-bottom:3px}#ns192Loot .ns251Stats{display:grid;grid-template-columns:1fr 1fr;gap:3px 5px;font-size:10px;line-height:1.35}#ns192Loot .ns251Up{color:#92f2a5}#ns192Loot .ns251Down{color:#ff9999}#ns192Loot .ns251Same{color:#becbc5}'+
+ '#ns192SOS,#ns192Loot{position:absolute;z-index:8;border:1px solid #bea970;border-radius:9px;background:#503729ee;color:#fff4d1;padding:9px 14px;font:bold 11px system-ui;max-width:72vw}#ns192SOS{left:50%;bottom:25%;transform:translateX(-50%);background:#943f39ee}#ns192Loot{left:50%;bottom:88px;transform:translateX(-50%);white-space:pre-line;text-align:center}#ns192SOS[hidden],#ns192Loot[hidden]{display:none}#ns192Loot{width:min(248px,72vw);max-height:31dvh;overflow-y:auto;box-sizing:border-box;background:#142a27f2;border-color:#cfb875;box-shadow:0 5px 16px #0009;touch-action:manipulation;white-space:normal;padding:8px 10px}#ns192Loot .ns251LootTitle{display:block;font-weight:900;font-size:12px;color:#ffe5a5;margin-bottom:4px}#ns192Loot .ns251LootOld{display:block;font-size:9px;color:#b4cac3;margin-bottom:3px}#ns192Loot .ns251Stats{display:grid;grid-template-columns:1fr 1fr;gap:3px 5px;font-size:10px;line-height:1.35}#ns192Loot .ns251Up{color:#92f2a5}#ns192Loot .ns251Down{color:#ff9999}#ns192Loot .ns251Same{color:#becbc5}#ns192Loot:disabled{opacity:.96;border-color:#819b88;cursor:default}'+
  '#ns160Open{background:#315b53!important;border-color:#c9d099!important}'+
  '#ns158Menu{box-sizing:border-box;max-height:calc(100dvh - 76px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}'+
  '#ns163VoiceSettings{display:grid;gap:6px;border:1px solid #5e9d82;padding:8px;border-radius:9px;background:#183b33}'+
@@ -1607,26 +1607,29 @@ function arenaWeaponComparison(current,next){
 }
 function nearArenaLoot(){
  if(!(N.solo||N.lootSupported)||!N.me||N.me.hp<=0||N.me.knocked||N.choice||N.soloChoice||N.paused||LAB_PAUSE.paused||!el('ns192MapPanel')?.hidden)return null;
- let best=null,dist=135**2;for(const d of N.weaponDrops||[]){if(d.weapon===N.me.activeWeapon)continue;const n=(d.x-N.me.x)**2+(d.y-N.me.y)**2;if(n<=dist){dist=n;best=d}}return best;
+ let best=null,dist=230**2;for(const d of N.weaponDrops||[]){if(d.weapon===N.me.activeWeapon)continue;const n=(d.x-N.me.x)**2+(d.y-N.me.y)**2;if(n<=dist){dist=n;best=d}}return best;
 }
+function arenaLootTakeable(d){return !!(d&&N.me&&(d.x-N.me.x)**2+(d.y-N.me.y)**2<=135**2)}
 function requestArenaLoot(){
- const d=nearArenaLoot();if(!d)return false;
+ const d=nearArenaLoot();if(!d||!arenaLootTakeable(d))return false;
  if(N.solo){if(arenaTakeWeapon(N.weaponDrops,N.me,d.id)){A()?.play('choose');return true}return false}
  if(N.ws?.readyState===1&&N.ws.bufferedAmount<4000){N.ws.send(JSON.stringify({t:'weaponLoot',id:d.id,rev:N.expedition?.rev||0}));return true}return false;
 }
 function refreshArenaLoot(){
  const b=el('ns192Loot'),d=nearArenaLoot();if(!b)return;
  b.hidden=!d;
+ b.disabled=!!d&&!arenaLootTakeable(d);
  if(d){
   const mine=N.me.activeWeapon||'sword',key=d.id+'|'+d.weapon+'|'+mine;
   if(b.dataset.compareKey!==key){
    b.dataset.compareKey=key;
-   const head=document.createElement('span');head.className='ns251LootTitle';head.textContent='✦ UZMI '+arenaGroundName(d.weapon);
+   const head=document.createElement('span');head.className='ns251LootTitle';head.textContent='✦ '+arenaGroundName(d.weapon);
    const old=document.createElement('span');old.className='ns251LootOld';old.textContent='Sada: '+arenaGroundName(mine)+' · Novo: '+arenaGroundName(d.weapon);
    const stats=document.createElement('span');stats.className='ns251Stats';
    for(const stat of arenaWeaponComparison(mine,d.weapon)){const item=document.createElement('span');item.className=stat.level;item.textContent=stat.name+' '+stat.delta;stats.append(item)}
-   b.replaceChildren(head,old,stats);b.setAttribute('aria-label','Uzmi '+arenaGroundName(d.weapon)+'. Uporedi statistike prikazane ispod.');
+   b.replaceChildren(head,old,stats);b.setAttribute('aria-label','Uporedi '+arenaGroundName(d.weapon)+' sa svojim oružjem.');
   }
+  const head=b.querySelector('.ns251LootTitle');if(head)head.textContent=arenaLootTakeable(d)?'✦ UZMI '+arenaGroundName(d.weapon):'✦ '+arenaGroundName(d.weapon)+' · PRIĐI BLIŽE';
  }else delete b.dataset.compareKey;
  const sos=el('ns192SOS');if(sos){sos.hidden=N.solo||!N.sosSupported||!N.me?.knocked||N.me.finalDead||N.me.sosUsed;sos.disabled=false}
 }
@@ -3750,12 +3753,36 @@ function arenaGuardVoicePulse(now){
  A()?.playGuardVoice?.(cue,distance,dx);
 }
 let arenaHeroVoiceState=null;
+const arenaHeroVoiceTimes=new Map();
 function arenaHeroVoicePulse(){
- const p=N.me;if(!p)return;const wave=N.solo?N.soloWave:N.wave,level=p.level||1,hp=p.hp||0,low=hp>0&&hp/(p.maxHp||100)<=.35,kills=p.kills||0;
- const old=arenaHeroVoiceState;if(!old){arenaHeroVoiceState={wave,level,hp,low,kills,match:N.match};B().voiceLine?.('start',true,true);return}
- let cue=null;if(old.hp>0&&hp<=0)cue='dead';else if(low&&!old.low)cue='lowHp';else if(wave>old.wave)cue='wave';else if(level>old.level)cue='level';else if(kills>old.kills)cue='kill';
- arenaHeroVoiceState={wave,level,hp,low,kills,match:N.match};if(cue)B().voiceLine?.(cue,cue==='dead'||cue==='lowHp'||cue==='wave',true);
+ const p=N.me;if(!p)return;
+ const wave=N.solo?N.soloWave:N.wave,level=p.level||1,hp=p.hp||0,kills=p.kills||0;
+ const low=hp>0&&hp/(p.maxHp||100)<=.35,attackTick=Number.isFinite(p.attackTick)?p.attackTick:-100;
+ const next={wave,level,hp,low,kills,attackTick,match:N.match};
+ const old=arenaHeroVoiceState;
+ if(!old||old.match!==N.match){
+  arenaHeroVoiceState=next;arenaHeroVoiceTimes.clear();
+  B().voiceLine?.('start',true,true);return;
+ }
+ arenaHeroVoiceState=next;
+ let cue=null;
+ if(old.hp>0&&hp<=0)cue='dead';
+ else if(low&&!old.low)cue='lowHp';
+ else if(wave>old.wave)cue='wave';
+ else if(level>old.level)cue='level';
+ else if(hp<old.hp&&hp>0)cue='hurt';
+ else if(kills>old.kills)cue='kill';
+ else if(hp>0&&attackTick>old.attackTick&&attackTick>=0)cue='attack';
+ if(!cue)return;
+ const now=performance.now(),cool={attack:8500,hurt:6500,kill:7500,lowHp:14000,wave:1000,level:1000,dead:1000}[cue]||3000;
+ if(now-(arenaHeroVoiceTimes.get(cue)??-1e9)<cool)return;
+ const prev=arenaHeroVoiceTimes.get('_all')??-1e9;
+ if(['attack','hurt','kill'].includes(cue)&&now-prev<2300)return;
+ arenaHeroVoiceTimes.set(cue,now);arenaHeroVoiceTimes.set('_all',now);
+ // Local hero only: no unconsented recorded audio on gameplay channels.
+ B().voiceLine?.(cue,true,true);
 }
+
 function frame(now){
  if(N.phase!=='running'||document.hidden)return;
  arenaHeroVoicePulse();
