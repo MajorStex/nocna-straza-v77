@@ -24,8 +24,9 @@ assert.match(soloCheckpoint,/if\(!N\.solo\|\|N\.phase!=='running'/,'MP must not 
 const preciseCheckpoint=client.match(/\/\/ BEGIN V264 PRECISE NEW ZONE SOLO RESUME[\s\S]*?\/\/ END V264 PRECISE NEW ZONE SOLO RESUME/)?.[0]||'';
 assert(preciseCheckpoint.includes('localStorage.setItem(key,raw)'),'precise SOLO write isolated');
 const persistentMpClient=client.match(/\/\/ BEGIN V265 AUTHENTICATED PERSISTENT MULTIPLAYER CLIENT[\s\S]*?\/\/ END V265 AUTHENTICATED PERSISTENT MULTIPLAYER CLIENT/)?.[0]||'';
-assert(persistentMpClient.includes('localStorage.setItem(key,JSON.stringify(runs))'),
- 'MP local writes must only store the run pointer (never server state or XP)');
+assert(persistentMpClient.includes('localStorage.setItem(key,JSON.stringify(row))')&&
+ persistentMpClient.includes('schema:265,account,match,seat'),
+ 'MP local writes must contain only account-bound match pointers, never authoritative XP, HP or mobs');
 assert(!/saveCheckpoint|awardMP\(/.test(persistentMpClient),'client must not grant MP rewards');
 const clientWithoutSoloCheckpoint=client.replace(soloCheckpoint,'').replace(preciseCheckpoint,'').replace(persistentMpClient,'');
 assert.doesNotMatch(clientWithoutSoloCheckpoint,/sendSnapshot|ns132SendMotion|performAttack|coopXP|awardMP|localStorage\.setItem/,
