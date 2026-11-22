@@ -62,7 +62,7 @@ function currentSave(){const out=new Map();try{for(let i=0;i<localStorage.length
 // V260 cloud conflict comparator. Completed waves beat stale same-run writes;
 // a different run is ordered by the time it was created/saved.
 function isRunArchiveKey(k){return /^nsx_v262_run_[a-zA-Z0-9_-]{1,90}$/.test(k)}
-function isRunSaveKey(k){return k==='nsx_v43_continue'||/^nsx_v259_new_release_continue_[a-zA-Z0-9_-]{1,80}$/.test(k)||isRunArchiveKey(k)}
+function isRunSaveKey(k){return k==='nsx_v43_continue'||/^nsx_v259_new_release_continue_[a-zA-Z0-9_-]{1,80}$/.test(k)||isRunArchiveKey(k)||/^ns140_v263_solo_[a-zA-Z0-9_-]{1,40}$/.test(k)}
 function newerCloudRun(remoteRaw,localRaw){
  let a,b;try{a=JSON.parse(remoteRaw);b=JSON.parse(localRaw)}catch{return false}
  if(!a||!b||!Number.isFinite(a.savedAt)||!Number.isFinite(b.savedAt))return false;
