@@ -17,7 +17,12 @@ assert.match(html,/window\.NS140_ARENA\?\.active/,'single shared requestAnimatio
 const arenaAsset=html.match(/src="\.\/v140-net-mode\.js\?v=(\d+)(?:&amp;release=(\d+))?"/);assert(arenaAsset&&Number(arenaAsset[1])>=168,'V140 module must be served by frontend');const release=Number(html.match(/name="ns-release" content="(\d+)"/)?.[1]);assert.equal(Number(arenaAsset[2]),release,'arena cache release matches game release');
 assert.match(client,/\/arena\/create/,'host reserves independent server');
 assert.match(client,/\/arena\/'\+match/,'new WebSocket endpoint is not the old room path');
-assert.doesNotMatch(client,/sendSnapshot|ns132SendMotion|performAttack|coopXP|awardMP|localStorage\.setItem/,
+// V263 adds local checkpoint writes ONLY inside its isolated SOLO helper block.
+const soloCheckpoint=client.match(/\/\/ BEGIN V263 NEW ZONE INDEPENDENT SOLO CHECKPOINT[\s\S]*?\/\/ END V263 NEW ZONE INDEPENDENT SOLO CHECKPOINT/)?.[0]||'';
+assert(soloCheckpoint.includes('localStorage.setItem(key,raw)'),'checkpoint write must be explicit and isolated');
+assert.match(soloCheckpoint,/if\(!N\.solo\|\|N\.phase!=='running'/,'MP must not write SOLO checkpoint');
+const clientWithoutSoloCheckpoint=client.replace(soloCheckpoint,'');
+assert.doesNotMatch(clientWithoutSoloCheckpoint,/sendSnapshot|ns132SendMotion|performAttack|coopXP|awardMP|localStorage\.setItem/,
  'arena client cannot accidentally use legacy combat/netcode or award saved XP');
 assert.match(client,/N\.pending=N\.pending\.filter\(e=>e\.seq>ack\)/,'ACK-based input reconciliation');
 assert.match(client,/N\.ws\?\.readyState===1&&now-N\.lastInput>=\(N\.paused\?500:50\)/,'bounded client input rate and fewer packets on pause');
