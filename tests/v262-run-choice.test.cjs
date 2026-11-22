@@ -55,4 +55,28 @@ assert.match(arena,/d\.clientRelease!==Number\(NS140_RELEASE\)/);
 assert.match(arena,/e\?\.code===4409/);
 assert.match(arena,/m\.t==='versionMismatch'/);
 assert.match(arena,/clientRelease:Number\(NS140_RELEASE\)/);
+// Execute the actual mismatch handler in isolation: leave the lobby connected,
+// enter Village, and display a clear reason without forcing the main menu.
+const mismatchStart=arena.indexOf('function ns262VersionMismatch(){');
+const mismatchEnd=arena.indexOf('function acceptOffer(d){',mismatchStart);
+assert(mismatchStart>0&&mismatchEnd>mismatchStart);
+let stopped=0,leftRoom=0,enteredVillage=0,message='',hint='';
+const mismatchBridge={NET:{role:'guest',phase:'lobby'},leaveLobby(){leftRoom++},toast(msg){message=msg}};
+const notice={classList:{remove(){}},textContent:''};
+const ui={
+ ns109Hint:{set textContent(value){hint=value},get textContent(){return hint}},
+ ns262VersionNotice:notice
+};
+const mismatchCtx={
+ stop(){stopped++},B:()=>mismatchBridge,
+ document:{getElementById:id=>ui[id]||null},
+ window:{NS109_VILLAGE:{open(){enteredVillage++;return true}}}
+};
+vm.createContext(mismatchCtx);
+vm.runInContext(arena.slice(mismatchStart,mismatchEnd),mismatchCtx);
+assert.equal(mismatchCtx.ns262VersionMismatch(),false);
+assert.equal(stopped,1);assert.equal(leftRoom,0,'3A cannot disconnect the lobby');
+assert.equal(enteredVillage,1,'3A must open Village');
+assert.match(message,/Village/);assert.match(hint,/sledeće/);
+assert.match(notice.textContent,/Village/);
 console.log('V262 PASS: 1A no mid-wave weapon, 2B independent cloud runs, 3A incompatible MP stays in Village');
