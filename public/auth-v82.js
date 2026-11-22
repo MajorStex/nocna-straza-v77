@@ -428,7 +428,12 @@ function attach(){
  const observer=new MutationObserver(()=>renderLang());
  const languageSelector=el('gameLanguageHome');if(languageSelector)languageSelector.addEventListener('change',()=>setTimeout(renderLang,30));
  renderLang();setMode('signin');
- window.NS82_CLOUD={markDirty,flush,openAccount,downloadBackup,characterVoiceRead,characterVoiceWrite,get online(){return !!currentUser&&cloudReady},get user(){return currentUser?.uid||null},get lastError(){return lastError},get bootstrapping(){return bootstrap}};
+ window.NS82_CLOUD={markDirty,flush,openAccount,downloadBackup,characterVoiceRead,characterVoiceWrite,
+ async arenaToken(){if(!currentUser||guestMode)throw Error('Prijavi se da sačuvaš multiplayer partiju.');
+  if(!currentUser.emailVerified)await currentUser.reload();
+  if(!currentUser.emailVerified)throw Error('Potvrdi email adresu na svom nalogu.');
+  return currentUser.getIdToken();},
+ get online(){return !!currentUser&&cloudReady},get user(){return currentUser?.uid||null},get lastError(){return lastError},get bootstrapping(){return bootstrap}};
 }
 async function begin(){
  attach();
