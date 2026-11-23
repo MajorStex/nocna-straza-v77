@@ -10437,6 +10437,106 @@ window.NS69Store=STORE;
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',STORE.render);else STORE.render();
 })();
 
+
+
+/* V264 PUBLIC MANUAL RELEASE CHECK - standalone UI only. No gameplay/MP changes. */
+(function(){
+ 'use strict';
+ // Skip this UI-only hotfix in isolated DOM test harnesses.
+ if(typeof document==='undefined'||typeof document.getElementById!=='function'||!document.getElementById('ns102MenuVersion')||typeof document.querySelector!=='function')return;
+ const current=Number(document.querySelector('meta[name="ns-release"]')?.content)||0;
+ if(!Number.isSafeInteger(current)||current<1)return;
+ let busy=false,noticeTimer=0;
+ const byId=id=>document.getElementById(id);
+ function notify(message){
+  let box=byId('ns264ManualNotice');
+  if(!box){
+   box=document.createElement('div');box.id='ns264ManualNotice';box.setAttribute('role','status');
+   box.setAttribute('aria-live','polite');
+   box.style.cssText='position:fixed;left:50%;bottom:calc(42px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:88vw;z-index:9998;padding:7px 11px;text-align:center;pointer-events:none;font:600 12px/1.3 system-ui;color:#edf5ee;background:#152822ef;border:1px solid #809b89;border-radius:9px;box-shadow:0 3px 12px #0008';
+   document.body.appendChild(box);
+  }
+  box.textContent=message;
+  clearTimeout(noticeTimer);
+  noticeTimer=setTimeout(()=>box.remove(),4200);
+ }
+ function safeMenu(){
+  try{return window.NS257_LIVE_REFRESH?.safeToRefresh?.()===true}catch{return false}
+ }
+ async function remoteVersion(signal){
+  const result=await fetch(location.origin+'/?release_probe='+Date.now(),{
+   method:'GET',cache:'no-store',credentials:'same-origin',headers:{'Cache-Control':'no-cache'},signal
+  });
+  if(!result.ok||new URL(result.url).origin!==location.origin)throw Error('release_http');
+  let head='';
+  if(result.body?.getReader){
+   const reader=result.body.getReader(),decode=new TextDecoder();
+   try{
+    while(head.length<16384){
+     const chunk=await reader.read();if(chunk.done)break;
+     head+=decode.decode(chunk.value,{stream:true});
+     if(/<meta\s+name=["']ns-release["']\s+content=["']\d+["']/i.test(head))break;
+    }
+   }finally{reader.cancel().catch(()=>{})}
+  }else head=(await result.text()).slice(0,16384);
+  const remote=Number(head.match(/<meta\s+name=["']ns-release["']\s+content=["'](\d+)["']/i)?.[1]);
+  if(!Number.isSafeInteger(remote)||remote<1||remote>9999)throw Error('release_missing');
+  return remote;
+ }
+ async function check(button){
+  if(busy)return;
+  busy=true;button.disabled=true;button.textContent='…';
+  notify('Proveravam novu verziju…');
+  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),9000);
+  try{
+   const remote=await remoteVersion(abort.signal);
+   if(remote<=current){notify('Već koristiš najnoviju verziju V'+current+'.');return}
+   notify('Nova verzija V'+remote+' je dostupna'+(safeMenu()?' — osvežavam…':' — bezbedno posle partije.'));
+   if(safeMenu()){
+    const target=new URL(location.href),previous=Number(target.searchParams.get('web_release_hint'))||0;
+    if(previous>=remote)return; // never loop if an older cached HTML persists
+    target.searchParams.set('launch',String(Date.now()));
+    target.searchParams.set('web_release_hint',String(remote));
+    location.replace(target.toString());
+   }
+   // Otherwise the existing V258 updater applies the release after gameplay.
+  }catch{notify('Provera nije uspela. Proveri internet i pokušaj ponovo.')}
+  finally{clearTimeout(timer);abort.abort();button.disabled=false;button.textContent='↻';busy=false}
+ }
+ function createButton(id){
+  const b=document.createElement('button');
+  b.id=id;b.type='button';b.textContent='↻';
+  b.title='Proveri novu verziju';
+  b.setAttribute('aria-label','Proveri novu verziju igre');
+  b.style.cssText='display:inline-flex;justify-content:center;align-items:center;vertical-align:middle;margin-left:5px;min-width:24px;height:22px;padding:0 3px;border:1px solid #7b9d86;border-radius:6px;background:#29493b;color:#e8f4eb;font:700 15px/1 system-ui;cursor:pointer;touch-action:manipulation;pointer-events:auto';
+  b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();void check(b)});
+  return b;
+ }
+ function mount(){
+  const menu=byId('ns102MenuVersion');
+  if(menu&&!byId('ns264MenuUpdate')){
+   const b=createButton('ns264MenuUpdate');
+   const t=menu.firstChild;
+   const mark=t?.nodeType===3?t.textContent.indexOf(' · TALASI'): -1;
+   if(mark>=0){const rest=t.splitText(mark);menu.insertBefore(b,rest)}
+   else menu.appendChild(b);
+  }
+  const badge=byId('ns129VersionBadge');
+  if(badge&&!byId('ns264BadgeUpdate'))badge.appendChild(createButton('ns264BadgeUpdate'));
+  const stats=byId('ns140Stats');
+  if(stats&&!byId('ns264ArenaUpdate')&&stats.parentNode){
+   const b=createButton('ns264ArenaUpdate');
+   b.style.marginLeft='3px';
+   stats.insertAdjacentElement('afterend',b);
+  }
+ }
+ mount();
+ setTimeout(mount,1500);
+ // Arena HUD mounts only upon entering New Zone; a cheap timer avoids observers
+ // or mutations during the server-authoritative combat loop.
+ setInterval(mount,3000);
+})();
+
 </script>
 
 <style id="ns82-auth-style">
