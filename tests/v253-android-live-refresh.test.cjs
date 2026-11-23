@@ -27,6 +27,7 @@ ok(updater.includes('ROOT+'), 'known same-origin live URL');
 ok(updater.includes("add(document.getElementById('ns129VersionBadge'),'ns266BadgeRefresh')"),'in-game badge provides manual refresh');
 ok(updater.includes("add(document.getElementById('ns102MenuVersion'),'ns266MenuRefresh')"),'main menu provides manual refresh');
 ok(updater.includes('await checkNow(true,true)'),'manual check bypasses background cadence');
+ok(updater.includes('checkNow,usePending,manualCheck'), 'Arena version HUD can reuse the same safe probe');
 ok(updater.includes("lastProbeOk=false"),'offline probe does not claim latest version');
 function env({android=true,mode='menu',role='',phase='idle',arenaBusy=false,release=version,remoteRelease=release+1,buttons=false}={}){
  const state={calls:[],fetches:0,locReplaced:[],timers:[],intervals:[]};
