@@ -19,10 +19,11 @@ for(const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)){
 const start=html.indexOf('const NS96_INVITES=(()=>{');
 const end=html.indexOf('window.__NS96_INVITES=NS96_INVITES;',start);
 assert.ok(start>0&&end>start,'invitation module found');
-const storage=new Map(),sent=[],messages=[];
+const storage=new Map(),sent=[],messages=[];let deliveredNotices=0;
 const target='ABCD2345';
 const env={
  window:{__gameLanguage:{value:'sr'}},
+ NS252_NOTICE:{inviteSent(){deliveredNotices++}}, // production invite callback, mocked in isolated VM
  NET:{role:'host',phase:'lobby',code:'ABCDEF'},
  SOCIAL:{db:{friends:{[target]:{name:'Drug',level:1}}},conns:new Map()},
  FRIEND_CODE_RE:/^[A-Z2-9]{8}$/,
@@ -47,7 +48,7 @@ assert.equal(api.queuedCount,1,'duplicates never create extra entries');
 assert.equal(api.flushPending(),0,'offline friend receives no false delivery');
 env.SOCIAL.conns.set(target,{open:true});
 assert.equal(api.flushPending(target),1,'automatically sends when friend starts');
-assert.equal(sent.length,1,'exactly one live invite delivered');
+assert.equal(sent.length,1,'exactly one live invite delivered');assert.equal(deliveredNotices,1,'single delivered-invite notification');
 assert.equal(sent[0].p.t,'invite');
 assert.equal(sent[0].p.room,'ABCDEF');
 assert.equal(api.pending(target),false);

@@ -42,7 +42,8 @@ const world={w:4200,h:4200},players=new Map();for(let i=1;i<=6;i++){const id='p'
  const start=src.indexOf('// BEGIN V194 BREAKABLES'),end=src.indexOf('// END V194 BREAKABLES',start);
  const cs=src.indexOf('function arenaAcidClear('),ce=src.indexOf('\nfunction stepArenaWorms',cs);
  assert(start>=0&&end>start&&cs>=0&&ce>cs);
- const A=new Function(src.slice(cs,ce)+'\n'+src.slice(start,end)+'\nreturn {arenaBreakInit,arenaBreakPacket,arenaBreakRestore,arenaBreakHit,arenaFieldKits}')();
+ const hs=src.indexOf('function expCaveSecretOpen('),he=src.indexOf('\nfunction expCaveStep(',hs);assert(hs>=0&&he>hs,'real cave secret helper exists');
+  const A=new Function(src.slice(cs,ce)+'\n'+src.slice(hs,he)+'\n'+src.slice(start,end)+'\nreturn {arenaBreakInit,arenaBreakPacket,arenaBreakRestore,arenaBreakHit,arenaFieldKits}')();
  const o={kind:'barrel',x:90,y:90,w:20,h:20},solid={kind:'tree',x:222,y:222,w:30,h:30};
  const base={w:4200,h:4200,obstacles:[o,solid],classicProps:[{type:'barrel',x:100,y:100,r:18,seed:0},{type:'tree',x:237,y:237,r:20,seed:3}]};
  const w={...base},b=A.arenaBreakInit(base),p={id:'p1',x:55,y:100,hp:40,maxHp:100,online:true};
@@ -70,7 +71,7 @@ const world={w:4200,h:4200},players=new Map();for(let i=1;i<=6;i++){const id='p'
  p.xp=200;assert(!M.arenaTrade(e,p,'ironHeart',4,team));assert.equal(p.xp,200);p.x=900;p.y=900;assert(!M.arenaTrade(e,p,'healing',5,team));
  const landmark=e.landmarks.find(o=>o.type==='relic');p.x=landmark.x;p.y=landmark.y;assert(M.arenaTrade(e,p,'putnik',10,team));assert.equal(p.xpNeed,184);assert.equal(q.xpNeed,184);assert.equal(e.vow,'putnik');assert(!M.arenaTrade(e,p,'blood',11,team));
  e.kills=17;const mob={kind:'goblin',x:p.x,y:p.y};M.arenaExploreKill(e,p,mob,11,false);M.arenaExploreKill(e,p,mob,12,false);assert.equal(e.kills,18);assert.equal(e.drops.filter(d=>d.type==='key').length,1);
- q.x=p.x;q.y=p.y;M.arenaExplorePickup(e,team);assert.equal(p.arenaKeys,1);assert(!q.arenaKeys);
+ q.x=p.x;q.y=p.y;M.arenaExplorePickup(e,team);assert.equal(p.arenaKeys,0,'guild-unlocked player never reclaims shared key');assert.equal(q.arenaKeys,1,'eligible teammate receives one team key');
  e.kills=99;M.arenaExploreKill(e,p,{kind:'worm',x:p.x,y:p.y},14,false);assert(M.arenaRunMask(e)&1);
  M.arenaExploreKill(e,p,{kind:'worm',x:p.x,y:p.y},15,true);assert(e.invalid);assert.equal(M.arenaRunMask(e),0);
  const restored=M.arenaExploreInit(world);M.arenaExploreRestore(restored,e);assert.equal(restored.vow,'putnik');assert.equal(restored.kills,100);assert(restored.invalid);
