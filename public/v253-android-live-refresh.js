@@ -232,7 +232,7 @@
   setTimeout(tryRestore,1300);
  }
  const api={get current(){return current},get pending(){return pending},get pendingSchema(){return pendingSchema},get waveSchema(){return WAVE_SCHEMA},onSoloWaveBoundary,restoreWaveAfterLoad,
-  get android(){return IS_ANDROID},safeToRefresh,checkNow,usePending};
+  get android(){return IS_ANDROID},safeToRefresh,checkNow,usePending,manualCheck};
  window.NS257_LIVE_REFRESH=api;
  mountManualVersionButtons();
  window.NS253_APK_FRESHNESS=api; // API kept for existing Android WebView / regression clients.
