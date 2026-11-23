@@ -13,7 +13,7 @@
  const WAVE_SCHEMA=Number(document.querySelector('meta[name="ns-wave-resume-schema"]')?.content)||0;
  const HANDOFF_KEY='ns258_wave_update_handoff_v1',HANDOFF_TTL=5*60*1000;
  let pendingSchema=0,resumeHandled=!initial.has('wave_resume');
- let pending=0,lastProbe=0,probing=false,reloading=false,announced=0,lastProbeOk=false;
+ let pending=0,lastProbe=0,probing=false,reloading=false,announced=0;
  const showPanel=id=>{
   const el=document.getElementById(id);
   return !!el&&!el.classList.contains('hidden')&&!el.hidden;
@@ -83,75 +83,18 @@
   const schema=Number(start.match(/<meta\s+name=["']ns-wave-resume-schema["']\s+content=["'](\d+)["']/i)?.[1])||0;
   return {version:Number.isSafeInteger(remote)&&remote>0&&remote<10000?remote:0,schema};
  }
- async function checkNow(force=false,manual=false){
+ async function checkNow(force=false){
   if(probing||document.hidden||reloading)return false;
   const now=Date.now();
   if(!force&&now-lastProbe<MIN_CHECK_GAP)return usePending();
-  if(force&&!manual&&now-lastProbe<RESTORE_GAP)return usePending();
-  if(manual&&now-lastProbe<2500)return usePending(); // avoid double-tap storms
-  probing=true;lastProbe=now;lastProbeOk=false;
+  if(force&&now-lastProbe<RESTORE_GAP)return usePending();
+  probing=true;lastProbe=now;
   const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),9000);
   try{
    const release=await readRemoteVersion(abort.signal);
-   lastProbeOk=!!release&&Number.isSafeInteger(release.version)&&release.version>0;
-   if(lastProbeOk&&release.version>current&&release.version>pending){pending=release.version;pendingSchema=release.schema;showAvailable(pending)}
+   if(release.version>current&&release.version>pending){pending=release.version;pendingSchema=release.schema;showAvailable(pending)}
   }catch{}finally{clearTimeout(timeout);abort.abort();probing=false}
   return usePending();
- }
- // Manual check uses the existing same-origin, no-cache release probe.
- // No running JS, APK binary or multiplayer socket is replaced while fighting.
- function manualMessage(message){
-  if(typeof document.createElement!=='function'||!document.body)return;
-  const n=document.getElementById('ns266VersionCheckStatus')||document.createElement('div');
-  n.id='ns266VersionCheckStatus';n.setAttribute('role','status');n.setAttribute('aria-live','polite');
-  n.textContent=message;
-  n.style.cssText='position:fixed;bottom:calc(40px + env(safe-area-inset-bottom,0px));'+
-   'left:50%;transform:translateX(-50%);z-index:9998;pointer-events:none;'+
-   'max-width:85vw;padding:7px 11px;border:1px solid #789987;border-radius:9px;'+
-   'background:#142923ed;color:#e7f4e9;font:600 12px/1.35 system-ui;text-align:center;'+
-   'box-shadow:0 3px 14px #0009';
-  if(!n.parentNode)document.body.appendChild(n);
-  const stamp=String(Date.now())+'-'+Math.random();
-  n.dataset.stamp=stamp;
-  setTimeout(()=>{if(n.dataset.stamp===stamp)n.remove()},3800);
- }
- async function manualCheck(button){
-  if(probing){manualMessage('Provera nove verzije je već u toku…');return}
-  if(document.hidden){manualMessage('Otvori igru da proveriš verziju.');return}
-  if(reloading)return;
-  if(Date.now()-lastProbe<2500){manualMessage('Pokušaj ponovo za par sekundi.');return}
-  button.disabled=true;button.textContent='…';
-  manualMessage('Proveravam da li postoji novija verzija…');
-  try{
-   await checkNow(true,true);
-   if(reloading)return;
-   if(!lastProbeOk)manualMessage('Nije uspela provera. Proveri internet i pokušaj opet.');
-   else if(pending>current)manualMessage('Nova verzija V'+pending+' pronađena — preći ćeš bezbedno nakon partije.');
-   else manualMessage('Već koristiš najnoviju dostupnu verziju V'+current+'.');
-  }finally{button.disabled=false;button.textContent='↻'}
- }
- function mountManualVersionButtons(){
-  if(typeof document.createElement!=='function')return;
-  const add=(target,id)=>{
-   if(!target||document.getElementById(id))return;
-   const button=document.createElement('button');
-   button.type='button';button.id=id;button.textContent='↻';
-   button.setAttribute('aria-label','Proveri da li postoji novija verzija igre');
-   button.title='Proveri novu verziju';
-   button.style.cssText='display:inline-flex;align-items:center;justify-content:center;'+
-    'vertical-align:middle;margin-left:6px;padding:0;width:25px;height:22px;'+
-    'border:1px solid #749989;border-radius:5px;background:#234137;color:#e4f5ec;'+
-    'font:700 15px/1 system-ui;pointer-events:auto;touch-action:manipulation;cursor:pointer';
-   button.addEventListener('click',event=>{
-    event.preventDefault();event.stopPropagation();void manualCheck(button);
-   });
-   target.appendChild(button);
-  };
-  // The small bottom-centre version badge is already shown only in-game/Village.
-  // Keep its original non-interactive surface; only the new child takes taps.
-  add(document.getElementById('ns129VersionBadge'),'ns266BadgeRefresh');
-  // The home menu has a separate version label, so it gets the same one-tap check.
-  add(document.getElementById('ns102MenuVersion'),'ns266MenuRefresh');
  }
  function onReturn(){if(!document.hidden)setTimeout(()=>{usePending()||checkNow(true)},600)}
  document.addEventListener('visibilitychange',onReturn,{passive:true});
@@ -232,8 +175,7 @@
   setTimeout(tryRestore,1300);
  }
  const api={get current(){return current},get pending(){return pending},get pendingSchema(){return pendingSchema},get waveSchema(){return WAVE_SCHEMA},onSoloWaveBoundary,restoreWaveAfterLoad,
-  get android(){return IS_ANDROID},safeToRefresh,checkNow,usePending,manualCheck};
+  get android(){return IS_ANDROID},safeToRefresh,checkNow,usePending};
  window.NS257_LIVE_REFRESH=api;
- mountManualVersionButtons();
  window.NS253_APK_FRESHNESS=api; // API kept for existing Android WebView / regression clients.
 })();
