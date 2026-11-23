@@ -24,11 +24,24 @@ ok(updater.includes('pending<=previous'),'cache-loop protection when old HTML is
 ok(updater.includes("location.replace(url.toString())"),'one safe replace, no history stack');
 ok(updater.includes('reader.cancel()'),'HTML version probe streams only beginning of document');
 ok(updater.includes('ROOT+'), 'known same-origin live URL');
-function env({android=true,mode='menu',role='',phase='idle',arenaBusy=false,release=version}={}){
+ok(updater.includes("add(document.getElementById('ns129VersionBadge'),'ns266BadgeRefresh')"),'in-game badge provides manual refresh');
+ok(updater.includes("add(document.getElementById('ns102MenuVersion'),'ns266MenuRefresh')"),'main menu provides manual refresh');
+ok(updater.includes('await checkNow(true,true)'),'manual check bypasses background cadence');
+ok(updater.includes('checkNow,usePending,manualCheck'), 'Arena version HUD can reuse the same safe probe');
+ok(updater.includes("lastProbeOk=false"),'offline probe does not claim latest version');
+function env({android=true,mode='menu',role='',phase='idle',arenaBusy=false,release=version,remoteRelease=release+1,buttons=false}={}){
  const state={calls:[],fetches:0,locReplaced:[],timers:[],intervals:[]};
  const ui=new Map([['home',{hidden:false,classList:{contains:()=>false}}]]);
+ const element=tag=>({tagName:tag,id:'',textContent:'',style:{},dataset:{},children:[],events:{},parentNode:null,
+  setAttribute(k,v){this[k]=v},addEventListener(k,fn){this.events[k]=fn},
+  appendChild(child){child.parentNode=this;this.children.push(child);if(child.id)ui.set(child.id,child)},
+  remove(){if(this.id)ui.delete(this.id);this.parentNode=null}});
+ if(buttons){
+  ui.set('ns129VersionBadge',element('div'));ui.set('ns102MenuVersion',element('div'));
+ }
  const document={hidden:false,querySelector:s=>s.includes('ns-release')?{content:String(release)}:null,
-  getElementById:id=>ui.get(id)||null,addEventListener(n,fn){state.calls.push([n,fn])}};
+  getElementById:id=>ui.get(id)||null,addEventListener(n,fn){state.calls.push([n,fn])},
+  ...(buttons?{createElement:element,body:element('body')}: {})};
  const loc={origin:'https://nocna-straza-v77.stefanstevic1996.workers.dev',
   search:android?'?android_app=1&launch=123':'?launch=123',
   href:'https://nocna-straza-v77.stefanstevic1996.workers.dev/'+(android?'?android_app=1&launch=123':'?launch=123'),
@@ -39,7 +52,7 @@ function env({android=true,mode='menu',role='',phase='idle',arenaBusy=false,rele
  const ctx={window,document,location:loc,G:{mode},URL,URLSearchParams,Date,TextDecoder,
   setTimeout(fn,delay){state.timers.push({fn,delay});return state.timers.length},
   clearTimeout(){},setInterval(fn,delay){state.intervals.push({fn,delay});return state.intervals.length},
-  fetch:async(url)=>{state.fetches++;const data=new TextEncoder().encode('<!doctype html><head><meta name="ns-release" content="'+(release+1)+'"></head>');
+  fetch:async(url)=>{state.fetches++;const data=new TextEncoder().encode('<!doctype html><head><meta name="ns-release" content="'+remoteRelease+'"></head>');
    let done=false;return {ok:true,url:loc.origin+'/',body:{getReader(){return {read:async()=>done?{done:true}:(done=true,{done:false,value:data}),cancel:async()=>{}}}}};},
   AbortController};
  vm.runInNewContext(updater,ctx,{timeout:1000});
@@ -85,5 +98,30 @@ function env({android=true,mode='menu',role='',phase='idle',arenaBusy=false,rele
  browserCombat.runtime.NET.role='';browserCombat.runtime.NET.phase='idle';browserCombat.ctx.G.mode='menu';
  await browserCombat.window.NS257_LIVE_REFRESH.checkNow(false);
  ok(browserCombat.state.locReplaced.length===1,'browser safely updates after the match returns to main menu');
+ // Browser and Android expose a tiny button by the displayed build, never a forced
+ // mid-wave reload. The remote result is checked without altering loaded scripts.
+ const manualMp=env({mode:'play',phase:'playing',role:'host',buttons:true});
+ const hudButton=manualMp.ui.get('ns266BadgeRefresh'),menuButton=manualMp.ui.get('ns266MenuRefresh');
+ ok(hudButton&&menuButton&&hudButton.style.cssText.includes('pointer-events:auto'),'both manual refresh controls are tappable');
+ hudButton.events.click({preventDefault(){},stopPropagation(){}});
+ await new Promise(resolve=>setImmediate(resolve));
+ ok(manualMp.state.fetches===1&&manualMp.window.NS257_LIVE_REFRESH.pending===version+1,
+  'manual tap checks the actual remote release once');
+ ok(manualMp.state.locReplaced.length===0,'manual update discovery does not interrupt active multiplayer');
+ ok(manualMp.ui.get('ns266VersionCheckStatus')?.textContent.includes('nakon partije'),
+  'in-game update feedback explains the safe handoff');
+ const currentButton=env({mode:'play',phase:'playing',role:'guest',buttons:true,remoteRelease:version});
+ currentButton.ui.get('ns266BadgeRefresh').events.click({preventDefault(){},stopPropagation(){}});
+ await new Promise(resolve=>setImmediate(resolve));
+ ok(currentButton.window.NS257_LIVE_REFRESH.pending===0&&currentButton.state.locReplaced.length===0,
+  'same version never queues reload');
+ ok(currentButton.ui.get('ns266VersionCheckStatus')?.textContent.includes('najnoviju dostupnu verziju'),
+  'manual check explicitly reports no newer version');
+ // A missing/invalid release response must not falsely report the installed build as newest.
+ const offlineResponse=env({mode:'play',phase:'playing',role:'host',buttons:true,remoteRelease:0});
+ offlineResponse.ui.get('ns266BadgeRefresh').events.click({preventDefault(){},stopPropagation(){}});
+ await new Promise(resolve=>setImmediate(resolve));
+ ok(offlineResponse.ui.get('ns266VersionCheckStatus')?.textContent.includes('Nije uspela provera'),
+  'invalid/offline release cannot be reported as up to date');
  console.log('PASS V253 ANDROID INSTALL-ONCE LIVE UPDATE',JSON.stringify({checks,serverProbes:joined.state.fetches,joinSafe:true,soloSafe:true,version}));
 })().catch(e=>{console.error(e);process.exitCode=1});
