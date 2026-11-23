@@ -25,9 +25,9 @@ assert.equal(context.lobbyPendingReturn().length,0,'expired reservation is no lo
 context.NET.role='guest';
 assert.equal(context.lobbyPendingReturn().length,0,'guests never authoritatively reserve peers');
 assert.match(html,/NET\.phase==='lobby'\?300000:180000/,'lobby seat is reserved for five minutes');
-assert.match(html,/lobbyPendingReturn\(\)\.length===0&&roster\.every/,'all-ready start excludes offline reserved seats');
-assert.match(html,/lobbyPendingReturn\(\)\.length>0\|\|!latest\.every/,'pending start cancels when player backgrounds');
-assert.match(html,/lobbyPendingReturn\(\)\.length>0\|\|\(!NET\.forceRequest/,'force start cannot abandon reserved phone');
+assert.match(html,/lobbyPendingReturn\(\)\.length===0&&\s*chosen\.slice\(1\)\.every/,'all-ready start excludes offline reserved seats');
+assert.match(html,/lobbyPendingReturn\(\)\.length>0\|\|\s*!nowReady\.slice\(1\)\.every/,'pending start cancels when player backgrounds');
+assert.match(html,/lobbyPendingReturn\(\)\.length>0\|\|roster\.slice\(1\)\.some/,'force start cannot abandon reserved phone');
 assert.match(html,/function ns147ResumeMobileRoom\(\)/,'foreground resumes same room');
 assert.match(html,/document\.addEventListener\('resume',ns147ResumeMobileRoom\)/,'Android resume lifecycle covered');
 assert.match(html,/NET\.phase='connecting';NET\.worldReady=false;NET\.roster=\[\];\s*\/\/ Keep backgrounded Android players in the same lobby/,'lobby UI remains open on brief disconnect');
