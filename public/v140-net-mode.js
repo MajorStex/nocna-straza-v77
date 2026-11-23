@@ -1861,6 +1861,17 @@ function mountCompactArenaHud(root,style){
  wrap.id='ns230TopHud';root.insertBefore(wrap,bar);wrap.append(bar,get('ns192MapBtn'));
  const line=(id,...ids)=>{const row=document.createElement('div');row.id=id;for(const key of ids){const node=get(key);if(node)row.append(node)}bar.append(row);return row};
  line('ns230StatusRow','ns140Status','ns140Stats','ns152Music','ns152Sound','ns157Pause','ns140Retry','ns140Close');
+ // Small manual release probe right next to the loaded version/FPS text.
+ // It only checks metadata: the shared updater defers navigation during any live run.
+ const versionRefresh=document.createElement('button');
+ versionRefresh.id='ns266ArenaRefresh';versionRefresh.type='button';versionRefresh.textContent='↻';
+ versionRefresh.title='Proveri novu verziju';
+ versionRefresh.setAttribute('aria-label','Proveri da li postoji novija verzija igre');
+ versionRefresh.onclick=event=>{event.preventDefault();event.stopPropagation();
+  window.NS257_LIVE_REFRESH?.manualCheck(versionRefresh)};
+ const statusStats=get('ns140Stats');
+ if(statusStats?.insertAdjacentElement)statusStats.insertAdjacentElement('afterend',versionRefresh);
+ else get('ns230StatusRow')?.appendChild(versionRefresh);
  line('ns230WaveRow','ns152Hud','ns195Run');
  line('ns230ProgressRow','ns168XpHud');
  const objective=get('ns208Objective');objective.removeAttribute('style');bar.append(objective);
@@ -1872,6 +1883,7 @@ function mountCompactArenaHud(root,style){
  #ns230StatusRow{flex-wrap:wrap}
  #ns230StatusRow #ns140Status{flex:1 1 65px;min-width:0;font:700 10px/1.25 system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  #ns230StatusRow #ns140Stats{flex:0 0 auto;max-width:none;font:10px/1.25 monospace;color:#c9ded2;white-space:nowrap}
+ #ns230StatusRow #ns266ArenaRefresh{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:21px;height:21px;padding:0;border:1px solid #789787;border-radius:5px;background:#294c3e;color:#e2fae9;font:700 15px/1 system-ui;cursor:pointer;touch-action:manipulation;pointer-events:auto}
  #ns230StatusRow button{pointer-events:auto}
  #ns230TopHud #ns152Hud{position:static;display:flex;align-items:baseline;gap:4px;flex:1 1 auto;min-width:0;padding:0;border:0;background:transparent;text-align:left;flex-wrap:wrap}
  #ns230TopHud #ns152Hud strong{font:800 11px/1.2 system-ui;display:inline;color:#ffe5a0}
