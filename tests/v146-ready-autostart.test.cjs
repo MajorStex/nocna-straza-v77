@@ -12,9 +12,9 @@ assert.ok(unlock,'arena unlock level is declared in real client');
 function scenario({players=2,synced=true,ready=true,mode='normal',post=false,busy=false}={}){
  const roster=Array.from({length:players},(_,i)=>({id:'p'+(i+1),ready,level:10}));
  const timers=new Map();let next=0,started=0;
- const net={role:'host',phase:'lobby',code:'ABCDEF',round:0,localId:'p1',worldReadyPlayers:new Map(roster.slice(1).map(p=>[p.id,synced]))};
+ const net={role:'host',phase:'lobby',code:'ABCDEF',round:0,localId:'p1',localReady:ready,worldReadyPlayers:new Map(roster.slice(1).map(p=>[p.id,synced]))};
  const env={NS140_TEMP_UNLOCK_LEVEL:Number(unlock[1]),NET:net,NS97_POST:{active:post},selectedMode:mode,window:{NS140_ARENA:{busy}},lobbyPendingReturn:()=>[],
-  currentLobbyRoster:()=>roster,startLobbyMatch:()=>{started++;return true;},
+  currentLobbyRoster:()=>roster,ns249ReadyRoster:()=>roster.filter((p,i)=>i===0||p.ready).filter((p,i)=>i===0||net.worldReadyPlayers.get(p.id)===true),startLobbyMatch:()=>{started++;return true;},
   setTimeout:fn=>{const id=++next;timers.set(id,fn);return id},
   clearTimeout:id=>timers.delete(id)};
  vm.createContext(env);vm.runInContext(snippet,env,{timeout:1000});
@@ -26,7 +26,7 @@ let t=scenario();t.schedule();assert.equal(t.pending,1,'all Ready schedules one 
 assert.equal(t.pending,1,'repeat broadcasts cannot postpone countdown');t.flush();
 assert.equal(t.started,1,'partija auto-starts when the final player is Ready');t.schedule();t.flush();
 assert.equal(t.started,1,'repeated room broadcasts cannot create duplicate matches');
-t=scenario({ready:false});t.schedule();assert.equal(t.pending,0,'not Ready never starts');t.roster[1].ready=true;t.schedule();assert.equal(t.pending,0);t.roster[0].ready=true;t.schedule();t.flush();assert.equal(t.started,1);
+t=scenario({ready:false});t.schedule();assert.equal(t.pending,0,'not Ready never starts');t.roster[1].ready=true;t.schedule();assert.equal(t.pending,0);t.roster[0].ready=true;t.net.localReady=true;t.schedule();t.flush();assert.equal(t.started,1);
 t=scenario({synced:false});t.schedule();assert.equal(t.pending,0,'wait for world transfer before starting');t.net.worldReadyPlayers.set('p2',true);t.schedule();t.flush();assert.equal(t.started,1);
 t=scenario({players:1});t.schedule();assert.equal(t.pending,0,'never start solo as co-op');
 t=scenario();t.schedule();t.roster[1].ready=false;t.flush();assert.equal(t.started,0,'Ready canceled during countdown prevents start');
