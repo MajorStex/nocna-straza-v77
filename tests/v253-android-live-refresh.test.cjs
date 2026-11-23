@@ -10,6 +10,18 @@ ok(html.includes('<title>Night Watch v'+version),'tab reflects live release');
 ok(html.includes('VERZIJA V'+version+' · TALASI I SANDUCI'),'main menu version');
 ok((html.match(new RegExp('VERZIJA V'+version+' · VILLAGE \\+ CAVE','g'))||[]).length===2,'pause and lobby version');
 ok(html.includes('v253-android-live-refresh.js?v='+version),'APK live update asset is included');
+if(version===264){
+ const pos=html.indexOf('/* V264 PUBLIC MANUAL RELEASE CHECK');
+ const inline=pos>=0?html.slice(html.lastIndexOf('<script>',pos)+8,html.indexOf('</script>',pos)):'';
+ ok(!!inline,'V264 public hotfix is loaded without changing old asset paths');
+ new vm.Script(inline,'v264-manual-version-hotfix.js');
+ for(const id of ['ns264MenuUpdate','ns264BadgeUpdate','ns264ArenaUpdate'])
+  ok(inline.includes(id),'manual version check mounting '+id);
+ ok(inline.includes("credentials:'same-origin'")&&inline.includes("cache:'no-store'"),
+  'manual probe fetches the authoritative same-origin release without browser cache');
+ ok(inline.includes('safeToRefresh')&&inline.includes('if(safeMenu())'),
+  'manual probe never replaces a live multiplayer or SOLO session');
+}
 ok(html.includes('v140-net-mode.js?v='+version+'&amp;release='+version),'gameplay script invalidates stale Android cache');
 ok(html.includes('v115-village.js?v='+version+'&amp;ui='+version),'Village Android JS invalidates cache');
 ok(html.includes('v165-classic-voice.js?v='+version+'&amp;ui='+version),'voice script invalidates cache');
