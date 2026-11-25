@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync('public/index.html','utf8'),auth=fs.readFileSync('public/auth-v82.js','utf8'),arena=fs.readFileSync('public/v140-net-mode.js','utf8');
-assert.match(html,/name="ns-release" content="26[234]"/);
+assert.match(html,/name="ns-release" content="26[2345]"/);
 for(const id of ['ns262RunPicker','ns262RunSelect','ns262RunContinue','ns262RunRefresh','ns262VersionNotice'])
  assert(html.includes('id="'+id+'"'),id+' must exist');
 const p=html.indexOf(' function autoSave(){',html.indexOf('const NSX=(()=>{'));
@@ -45,8 +45,8 @@ assert.equal(env.resumeSelectedRun(),true);assert.equal(restored.wave,3);
 assert.equal(env.availableRuns().length,2,'selecting must never erase the other run');
 assert.match(auth,/function isRunArchiveKey\(k\)/);
 assert.match(auth,/isRunSaveKey\(k\).*isRunArchiveKey\(k\)/);
-assert.match(auth,/isRunArchiveKey\(k\)\|\|isNewZoneRunKey\(k\)\)\&\&!remoteSaved\.has\(k\)/);
-assert.match(auth,/isRunArchiveKey\(k\)\|\|isNewZoneRunKey\(k\)\)\&\&!local\.has\(k\)/);
+assert.match(auth,/isRunArchiveKey\(k\)\|\|isNewZoneRunKey\(k\)\|\|isPersistentMpIndexKey\(k\)\)\&\&!remoteSaved\.has\(k\)/);
+assert.match(auth,/isRunArchiveKey\(k\)\|\|isNewZoneRunKey\(k\)\|\|isPersistentMpIndexKey\(k\)\)\&\&!local\.has\(k\)/);
 assert.match(arena,/function ns262VersionMismatch\(\)/);
 assert.doesNotMatch(arena,/b\.leaveLobby\?\.\(\)/);
 assert.match(arena,/window\.NS109_VILLAGE\?\.open\?\.\(\)/);

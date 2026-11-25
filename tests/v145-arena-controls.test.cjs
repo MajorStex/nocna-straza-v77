@@ -22,7 +22,8 @@ assert.match(source,/attackT:age>=0&&age<=9/);
 assert.match(html,/attackT:Math\.max\(0,Math\.min\(\.30,Number\(options\.attackT\)\|\|0\)\)/);
 assert.match(source,/g\.arc\(0,0,53,from,to\)/);
 assert.doesNotMatch(source,/g\.arc\(p\.x,p\.y,54,-\.8,\.7\)/);
-assert.doesNotMatch(source,/coopXP|awardMP|localStorage\.setItem/);
+assert.doesNotMatch(source,/coopXP|awardMP/,'client-side multiplayer reward grant is forbidden');
+assert.match(source,/localStorage\.setItem\(key,raw\)/,'local SOLO saves are intentionally persisted');
 new Function(source);
 (async()=>{
  const bin=['/usr/bin/google-chrome','/usr/bin/chromium','/opt/google/chrome/chrome'].find(fs.existsSync);

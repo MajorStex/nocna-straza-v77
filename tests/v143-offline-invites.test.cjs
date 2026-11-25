@@ -34,6 +34,7 @@ const env={
  socialPacket:t=>({t,id:'HOST5678',name:'Host'}),
  socialSend:(id,p)=>{if(!env.SOCIAL.conns.get(id)?.open)return false;sent.push({id,p});return true},
  toast:m=>messages.push(m),
+ NS252_NOTICE:{show:()=>{},inviteSent:()=>{}},
  localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
  Date,Map,JSON,Object,Array,Number,String,Math,Set,
 };

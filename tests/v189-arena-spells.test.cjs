@@ -42,7 +42,8 @@ const world={w:4200,h:4200},players=new Map();for(let i=1;i<=6;i++){const id='p'
  const start=src.indexOf('// BEGIN V194 BREAKABLES'),end=src.indexOf('// END V194 BREAKABLES',start);
  const cs=src.indexOf('function arenaAcidClear('),ce=src.indexOf('\nfunction stepArenaWorms',cs);
  assert(start>=0&&end>start&&cs>=0&&ce>cs);
- const A=new Function(src.slice(cs,ce)+'\n'+src.slice(start,end)+'\nreturn {arenaBreakInit,arenaBreakPacket,arenaBreakRestore,arenaBreakHit,arenaFieldKits}')();
+ const caveSecret=src.slice(src.indexOf('function expCaveSecretOpen(b)'),src.indexOf('\nfunction expCaveStep(',src.indexOf('function expCaveSecretOpen(b)')));assert(caveSecret,'cave secret integration helper exists');
+ const A=new Function(caveSecret+'\n'+src.slice(cs,ce)+'\n'+src.slice(start,end)+'\nreturn {arenaBreakInit,arenaBreakPacket,arenaBreakRestore,arenaBreakHit,arenaFieldKits}')();
  const o={kind:'barrel',x:90,y:90,w:20,h:20},solid={kind:'tree',x:222,y:222,w:30,h:30};
  const base={w:4200,h:4200,obstacles:[o,solid],classicProps:[{type:'barrel',x:100,y:100,r:18,seed:0},{type:'tree',x:237,y:237,r:20,seed:3}]};
  const w={...base},b=A.arenaBreakInit(base),p={id:'p1',x:55,y:100,hp:40,maxHp:100,online:true};
@@ -69,8 +70,9 @@ const world={w:4200,h:4200},players=new Map();for(let i=1;i<=6;i++){const id='p'
  p.x=400;p.y=400;assert(!M.arenaTrade(e,p,'ironHeart',2,team));p.arenaKeys=1;assert(M.arenaTrade(e,p,'ironHeart',3,team));assert.equal(p.arenaKeys,0);assert(p.guildUnlocked);assert.equal(p.xp,33);assert.equal(p.maxHp,135);
  p.xp=200;assert(!M.arenaTrade(e,p,'ironHeart',4,team));assert.equal(p.xp,200);p.x=900;p.y=900;assert(!M.arenaTrade(e,p,'healing',5,team));
  const landmark=e.landmarks.find(o=>o.type==='relic');p.x=landmark.x;p.y=landmark.y;assert(M.arenaTrade(e,p,'putnik',10,team));assert.equal(p.xpNeed,184);assert.equal(q.xpNeed,184);assert.equal(e.vow,'putnik');assert(!M.arenaTrade(e,p,'blood',11,team));
- e.kills=17;const mob={kind:'goblin',x:p.x,y:p.y};M.arenaExploreKill(e,p,mob,11,false);M.arenaExploreKill(e,p,mob,12,false);assert.equal(e.kills,18);assert.equal(e.drops.filter(d=>d.type==='key').length,1);
- q.x=p.x;q.y=p.y;M.arenaExplorePickup(e,team);assert.equal(p.arenaKeys,1);assert(!q.arenaKeys);
+ e.kills=5;const mob={kind:'goblin',x:p.x,y:p.y};M.arenaExploreKill(e,p,mob,11,false);M.arenaExploreKill(e,p,mob,12,false);assert.equal(e.kills,6);assert.equal(e.drops.filter(d=>d.type==='key').length,1);
+ q.x=p.x;q.y=p.y;M.arenaExplorePickup(e,team);assert.equal(p.arenaKeys,0,'player who already unlocked the forge does not need another key');assert.equal(q.arenaKeys,1,'other player gets the shared key');
+ e.kills=17;M.arenaExploreKill(e,p,{kind:'goblin',x:p.x,y:p.y},13,false);assert.equal(e.kills,18);assert(e.drops.some(d=>d.type==='shard'),'18th kill gives a shard rather than a duplicate forge key');
  e.kills=99;M.arenaExploreKill(e,p,{kind:'worm',x:p.x,y:p.y},14,false);assert(M.arenaRunMask(e)&1);
  M.arenaExploreKill(e,p,{kind:'worm',x:p.x,y:p.y},15,true);assert(e.invalid);assert.equal(M.arenaRunMask(e),0);
  const restored=M.arenaExploreInit(world);M.arenaExploreRestore(restored,e);assert.equal(restored.vow,'putnik');assert.equal(restored.kills,100);assert(restored.invalid);
@@ -87,7 +89,7 @@ const world={w:4200,h:4200},players=new Map();for(let i=1;i<=6;i++){const id='p'
  const w={w:4200,h:4200,r:14,speed:156,obstacles:[],classicProps:[]},z=A.expInit(w),p={id:'p1',online:true,hp:100,maxHp:100},q={id:'p2',online:true,hp:100,maxHp:100},team=new Map([[p.id,p],[q.id,q]]);
  assert.equal(z.portals.length,2);assert.deepEqual(z.portals,A.expInit(w).portals);Object.assign(p,z.portals[0],{id:'p1'});Object.assign(q,p,{id:'p2',x:p.x+600});
  assert(!A.expAllowed(z,team,p,1));A.expDrop(z,{kind:'troll',x:p.x,y:p.y},false);assert(A.expCollect(z,team));assert(z.key);assert(!A.expAllowed(z,team,p,1));q.finalDead=true;q.hp=0;assert(A.expAllowed(z,team,p,1));q.finalDead=false;q.hp=100;q.x=p.x+20;assert(A.expAllowed(z,team,p,1));
- for(const id of [1,2]){const world=A.expWorld(w,id),m=A.expMobs(id,1,10);A.expPlace(team,A.EXP_START,10);assert([...team.values()].every(p=>A.arenaAcidClear(world,p.x,p.y,p.x,p.y,14)));assert(m.every(p=>A.arenaAcidClear(world,p.x,p.y,p.x,p.y,p.bodyRadius||14)));assert.equal(w.obstacles.length,0)}
+ for(const id of [1,2]){const world=A.expWorld(w,id),m=A.expMobs(id,1,10,world);A.expPlace(team,A.EXP_START,10);assert([...team.values()].every(p=>A.arenaAcidClear(world,p.x,p.y,p.x,p.y,14)));assert(m.every(p=>A.arenaAcidClear(world,p.x,p.y,p.x,p.y,p.bodyRadius||14)));assert.equal(w.obstacles.length,0)}
  z.id=1;const mobs=A.expMobs(1,1,10);assert(mobs.every(m=>m.labFrozen));p.x=mobs[0].x;p.y=mobs[0].y;assert(!A.expWake(mobs,team,z));assert(mobs.every(m=>m.labFrozen));assert(!A.expReward(z,mobs,team));p.x=1480;p.y=840;assert(A.expWake(mobs,team,z));assert(mobs.every(m=>!m.labFrozen));assert(!A.expWake(mobs,team,z));mobs.forEach(m=>m.hp=0);assert(A.expReward(z,mobs,team));assert.equal(p.arenaShards,3);assert(!A.expReward(z,mobs,team));A.expPlace(team,A.EXP_EXIT,100);assert(A.expAllowed(z,team,p,0));
  assert(JSON.stringify(A.expPacket(z)).length<40);assert(/applyExp\(m\.expedition\);applyRule\(m\.rule\);[^\n]*applyArenaBreakPacket/.test(src));assert(src.includes('q[0]>=300&&q[0]<=306'));
  console.log('V196 deterministic maps, key, shared party entry, sleeping guards, bounded snapshot IDs, single reward PASS');

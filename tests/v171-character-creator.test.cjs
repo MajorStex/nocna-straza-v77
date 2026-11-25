@@ -3,9 +3,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {chromium}=require('playwright-core');
 const ROOT=path.resolve(__dirname,'../public'),source=fs.readFileSync(path.join(ROOT,'v171-character-creator.js'),'utf8'),html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
 new Function(source);
-assert.match(html,/v171-character-creator\.js\?v=17[12345678]/);
+assert(Number(html.match(/v171-character-creator\.js\?v=(\d+)/)?.[1])>=171,'creator cache version not older than original feature');
 assert(Number(html.match(/name="ns-release" content="(\d+)"/)?.[1])>=171,'release must not regress below V171');
-assert.match(html,/v115-village\.js\?v=\d+&amp;ui=17[078]/);assert.equal(Number(html.match(/v115-village\.js\?v=(\d+)/)?.[1]),Number(html.match(/name="ns-release" content="(\d+)"/)?.[1]));
+assert.match(html,/v115-village\.js\?v=\d+&amp;ui=\d+/);assert.equal(Number(html.match(/v115-village\.js\?v=\d+&amp;ui=(\d+)/)?.[1]),Number(html.match(/name="ns-release" content="(\d+)"/)?.[1]));assert.equal(Number(html.match(/v115-village\.js\?v=(\d+)/)?.[1]),Number(html.match(/name="ns-release" content="(\d+)"/)?.[1]));
 assert(Number(html.match(/v140-net-mode\.js\?v=(\d+)/)?.[1])>=168,'arena asset version must not regress');
 assert(!/new WebSocket|fetch\(|XMLHttpRequest|new Audio\(|https?:\/\//.test(source),'isolated, no remote requests or network traffic');
 (async()=>{
@@ -80,7 +80,11 @@ assert(!/new WebSocket|fetch\(|XMLHttpRequest|new Audio\(|https?:\/\//.test(sour
    const next=await page.evaluate(()=>window.NS171_CREATOR.test.simulation);
    assert(next.wave>first.wave&&next.mobs[0].hp>first.mobs[0].hp,'enemy stats grow with next wave');
    for(let j=0;j<15;j++)await page.locator('[data-action=spawn]').click();
-   assert.equal(await page.evaluate(()=>window.NS171_CREATOR.test.simulation.mobs.length),12,'bounded entity count');
+   assert.equal(await page.evaluate(()=>window.NS171_CREATOR.test.simulation.mobs.length),16,'manual spawns are allowed up to the new 24-actor limit');
+   await page.evaluate(()=>{for(let j=0;j<25;j++)document.querySelector('[data-action=spawn]').click()});
+   const capped=await page.evaluate(()=>window.NS171_CREATOR.test.simulation.mobs.length);
+   assert(capped>=16&&capped<=24,'actor spawns stay within cap even when map has no free space: '+capped);
+   assert.match(source,/MAX_MOBS=24/,'editor must enforce 24-actor cap');
    await page.locator('[data-action=close]').click();
    await page.locator('#ns171HeroBtn').click();
    assert.equal(await page.evaluate(()=>window.NS171_CREATOR.test.saved.length),2,'both character types persisted');

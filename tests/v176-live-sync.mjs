@@ -10,15 +10,16 @@ const resp=await fetch(base+'/arena/create',{method:'POST',headers:{'content-typ
 const peers=[],timers=[];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function connect(id,seq=0){const ws=new WebSocket(room.ws),p={ws,id,seq,started:false,snaps:[],times:[],sizes:[],closed:false};peers.push(p);
-ws.addEventListener('open',()=>ws.send(JSON.stringify({t:'hello',id,protocol:140,ticket:room.tickets[id]})));
-ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t==='start')p.started=true;if(m.t==='s'){p.snaps.push(m);p.times.push(Date.now());p.sizes.push(Buffer.byteLength(e.data))}});
+ws.addEventListener('open',()=>ws.send(JSON.stringify({t:'hello',id,protocol:140,ticket:room.tickets[id],startAck:1})));
+ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t==='start'){p.started=true;if(ws.readyState===1)ws.send(JSON.stringify({t:'startAck'}))}if(m.t==='s'){p.snaps.push(m);p.times.push(Date.now());p.sizes.push(Buffer.byteLength(e.data))}});
 ws.addEventListener('close',()=>p.closed=true);return p}
 async function until(fn,label,limit=18000){const start=Date.now();while(Date.now()-start<limit){if(fn())return;await sleep(70)}throw Error(label+' '+JSON.stringify(peers.map(p=>[p.id,p.started,p.snaps.length,p.closed])))}
 function move(p,i){timers.push(setInterval(()=>{if(p.ws.readyState===1)p.ws.send(JSON.stringify({t:'i',seq:++p.seq,ax:i%2?50:-50,ay:i%3?15:-15,attack:1}))},50))}
-const world=s=>JSON.stringify({players:s.players,mobs:s.mobs,drops:s.drops,chests:s.chests,wave:s.wave,choice:s.choice});
+// The modern server serializes one shared world; crystals and spell status are seat-local.
+const world=s=>JSON.stringify({players:s.players,mobs:s.mobs,chests:s.chests,wave:s.wave,choice:s.choice});
 try{
 for(const id of seats)connect(id);const initial=peers.slice();
-await until(()=>initial.every(p=>p.started&&p.snaps.some(s=>s.totalMobs===60&&s.mobs.length===60)),'6 seats + 60 enemies');
+await until(()=>initial.every(p=>p.started&&p.snaps.some(s=>s.players.length===6&&(h.arenaRelease>=211?(s.waveTotal>=12&&s.mobs.length>=4&&s.mobs.length<=38):(s.totalMobs===60&&s.mobs.length===60)))),'6 seats + authoritative horde');
 initial.forEach(move);await sleep(4500);
 const maps=initial.map(p=>new Map(p.snaps.map(s=>[s.tick,s])));const common=[...maps[0].keys()].filter(t=>maps.every(m=>m.has(t)));assert(common.length>=10,'common ticks '+common.length);
 let mismatches=0;for(const t of common){const canonical=world(maps[0].get(t));if(maps.some(m=>world(m.get(t))!==canonical))mismatches++}assert.equal(mismatches,0,'world differs at same tick');
@@ -29,5 +30,5 @@ await until(()=>guest.snaps.at(-1).tick>last+15,'remaining peers keep running');
 const next=connect(old.id,old.seq);await until(()=>next.started&&next.snaps.length>=3,'same seat reconnect');move(next,0);
 await until(()=>next.snaps.at(-1).ack>old.seq,'reconnected input acknowledged');
 const after=guest.snaps.at(-1).tick;next.ws.send(JSON.stringify({t:'leave'}));await until(()=>guest.snaps.at(-1).tick>after+15,'room independent of creator');
-console.log('V176 LIVE SYNC PASS',JSON.stringify({serverBuild:h.arenaBuild,clients:6,mobs:60,commonTicks:common.length,mismatches,p95SnapshotGapMs:p95,avgSnapshotBytes:avg,counts:initial.map(p=>p.snaps.length),reconnect:true,hostless:true}));
+console.log('V176 LIVE SYNC PASS',JSON.stringify({serverBuild:h.arenaBuild,clients:6,mobs:initial[0].snaps.at(-1).mobs.length,commonTicks:common.length,mismatches,p95SnapshotGapMs:p95,avgSnapshotBytes:avg,counts:initial.map(p=>p.snaps.length),reconnect:true,hostless:true}));
 }finally{for(const t of timers)clearInterval(t);for(const p of peers)try{p.ws.close()}catch{}}

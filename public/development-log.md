@@ -1,5 +1,5 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 264 -->
+<!-- current-release: 265 -->
 <!-- reviewed: 2026-11-22 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
 
@@ -32,6 +32,13 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+
+### V265 — 22.11.2026 (RAZVOJNA GRANA: potvrđeni MP identitet i trajne partije)
+- Novi MP protokol u Nove zoni planira proveru Firebase ID tokena (samo potvrđeni nalog), čuvanje run-a do sedam dana, server Save & Exit glasanje, nastavak jednog preživelog bez ostalih, do šest jedinstvenih naloga, pozivnice i čekanje novih igrača do narednog talasa.
+- Frontend u razvojnoj grani dodaje dugmad za sačuvane MP partije, pozivnice i glasanje, ali ne upisuje lokalno multiplayer XP, HP ili server-mob stanje. Postojeće SOLO čuvanje i Classic ostaju odvojeni.
+- Klijent i autoritativni server moraju proći odgovarajuće integracione testove i objaviti se koordinisano. Dok ne bude potvrđena kompatibilnost i sve kontrolne tačke, V265 se NE SME tretirati kao LIVE. Moguće rupe sa offline avatarima, host migracijom, duplim nagradama i rejoin procedurom zahtevaju stvaran browser/Worker test.
+
+
 
 ### V264 (izdvojena razvojna grana) — Nastavak Nove zone iz tačne pozicije
 - SOLO tokom igranja periodično čuva stvarni XP, nivo, HP, poziciju, neprijatelje uključujući one koji su mrtvi, preostale neprijatelje, dropove, opremu, stanje izbora i kontrolisane tajmere. Čuva se i pri izlasku / gašenju / slanju aplikacije u pozadinu.

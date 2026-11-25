@@ -10,6 +10,8 @@ assert.match(html,new RegExp('<title>Night Watch v'+release+'\\b'),'title matche
 assert(html.includes('VERZIJA V'+release+' ·'),'menu matches actual build');
 assert(html.includes('v140-net-mode.js?v='+release+'&amp;release='+release),'Android/WebView must get the latest Arena HUD');
 assert.match(arena,/const compact='V'\+NS140_RELEASE\+' · FPS '\+N\.fps/,'release and FPS share the top-right Arena HUD');
+assert(arena.includes("versionRefresh.id='ns266ArenaRefresh'"),'manual update check sits by Arena version and FPS');
+assert(arena.includes('NS257_LIVE_REFRESH?.manualCheck(versionRefresh)'),'Arena button runs the shared safe version probe');
 assert.match(arena,/'VERZIJA V'\+NS140_RELEASE\+' \| FPS '/,'full release included in Arena diagnostics');
 assert.match(arena,/#ns140Stats\{max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0\}/,'responsive header keeps build visible before network ping');
 const line=arena.split('\n').find(x=>x.startsWith('const NS140_RELEASE='));
