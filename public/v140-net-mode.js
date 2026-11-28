@@ -933,15 +933,31 @@ function expPlace(players,point,tick){let i=0;for(const p of players.values()){c
 function expWake(mobs,players,z,world,wave,tick){
  if(z?.id!==1)return false;
  const living=[...players.values()].filter(p=>p.online&&p.hp>0&&!p.knocked&&!p.finalDead&&!p.paused&&!p.background);
- // Upgrade older Temple saves safely: no pre-diamond combat entity may remain.
+ // V105 behavior restored: the sleeping figures are purely scenery, not
+ // combat entities. Even explosions and auto-attacks have nothing to damage.
  if(!z.core&&mobs.length)mobs.splice(0,mobs.length);
  const collected=!z.core&&living.some(p=>expNear(p,EXP_CORE,36));
  if(collected){
-  z.core=true;z.wakeTick=tick;
-  for(const m of expMobs(1,wave,tick,world,true))mobs.push(m);
+  z.core=true;z.wakeTick=tick;z.templeSpawned=0;
+  z.templeTotal=world?.templeSleepers?.length||0;
  }
- if(z.core)for(const m of mobs)if(m.expSleeping&&tick>=(m.expWakeAt??(z.wakeTick+24+(m.id-300)*10))){
-  m.expSleeping=false;m.labFrozen=false;m.attackAt=Math.max(tick+20,m.attackAt||0);
+ if(z.core&&!(z.done&2)){
+  if(!Number.isInteger(z.wakeTick)||z.wakeTick<=0)z.wakeTick=tick;
+  if(!Number.isInteger(z.templeSpawned)){
+   // Legacy saved Temple run: start a safe new wave, never clone an old one.
+   mobs.splice(0,mobs.length);z.templeSpawned=0;
+  }
+  const template=world?.templeSleepers||[],total=template.length;
+  z.templeTotal=total;
+  const due=Math.max(0,Math.min(total,Math.floor((tick-z.wakeTick-24)/10)+1));
+  if(due>z.templeSpawned){
+   const guards=expMobs(1,wave,tick,world,true);
+   for(let i=z.templeSpawned;i<due;i++){
+    const m=guards[i];m.expSleeping=false;m.labFrozen=false;m.expWakeAt=0;
+    mobs.push(m);
+   }
+   z.templeSpawned=due;
+  }
  }
  return collected;
 }
@@ -956,7 +972,7 @@ function expChestRope(z,e,chestId,mode,lab=false){
  z.rope=true;return true;
 }
 function expRope(z,e,p){if(!z||z.id||z.rope||!arenaTradeNear(e,p,'guild')||(p.xp||0)<58||(!p.guildUnlocked&&!(p.arenaKeys>0)))return false;if(!p.guildUnlocked){p.arenaKeys--;p.guildUnlocked=true}p.xp-=58;z.rope=true;return true}
-function expReward(z,mobs,players){if(!z?.id||(z.id===1&&!z.core)||(z.done&(1<<z.id))||mobs.some(m=>m.hp>0))return false;z.done|=1<<z.id;for(const p of players.values())if(p.online&&p.hp>0&&!p.knocked&&!p.finalDead){p.arenaShards=Math.min(999,(p.arenaShards||0)+3);p.hp=Math.min(p.maxHp||100,p.hp+25)}return true}
+function expReward(z,mobs,players){if(!z?.id||(z.id===1&&(!z.core||(z.templeSpawned||0)<(z.templeTotal||21)))||(z.done&(1<<z.id))||mobs.some(m=>m.hp>0))return false;z.done|=1<<z.id;for(const p of players.values())if(p.online&&p.hp>0&&!p.knocked&&!p.finalDead){p.arenaShards=Math.min(999,(p.arenaShards||0)+3);p.hp=Math.min(p.maxHp||100,p.hp+25)}return true}
 function expPacket(z){return z?[z.id,z.rev,z.done,z.key?1:0,z.rope?1:0,z.keyDrop?[Math.round(z.keyDrop.x),Math.round(z.keyDrop.y)]:null,z.core?1:0,z.layout||0,z.restUsed?1:0,z.secretClaimed?1:0,z.id===1?(z.wakeTick||0):0]:[0,0,0,0,0,null,0,0,0,0,0]}
 // END V196 EXPEDITIONS
 // BEGIN V197 RULESETS
@@ -2891,7 +2907,7 @@ function stepSolo(dt){
   if(!LAB.enabled&&!N.soloRewardBlocked)N.resultActiveTicks=(N.resultActiveTicks||0)+1;
   const combatBefore=arenaCombatBefore(N.soloMobs,N.players);
   const extraKill=m=>{m.deadUntil=N.soloTick+105;N.soloKills++;me.kills++;spawnSoloXpCrystal(m)};
-  if(N.expedition?.id&&expWake(N.soloMobs,N.players,N.expedition,N.world,N.soloWave,N.soloTick)){N.soloTotal=N.soloMobs.length;announceArena('DIJAMANT UZET · ČUVARI SE BUDE');A()?.play('boss')}
+  if(N.expedition?.id&&expWake(N.soloMobs,N.players,N.expedition,N.world,N.soloWave,N.soloTick)){N.soloTotal=N.expedition.templeTotal||N.soloMobs.length;announceArena('DIJAMANT UZET · ČUVARI SE BUDE');A()?.play('boss')}
   arenaCombatExtras(me,N.soloMobs,N.world,N.soloTick,extraKill,showArenaSpell,soloDamageRule);
   arenaPerkTick(me,N.soloTick);N.soloInvul=Math.max(N.soloInvul,me.shield||0);arenaSpellTick(me,N.looks.get('p1')?.look?.heroClass||'warrior');arenaSpellExpire(N.soloMobs,N.soloTick);
   // Fixed physics 30Hz, steering only at 15Hz, interpolation at display FPS.
