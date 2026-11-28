@@ -22,7 +22,14 @@ assert.match(source,/attackT:age>=0&&age<=9/);
 assert.match(html,/attackT:Math\.max\(0,Math\.min\(\.30,Number\(options\.attackT\)\|\|0\)\)/);
 assert.match(source,/g\.arc\(0,0,53,from,to\)/);
 assert.doesNotMatch(source,/g\.arc\(p\.x,p\.y,54,-\.8,\.7\)/);
-assert.doesNotMatch(source,/coopXP|awardMP|localStorage\.setItem/);
+assert.doesNotMatch(source,/coopXP|awardMP/);
+assert.equal((source.match(/localStorage\.setItem\(/g)||[]).length,2,'only the two established solo checkpoint writers may save');
+for(const name of ['ns263PersistSolo','ns264PersistSolo']){
+ const start=source.indexOf('function '+name+'('),end=source.indexOf('\nfunction ',start+10),writer=source.slice(start,end<0?undefined:end);
+ assert(start>=0);assert.match(writer,/if\(!N\.solo/);assert.match(writer,/LAB\.enabled/);
+ assert.match(writer,/rewardProfile/);assert.match(writer,/ns263SoloKey\(/);
+ assert.equal((writer.match(/localStorage\.setItem\(key,raw\)/g)||[]).length,1);
+}
 new Function(source);
 (async()=>{
  const bin=['/usr/bin/google-chrome','/usr/bin/chromium','/opt/google/chrome/chrome'].find(fs.existsSync);

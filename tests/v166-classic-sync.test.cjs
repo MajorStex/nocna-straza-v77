@@ -19,7 +19,13 @@ assert.match(html,/window\.NS165_CLASSIC_VOICE\?\.suspend/);
 assert.match(html,/window\.NS165_CLASSIC_VOICE\?\.leave/);
 assert.match(village,/voicePosition:id=>/);
 assert.match(village,/NS165_CLASSIC_VOICE\?\.drawBadge/);
-assert.match(controller,/const API='https:\/\/nocna-straza-relay/);
+const previewHost='feature-v266-temple-maze-revival-nocna-straza-v77.stefanstevic1996.workers.dev',previewRelay='feature-v266-temple-maze-revival-nocna-straza-relay.stefanstevic1996.workers.dev';
+const prodHost='nocna-straza-v77.stefanstevic1996.workers.dev',prodRelay='nocna-straza-relay.stefanstevic1996.workers.dev';
+const apiLine=controller.match(/^const API=.*;$/m)?.[0],voiceLine=voice.match(/^const RELAY=.*;$/m)?.[0];assert(apiLine&&voiceLine);
+for(const [hostname,relay] of [[previewHost,previewRelay],[prodHost,prodRelay]]){
+ assert.equal(new Function('globalThis',apiLine+'return API')({location:{hostname}}),'https://'+relay);
+ assert.equal(new Function('globalThis',voiceLine+'return RELAY')({location:{hostname}}),'wss://'+relay+'/voice/');
+}
 assert.match(controller,/classic-voice\/create/);
 assert.match(controller,/v159-voice\.js\?v=249/);
 assert.match(controller,/function toggleMode/);

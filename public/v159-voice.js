@@ -6,7 +6,7 @@
 (()=>{
 'use strict';
 if(window.NS159_VOICE)return;
-const RELAY=(location.hostname==='feature-v266-temple-maze-revival-nocna-straza-v77.stefanstevic1996.workers.dev'?'wss://feature-v266-temple-maze-revival-nocna-straza-relay.stefanstevic1996.workers.dev':'wss://nocna-straza-relay.stefanstevic1996.workers.dev')+'/voice/';
+const RELAY=(globalThis.location?.hostname==='feature-v266-temple-maze-revival-nocna-straza-v77.stefanstevic1996.workers.dev'?'wss://feature-v266-temple-maze-revival-nocna-straza-relay.stefanstevic1996.workers.dev':'wss://nocna-straza-relay.stefanstevic1996.workers.dev')+'/voice/';
 const CLASSIC_RELAY=RELAY.replace(/\/voice\/$/,'/classic-voice/');
 const RATE=12000,LOG=Math.log(256),MAX_BUFFER=.35;
 let session=null,socket=null,ready=false,context=null,master=null,limiter=null;
