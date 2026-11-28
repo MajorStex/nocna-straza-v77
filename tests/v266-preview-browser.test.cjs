@@ -15,7 +15,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  assert(matched,'Preview must serve exact checked-out game assets');
  const health=await (await fetch(relay+'/health',{signal:AbortSignal.timeout(10000)})).json();
  assert.equal(health.arenaRelease,266);assert.equal(health.arenaQa?.temple266,true);assert.equal(health.arenaQa?.ok,true);
- assert.equal(health.arenaQa?.commit,'f0cbc6851732daaa4772305ab6d956afe05cb705');
+ assert.equal(health.arenaQa?.commit,'e254b42048c1d42d3609460418f4db98b7336704');
  assert(["tests/v266-temple-maze.test.mjs","tests/v168-world-xp.test.mjs","tests/arena-spells-v189.test.mjs","tests/v249-host-alias.test.mjs","tests/v248-waitlist.test.mjs","tests/v154-horde.test.mjs","tests/v266-temple-pressure.test.mjs","tests/v140-arena.test.mjs","tests/v150-crowd.test.mjs","tests/v152-session.test.mjs","tests/v153-appearance.test.mjs","tests/v166-classic-frame-gate.test.mjs"].every(t=>health.arenaQa?.passed?.includes(t)),'complete relay proof');
  const bin=['/usr/bin/google-chrome','/usr/bin/chromium','/opt/google/chrome/chrome'].find(fs.existsSync);assert(bin);
  const browser=await chromium.launch({headless:true,executablePath:bin,args:['--no-sandbox','--disable-dev-shm-usage']});

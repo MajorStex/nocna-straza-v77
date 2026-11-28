@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 const base='https://feature-v266-temple-maze-revival-nocna-straza-relay.stefanstevic1996.workers.dev';
-const h=await(await fetch(base+'/health')).json();assert(h.arenaBuild>=168&&h.arenaRelease===266&&h.arenaQa?.temple266===true&&h.arenaQa?.commit==='f0cbc6851732daaa4772305ab6d956afe05cb705',JSON.stringify(h));
+const h=await(await fetch(base+'/health')).json();assert(h.arenaBuild>=168&&h.arenaRelease===266&&h.arenaQa?.temple266===true&&h.arenaQa?.commit==='e254b42048c1d42d3609460418f4db98b7336704',JSON.stringify(h));
 const seats=Array.from({length:6},(_,i)=>'p'+(i+1));
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const code=Array.from({length:6},()=>alphabet[crypto.randomInt(alphabet.length)]).join('');

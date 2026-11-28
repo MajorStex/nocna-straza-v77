@@ -19,7 +19,7 @@ jobs:
       - name: Verify exact client release assets and relay release marker
         env:
           EXPECTED_RELAY_RELEASE: '266'
-          EXPECTED_PREVIEW_RELAY_SHA: 'f0cbc6851732daaa4772305ab6d956afe05cb705'
+          EXPECTED_PREVIEW_RELAY_SHA: 'e254b42048c1d42d3609460418f4db98b7336704'
         run: |
           python3 - <<'PY'
           import os, re, json, hashlib, time, urllib.request

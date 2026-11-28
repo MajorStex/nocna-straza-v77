@@ -1,0 +1,110 @@
+name: V266 complete production gate without deployment
+on:
+  pull_request:
+    branches: [main]
+    paths: ['public/**', 'tests/**', '.github/workflows/v266-production-preflight.yml', '.github/workflows/worker-existing-production.yml']
+  push:
+    branches: [feature/v266-temple-maze-revival]
+    paths: ['.github/workflows/v266-production-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  production-preflight:
+    if: github.head_ref == 'feature/v266-temple-maze-revival' || github.ref == 'refs/heads/feature/v266-temple-maze-revival'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Require up-to-date development handoff before each release
+        run: node tests/v199-development-log.test.cjs
+      - name: Validate main game release and saved mobile shortcut
+        run: node tests/current-deployment.test.cjs
+      - name: Test isolated V140 mode if present in this release
+        shell: bash
+        run: |
+          if [ -f tests/v140-isolated-arena.test.cjs ]; then
+            node tests/v140-isolated-arena.test.cjs
+          else
+            echo "V140 not in main release yet: leaving existing game untouched"
+          fi
+      - name: V159 microphone isolation and version regression checks
+        run: node tests/v159-voice.test.cjs
+      - name: V161 microphone-toggle, speaking badge and isolated voice test
+        run: node tests/v161-voice-badges.test.cjs
+      - name: V160 sandbox safe-release checks (no browser required)
+        run: NO_BROWSER=1 node tests/v160-sandbox.test.cjs
+      - name: V163 Push-to-Talk, Android touch release and microphone privacy tests
+        run: node tests/v163-push-to-talk.test.cjs
+      - name: V162 native boss and compact live sandbox (safe release)
+        run: NO_BROWSER=1 node tests/v162-boss-palette.test.cjs
+      - name: V164 verify New Zone unlocked for level 0 SOLO, co-op, READY and auto-start
+        run: node tests/v164-level0-access.test.cjs
+      - name: V166 protect original classic art, lobby and new voice compatibility
+        run: node tests/v166-classic-sync.test.cjs
+      - name: V237 exact shared guard audio and state transitions
+        run: node tests/v237-guard-voice.test.cjs
+      - name: V238 cave goblin guard SOLO and identical sentry AI tests
+        run: node tests/v238-cage-guards.test.cjs
+      - name: V240 stone well art and finite Old Forge pause client regression
+        run: node tests/v240-forge-pause.test.cjs
+      - name: V241 Classic cave three layouts, visual cache and shared SOLO/MP checks
+        run: node tests/v241-classic-cave.test.cjs
+      - name: V242 Classic six-player world weapon visibility and retry regression
+        run: node tests/v242-weapon-pickup.test.cjs
+      - name: V243 revive percentage above thumb in Classic and New Zone
+        run: node tests/v243-revive-progress.test.cjs
+      - name: V244 blank lobby chat mobile swipe and message safety
+        run: node tests/v244-empty-lobby-chat-scroll.test.cjs
+      - name: V245 voice panel swipe to scroll lobby without changing PTT
+        run: node tests/v245-lobby-voice-swipe.test.cjs
+      - name: V246 six-player lobby roster scroll and button preservation
+        run: node tests/v246-lobby-roster-scroll.test.cjs
+      - name: V247 compact Classic lobby mic ON/OFF and no overlay over lobby
+        run: node tests/v247-compact-lobby-mic.test.cjs
+      - name: V248 solo multiplayer, in-progress Village waitlist and named join/leave
+        run: node tests/v248-live-waiting-room.test.cjs
+      - name: V249 session partition, waitlist migration, shared voice and host alias regression
+        run: node tests/v249-session-partition.test.cjs
+      - name: V250 authoritative Arena end and safe early host exit
+        run: node tests/v250-safe-arena-exit.test.cjs
+      - name: V251 shared forge key, visible weapon loot comparison and solid cave torch bases
+        run: node tests/v251-keys-weapons-cave.test.cjs
+      - name: V252 friend online, invitation chimes and nonblocking SOLO waitlist
+        run: node tests/v252-friend-online-solo-invite.test.cjs
+      - name: V255 shared steering anti-kiting and no new mobs test
+        run: node tests/v255-smart-pursuit.test.cjs
+      - name: V256 loaded build label beside SOLO/MP FPS
+        run: node tests/v256-hud-version-fps.test.cjs
+      - name: V257 browser and Android session-boundary auto-update safety
+        run: node tests/v253-android-live-refresh.test.cjs
+      - name: V258 compatible SOLO wave checkpoint and Android/WebView resume QA
+        run: node tests/v258-safe-wave-update.test.cjs
+      - name: V259 new-version Continue Run backup and app-close recovery
+        run: node tests/v259-new-version-continue.test.cjs
+      - name: V260 wave-start and Firebase cloud conflict protection
+        run: node tests/v260-wave-cloud-session.test.cjs
+      - name: V261 offline owner, cloud conflict status and reconnect checks
+        run: node tests/v261-cloud-safety.test.cjs
+      - name: V262 archived SOLO runs and incompatible MP menu return
+        run: node tests/v262-run-choice.test.cjs
+      - name: V263 New Zone independent SOLO checkpoint and Classic isolation
+        run: node tests/v263-new-zone-solo-resume.test.cjs
+      - name: V264 exact SOLO hero XP position enemies and item recovery
+        run: node tests/v264-exact-solo-restore.test.cjs
+      - name: V266 safe saved expedition recovery, no dead guard respawn
+        run: node tests/v266-expedition-restore.test.cjs
+      - name: V266 Temple anti-camping regression
+        run: node tests/v266-temple-pressure.test.cjs
+      - name: Install browser test dependency
+        run: npm install --no-save --no-package-lock playwright-core@1.58.2
+      - name: V166 static responsive lobby width
+        run: node tests/v166-lobby-mobile-width.test.cjs
+      - name: V166 Chromium portrait widths 320/360/393/412
+        run: node tests/v166-lobby-mobile-browser.test.cjs
+      - name: V246 Chromium lobby scroll and gestures
+        run: node tests/v246-lobby-roster-browser.test.cjs
+      - name: V220 Chromium temple art regression
+        run: node tests/v220-temple-art.test.cjs

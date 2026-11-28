@@ -42,4 +42,4 @@ assert.match(client,/if\(wasSolo\).*showPreRun/,'back to solo choose-mode, not m
 console.log('V164 frontend + solo QA PASS: temporary account-level 0 gate, isolated lobby handoff, no old gameplay, syntax and input bounds');
 
 assert.match(html,/NS140_ARENA\.startHost\(ns197Rule\)/,'host selects the same authoritative mode');
-assert.match(client,/JSON\.stringify\(\{code,seats,mode\}\)/,'room creation sends chosen rules');
+assert.match(client,/JSON\.stringify\(\{code,seats,mode,clientRelease:Number\(NS140_RELEASE\)\}\)/,'room creation sends chosen rules and exact client release for rolling compatibility');

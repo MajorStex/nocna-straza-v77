@@ -25,7 +25,7 @@ jobs:
         with: {node-version: '24'}
       - run: node tests/v180-six-peer-preview.test.mjs
         env:
-          NS_EXPECTED_RELAY_SHA: 'f0cbc6851732daaa4772305ab6d956afe05cb705'
+          NS_EXPECTED_RELAY_SHA: 'e254b42048c1d42d3609460418f4db98b7336704'
 
   soak:
     if: github.head_ref == 'feature/v266-temple-maze-revival' || github.ref == 'refs/heads/feature/v266-temple-maze-revival'
