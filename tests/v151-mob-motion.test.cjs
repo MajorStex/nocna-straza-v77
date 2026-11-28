@@ -12,7 +12,7 @@ assert.ok(soloStart>0,'solo fixed-step loop exists');
 const solo=src.slice(soloStart,src.indexOf('function sampleOnlineMobs(now,dt){',soloStart));
 assert.match(solo,/while\(N\.soloAcc>=1\/30&&iterations\+\+<5\)\{\s*N\.soloAcc-=1\/30;N\.soloTick\+\+/,'solo physics remains 30Hz and catch-up is bounded');
 assert.match(solo,/N\.soloCrowd\.advance\(siege\?siege\.normal:goblins,N\.players\);if\(siege\)N\.soloCrowd\.advance\(siege\.raid,siege\.targets\);/,'both regular enemies and defense raiders advance every physics tick');
-assert.match(solo,/if\(N\.soloTick%2===0\)\{N\.soloCrowd\.step\(siege\?siege\.normal:goblins,N\.players,N\.soloTick\);if\(siege\)N\.soloCrowd\.step\(siege\.raid,siege\.targets,N\.soloTick\)\}/,'both groups steer at 15Hz');
+assert.match(solo,/if\(N\.soloTick%2===0\)\{N\.soloCrowd\.step\(siege\?siege\.normal:goblins,N\.players,N\.soloTick,\{pursuit:!LAB\.enabled&&!N\.expedition\?\.id&&N\.rule\?\.mode==='normal'&&!N\.explore\?\.invalid\}\);if\(siege\)N\.soloCrowd\.step\(siege\.raid,siege\.targets,N\.soloTick\)\}/,'both groups steer at 15Hz');
 assert.match(src,/move\(m,m\.vx\/d\*stride,m\.vy\/d\*stride,1\/30\)/,'movement integrates fixed 30Hz stride');
 assert.ok(src.includes('mob.prevX=mob.x;mob.prevY=mob.y'),'solo keeps previous physics positions');
 assert.ok(src.includes('N.soloAcc*30'),'solo renders between physics steps at 60/90/120FPS');
