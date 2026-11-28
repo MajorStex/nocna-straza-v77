@@ -29,7 +29,7 @@ jobs:
         run: node tests/v168-cloudflare-two-peers.test.mjs
       - name: Pinned V266 preview deployment two-device WebSocket synchronization
         env:
-          V168_RELAY_PREVIEW: https://b694929e-nocna-straza-relay.stefanstevic1996.workers.dev
+          V168_RELAY_PREVIEW: https://feature-v266-temple-maze-revival-nocna-straza-relay.stefanstevic1996.workers.dev
         run: node tests/v168-cloudflare-two-peers.test.mjs
       - name: Classic lobby regression (do not modify original mode)
         run: node tests/v166-lobby-mobile-width.test.cjs
