@@ -1,8 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright-core');
-const base='https://feature-v266-temple-maze-revival-nocna-straza-v77.stefanstevic1996.workers.dev/';
-const relay='https://feature-v266-temple-maze-revival-nocna-straza-relay.stefanstevic1996.workers.dev';
+const production=process.env.NS_V266_PRODUCTION==='1';
+const base=production?'https://nocna-straza-v77.stefanstevic1996.workers.dev/':'https://feature-v266-temple-maze-revival-nocna-straza-v77.stefanstevic1996.workers.dev/';
+const relay=production?'https://nocna-straza-relay.stefanstevic1996.workers.dev':'https://feature-v266-temple-maze-revival-nocna-straza-relay.stefanstevic1996.workers.dev';
 const files=['index.html','v140-net-mode.js','v171-character-creator.js','v159-voice.js','v165-classic-voice.js','v266-temple-art.js'];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
@@ -13,7 +14,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  }
  assert(matched,'Preview must serve exact checked-out game assets');
  const health=await (await fetch(relay+'/health',{signal:AbortSignal.timeout(10000)})).json();
- assert.equal(health.arenaRelease,266);assert.equal(health.arenaQa?.temple266,true);
+ assert.equal(health.arenaRelease,266);assert.equal(health.arenaQa?.temple266,true);assert.equal(health.arenaQa?.ok,true);
  const bin=['/usr/bin/google-chrome','/usr/bin/chromium','/opt/google/chrome/chrome'].find(fs.existsSync);assert(bin);
  const browser=await chromium.launch({headless:true,executablePath:bin,args:['--no-sandbox','--disable-dev-shm-usage']});
  try{
@@ -34,6 +35,6 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await page.waitForFunction(()=>window.NS140_ARENA.diagnostics.soloMobCount>3,null,{timeout:10000});
   await page.evaluate(()=>window.NS140_ARENA.stop());
   assert(!errors.some(e=>/SyntaxError|ReferenceError|TypeError/.test(e)),errors.join('; '));
-  console.log('V266 LIVE PREVIEW CHROMIUM PASS',JSON.stringify(boot));
+  console.log(production?'V266 PRODUCTION CHROMIUM PASS':'V266 LIVE PREVIEW CHROMIUM PASS',JSON.stringify(boot));
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

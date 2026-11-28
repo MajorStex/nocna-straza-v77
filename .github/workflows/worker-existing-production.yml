@@ -223,6 +223,8 @@ jobs:
           PY
       - name: Verify exact deployed HTML, assets and compatible production relay (both deployment modes)
         run: node scripts/verify-live-v169-village.mjs
+      - name: Verify actual V266 production browser and server
+        run: NS_V266_PRODUCTION=1 node tests/v266-preview-browser.test.cjs
       - name: Report verified production deployment result
         if: always()
         uses: actions/github-script@v7

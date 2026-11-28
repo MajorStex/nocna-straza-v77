@@ -11,29 +11,29 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: github.event_name != 'pull_request' || github.head_ref == 'v190-arena-arrows-revive'
+    if: github.event_name != 'pull_request' || github.head_ref == 'feature/v266-temple-maze-revival'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - name: Verify exact client release assets and relay release marker
         env:
-          EXPECTED_RELAY_RELEASE: '255'
-          EXPECTED_PREVIEW_RELAY_SHA: '02171c9f9b91ea720216e711f9146be2a32237c1'
+          EXPECTED_RELAY_RELEASE: '266'
+          EXPECTED_PREVIEW_RELAY_SHA: '7b85ed72f278ab9900fc97719d61a0aa430f4c9c'
         run: |
           python3 - <<'PY'
           import os, re, json, hashlib, time, urllib.request
           from pathlib import Path
           preview = os.environ.get('GITHUB_REF_NAME') != 'main'
           suffix = '.stefanstevic1996.workers.dev'
-          client = 'https://' + ('v190-arena-arrows-revive-' if preview else '') + 'nocna-straza-v77' + suffix + '/'
-          relay = 'https://' + ('v189-arena-abilities-' if preview else '') + 'nocna-straza-relay' + suffix + '/health'
+          client = 'https://' + ('feature-v266-temple-maze-revival-' if preview else '') + 'nocna-straza-v77' + suffix + '/'
+          relay = 'https://' + ('feature-v266-temple-maze-revival-' if preview else '') + 'nocna-straza-relay' + suffix + '/health'
           local = Path('public/index.html').read_bytes()
           release = re.search(rb'<meta name="ns-release" content="(\d+)"', local)
           if not release: raise SystemExit('Missing release marker in candidate')
           expected = release.group(1).decode()
           def digest(data): return hashlib.sha256(data).hexdigest()
-          files = ['v253-android-live-refresh.js', 'v115-village.js', 'v159-voice.js', 'v165-classic-voice.js', 'v140-net-mode.js', 'v152-arena-audio.js', 'v171-character-creator.js', 'v172-character-voices.js', 'auth-v82.js', 'v174-independent-ai.js', 'v175-faction-relations.js', 'v176-scenes.js', 'v177-workshop.js', 'development-log.md']
+          files = ['v253-android-live-refresh.js', 'v115-village.js', 'v159-voice.js', 'v165-classic-voice.js', 'v140-net-mode.js', 'v152-arena-audio.js', 'v171-character-creator.js', 'v172-character-voices.js', 'auth-v82.js', 'v174-independent-ai.js', 'v175-faction-relations.js', 'v176-scenes.js', 'v177-workshop.js', 'v178-workshop-social.js', 'v266-temple-art.js', 'v173-ability-forge.js', 'development-log.md']
           def read(url, attempt):
               separator = '&' if '?' in url else '?'
               req = urllib.request.Request(url + separator + 'release-verify=' + os.environ.get('GITHUB_SHA','manual') + '-' + str(attempt), headers={'Cache-Control':'no-cache','User-Agent':'NocturnaReadOnlyReleaseCheck/1.0'})
@@ -49,7 +49,7 @@ jobs:
                   if not h.get('ok') or h.get('arenaRelease') != int(os.environ['EXPECTED_RELAY_RELEASE']) or h.get('arenaWorld') != {'w':4200,'h':4200} or h.get('arenaXp') is not True: raise ValueError('Relay health/release mismatch')
                   if h.get('lateJoinBuild',0) < 249 or h.get('hostAlias') is not True or h.get('waitlistNextRound') is not True or h.get('soloArena') is not True: raise ValueError('Relay V249 shared room/host alias capabilities missing')
                   qa = h.get('arenaQa') or {}
-                  if qa.get('ok') is not True or qa.get('suites') != 13 or not re.fullmatch('[a-f0-9]{40}', str(qa.get('commit',''))): raise ValueError('Cloudflare full server QA proof missing')
+                  if qa.get('ok') is not True or qa.get('suites') != 13 or qa.get('temple266') is not True or not re.fullmatch('[a-f0-9]{40}', str(qa.get('commit',''))): raise ValueError('Cloudflare full server QA proof missing')
                   if preview and qa['commit'] != os.environ['EXPECTED_PREVIEW_RELAY_SHA']: raise ValueError('Cloudflare preview relay QA commit mismatch')
                   message = ('PREVIEW' if preview else 'PRODUCTION') + ' VERIFIED: client V'+expected+' SHA-256 and relay V'+str(h['arenaRelease'])+' /health; Cloudflare QA 13/13 commit '+qa['commit']+'; not a gameplay test'
                   print(message)

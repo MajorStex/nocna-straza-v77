@@ -26,3 +26,15 @@ jobs:
       - run: node tests/v180-six-peer-preview.test.mjs
         env:
           NS_EXPECTED_RELAY_SHA: '7b85ed72f278ab9900fc97719d61a0aa430f4c9c'
+
+  soak:
+    if: github.head_ref == 'feature/v266-temple-maze-revival' || github.ref == 'refs/heads/feature/v266-temple-maze-revival'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - run: node tests/v176-live-sync.mjs
+        env:
+          NS_SOAK_MS: '120000'

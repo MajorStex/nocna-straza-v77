@@ -3368,7 +3368,7 @@ async function startHost(){
  const attempt=(N.prepareAttempt||0)+1;N.prepareAttempt=attempt;
  N.phase='preparing';status('V168 · PRIPREMAM ZASEBAN MP SERVER...');
  try{
-  N.relayPreview=arenaPreviewRequested();if(N.relayPreview){const health=await fetch(EXP_PREVIEW_RELAY+'/health',{cache:'no-store',signal:AbortSignal.timeout(10000)});const proof=await health.json();if(!health.ok||proof.arenaRelease!==Number(NS140_RELEASE)||proof.arenaQa?.ok!==true||proof.arenaQa?.temple266!==true)throw Error('preview_version_mismatch');}const req=await fetch(N.relayPreview?EXP_PREVIEW_RELAY+'/arena/create':'https://nocna-straza-relay.stefanstevic1996.workers.dev/arena/create',{
+  N.relayPreview=arenaPreviewRequested();if(N.relayPreview||location.hostname==='nocna-straza-v77.stefanstevic1996.workers.dev'){const health=await fetch((N.relayPreview?EXP_PREVIEW_RELAY:'https://nocna-straza-relay.stefanstevic1996.workers.dev')+'/health',{cache:'no-store',signal:AbortSignal.timeout(10000)});const proof=await health.json();if(!health.ok||proof.arenaRelease!==Number(NS140_RELEASE)||proof.arenaQa?.ok!==true||proof.arenaQa?.temple266!==true)throw Error('relay_version_mismatch');}const req=await fetch(N.relayPreview?EXP_PREVIEW_RELAY+'/arena/create':'https://nocna-straza-relay.stefanstevic1996.workers.dev/arena/create',{
    method:'POST',headers:{'content-type':'application/json'},
    body:JSON.stringify({code,seats,mode}),signal:typeof globalThis.AbortSignal?.timeout==='function'?globalThis.AbortSignal.timeout(15000):undefined});
   const data=await req.json().catch(()=>null);
