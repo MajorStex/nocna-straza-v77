@@ -25,13 +25,14 @@ const openPeer=id=>{
  return {id,ws,messages,send:m=>ws.readyState===1&&ws.send(JSON.stringify(m))};
 };
 const peers=[openPeer('p1'),openPeer('p2')];
+let seq=0;const heartbeat=setInterval(()=>{seq++;for(const p of peers)p.send({t:'i',seq,ax:0,ay:0,attack:0,rev:0});},150);
 async function until(condition,timeout=14000){
  const beginning=Date.now();
  while(Date.now()-beginning<timeout){
   const value=condition();if(value)return value;
   await sleep(60);
  }
- throw new Error('Network two-peer timeout; state '+JSON.stringify(peers.map(p=>p.messages.slice(-2).map(m=>m.t))));
+ throw new Error('Network two-peer timeout; state '+JSON.stringify(peers.map(p=>({id:p.id,events:p.messages.slice(-2).map(m=>m.t),last:latest(p)?.players,ack:latest(p)?.ack,mobs:latest(p)?.mobs?.slice(0,8),drops:latest(p)?.drops?.slice(0,5)}))));
 }
 const latest=p=>p.messages.filter(m=>m.t==='s').at(-1);
 try{
@@ -47,9 +48,11 @@ try{
  assert(first.every(m=>m.players.every(p=>p[11]===1&&p[12]===0&&p[13]===160&&p[14]===0)));
  const p1row=first[0].players.find(p=>p[0]==='p1');
  const x=p1row[1]/10,y=p1row[2]/10;
- // Spawn an authenticated sandbox test mob at 75px from p1. The host cannot
+ // Wait for actual player input ACK: the authority rejects inactive auto-combat.
+ await until(()=>peers.every(p=>latest(p)?.ack>0));
+ // Spawn an authenticated sandbox test mob at 45px from p1. The host cannot
  // write damage, XP or gems: only server auto-attack produces a single drop.
- peers[0].send({t:'lab',action:'spawnMob',kind:'goblin',quantity:1,hp:1,x:x+127,y:y+32});
+ peers[0].send({t:'lab',action:'spawnMob',kind:'goblin',quantity:1,hp:1,x:x+97,y:y+32});
  await until(()=>peers.every(p=>latest(p)?.players.some(row=>row[14]>=1)),13000);
  const one=peers.map(latest);
  const amounts=one.map(m=>m.players.map(row=>[row[0],row[12],row[14]]));
@@ -60,4 +63,4 @@ try{
  const repeat=latest(peers[0]).players.map(row=>[row[0],row[12],row[14]]);
  assert.deepEqual(repeat,amounts[0],'no XP replay after next snapshots');
  console.log('V168 TWO REAL WEBSOCKETS PASS',JSON.stringify({world:status.arenaWorld,peerXp:amounts[0],ticks:one.map(m=>m.tick)}));
-}finally{for(const peer of peers)peer.ws.close()}
+}finally{clearInterval(heartbeat);for(const peer of peers)peer.ws.close()}
