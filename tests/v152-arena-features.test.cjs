@@ -7,7 +7,7 @@ const html=fs.readFileSync(path.resolve(__dirname,'../public/index.html'),'utf8'
 const client=fs.readFileSync(path.resolve(__dirname,'../public/v140-net-mode.js'),'utf8');
 const audio=fs.readFileSync(path.resolve(__dirname,'../public/v152-arena-audio.js'),'utf8');
 assert.match(html,/<title>Night Watch v(?:16[6-9]|1[7-9][0-9]|[2-9][0-9]{2}) — Noćna Straža<\/title>/);
-assert.match(html,/v152-arena-audio\.js\?v=168/);
+assert(Number(html.match(/v152-arena-audio\.js\?v=(\d+)/)?.[1])>=168,'audio asset must be present and not regress');
 assert(Number(html.match(/v140-net-mode\.js\?v=(\d+)/)?.[1])>=168,'New Zone asset version must not regress');
 assert.ok(html.indexOf('v152-arena-audio.js')<html.indexOf('v140-net-mode.js'),
  'audio must load before New Zone client');
