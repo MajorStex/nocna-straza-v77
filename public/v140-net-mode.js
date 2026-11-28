@@ -903,7 +903,7 @@ function expMobs(id,wave,tick,world=null,diamondTaken=false){
  const mobs=points.map((q,i)=>{const x=Array.isArray(q)?q[0]:q.x,y=Array.isArray(q)?q[1]:q.y;
   const kind=id===1?(i%7===6?'brute':'skeleton'):['skeleton','goblin','skeleton','worm','caveSpider','caveThief'][i];
   return {...(arenaHeavyStats(kind,wave)||{kind,hp:55+wave*4,maxHp:55+wave*4,bodyRadius:14,moveSpeed:88}),id:300+i,x,y,sx:x,sy:y,prevX:x,prevY:y,vx:0,vy:0,targetId:'',attackAt:tick+45,attackTick:-100,hitTick:-100,retargetAt:0,heavyNext:tick+100,
-   moveSpeed:id===1?34+i%4*3:undefined,expSleeping:id===1,labFrozen:id===1,expWakeAt:id===1?tick+24+i*10:0};
+   ...(id===1?{moveSpeed:34+i%4*3}:{}),expSleeping:id===1,labFrozen:id===1,expWakeAt:id===1?tick+24+i*10:0};
  });
  if(id===2&&world){
   // One-off, deterministic 3/4-view cave spawn clearance. Never adjust actors per frame.
