@@ -3914,8 +3914,9 @@ function drawDepthSortedWorld(g,now,dt,visible){
   if(templeArt){
    for(const o of N.world.obstacles)if(o.kind==='templeWall')templeArt.wall(g,o,visible);
    for(const d of N.world.templeDecor||[])templeArt.decor(g,d,visible);
-   if(!N.expedition?.core)for(const d of N.world.templeSleepers||[])templeArt.sleeper(g,d,visible);
-   else for(const m of N.solo?N.soloMobs:N.mpMobs)if(m.id>=300&&m.hp>0)templeArt.guardianPose(g,m,{tick:N.solo?N.soloTick:(N.mobRenderTick??N.tick),coreTick:N.expedition.wakeTick||0,now,visible});
+   const active=N.solo?N.soloMobs:N.mpMobs,ids=new Set(active.map(m=>m.id)),at=N.solo?N.soloTick:(N.mobRenderTick??N.tick),coreTick=N.expedition?.wakeTick||0;
+   for(const d of N.world.templeSleepers||[])if(!ids.has(d.id))templeArt.sleeper(g,d,visible,coreTick,at);
+   for(const m of active)if(m.id>=300&&m.hp>0)templeArt.guardianPose(g,m,{tick:at,coreTick,now,visible});
   }
   for(const m of (N.solo?N.soloMobs:N.mpMobs))if(m.kind==='worm')drawArenaWorm(g,m,now,visible);else if(arenaSpecial(m)&&!(templeArt&&m.id>=300))drawArenaHeavy(g,m,now,visible);
   for(const p of N.players.values())if(p.online)drawArenaPlayerBody(g,p,now,dt);
@@ -3977,9 +3978,10 @@ function drawDepthSortedWorld(g,now,dt,visible){
   }
   for(const d of N.world.templeDecor||[])if(d.x>=visible.left-65&&d.x<=visible.right+65&&d.y>=visible.top-65&&d.y<=visible.bottom+65)
    jobs.push({depth:d.y+25,kind:12,id:d.id,d});
-  if(!N.expedition?.core)for(const d of N.world.templeSleepers||[])if(d.x>=visible.left-55&&d.x<=visible.right+55&&d.y>=visible.top-55&&d.y<=visible.bottom+55)
+  const active=N.solo?N.soloMobs:N.mpMobs,ids=new Set(active.map(m=>m.id));
+  for(const d of N.world.templeSleepers||[])if(!ids.has(d.id)&&d.x>=visible.left-55&&d.x<=visible.right+55&&d.y>=visible.top-55&&d.y<=visible.bottom+55)
    jobs.push({depth:d.y+15,kind:13,id:d.id,d});
-  else for(const m of N.solo?N.soloMobs:N.mpMobs)if(m.id>=300&&m.hp>0&&m.x>=visible.left-65&&m.x<=visible.right+65&&m.y>=visible.top-100&&m.y<=visible.bottom+35)
+  for(const m of active)if(m.id>=300&&m.hp>0&&m.x>=visible.left-65&&m.x<=visible.right+65&&m.y>=visible.top-100&&m.y<=visible.bottom+35)
    jobs.push({depth:m.y+15,kind:14,id:m.id,m});
  }
  // 80 goblins + ~12 props + six players: deterministic O(n log n),
@@ -3998,7 +4000,7 @@ function drawDepthSortedWorld(g,now,dt,visible){
   else if(item.kind===9)drawArenaTempleEntrance(g,item.temple);
   else if(item.kind===11)templeArt?.wall(g,item.o,visible);
   else if(item.kind===12)templeArt?.decor(g,item.d,visible);
-  else if(item.kind===13)templeArt?.sleeper(g,item.d,visible);
+  else if(item.kind===13)templeArt?.sleeper(g,item.d,visible,N.expedition?.wakeTick||0,bufferedTick);
   else if(item.kind===14)templeArt?.guardianPose(g,item.m,{tick:bufferedTick,coreTick:N.expedition?.wakeTick||0,now,visible});
   else sprites.drawOne(g,item.entry,opt);
  }
