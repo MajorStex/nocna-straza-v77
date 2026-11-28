@@ -935,7 +935,7 @@ function expWake(mobs,players,z,world,wave,tick){
  const living=[...players.values()].filter(p=>p.online&&p.hp>0&&!p.knocked&&!p.finalDead&&!p.paused&&!p.background);
  // V105 behavior restored: the sleeping figures are purely scenery, not
  // combat entities. Even explosions and auto-attacks have nothing to damage.
- if(!z.core&&mobs.length)mobs.splice(0,mobs.length);
+ if(!z.core)for(let i=mobs.length-1;i>=0;i--)if(!mobs[i].templePressure)mobs.splice(i,1);
  const collected=!z.core&&living.some(p=>expNear(p,EXP_CORE,36));
  if(collected){
   z.core=true;z.wakeTick=tick;z.templeSpawned=0;
@@ -945,7 +945,7 @@ function expWake(mobs,players,z,world,wave,tick){
   if(!Number.isInteger(z.wakeTick)||z.wakeTick<=0)z.wakeTick=tick;
   if(!Number.isInteger(z.templeSpawned)){
    // Legacy saved Temple run: start a safe new wave, never clone an old one.
-   mobs.splice(0,mobs.length);z.templeSpawned=0;
+   for(let i=mobs.length-1;i>=0;i--)if(!mobs[i].templePressure)mobs.splice(i,1);z.templeSpawned=0;
   }
   const template=world?.templeSleepers||[],total=template.length;
   z.templeTotal=total;
@@ -961,6 +961,43 @@ function expWake(mobs,players,z,world,wave,tick){
  }
  return collected;
 }
+// V266 anti-camping: simulation tick, not wall time; same SOLO/relay rule.
+function expTemplePressure(mobs,players,z,world,wave,tick){
+ if(z?.id!==1)return 0;
+ if(!Number.isInteger(z.templeEnteredAt))z.templeEnteredAt=tick;
+ if(!Number.isInteger(z.templeNextPressure))z.templeNextPressure=z.templeEnteredAt+1800;
+ if(tick<z.templeNextPressure)return 0;
+ const seats=[...players.values()].filter(p=>p.online&&p.hp>0&&!p.finalDead);
+ if(!seats.some(p=>!p.knocked&&!p.paused&&!p.background))return 0;
+ const age=tick-z.templeEnteredAt,stage=age>=7200?2:age>=3600?1:0;
+ const count=[3,5,6][stage],interval=[750,600,450][stage];
+ // Recycle only expired corpses; 20 distinct slots, no stale interpolation.
+ for(let i=mobs.length-1;i>=0;i--)if(mobs[i].templePressure&&mobs[i].hp<=0&&tick>(mobs[i].deadUntil||0)+30)mobs.splice(i,1);
+ const ids=new Set(mobs.map(m=>m.id));
+ const slots=[];for(let id=270;id<290;id++)if(!ids.has(id))slots.push(id);
+ if(!slots.length){z.templeNextPressure=tick+interval;return 0}
+ const candidates=[];
+ for(let cell=0;cell<96;cell++){
+  const x=245+(cell%12)*108,y=300+Math.floor(cell/12)*108;
+  const dist=Math.min(...seats.map(p=>Math.hypot(x-p.x,y-p.y)));
+  // Conservative envelope for every connected player's camera; never force a visible spawn.
+  if(dist<650||!arenaAcidClear(world,x,y,x,y,18)||mobs.some(m=>m.hp>0&&Math.hypot(x-m.x,y-m.y)<55))continue;
+  candidates.push({x,y,dist,cell});
+ }
+ candidates.sort((a,b)=>Math.abs(a.dist-780)-Math.abs(b.dist-780)||a.cell-b.cell);
+ let added=0;
+ for(const q of candidates){
+  if(added>=Math.min(count,slots.length))break;
+  if(mobs.some(m=>m.hp>0&&Math.hypot(q.x-m.x,q.y-m.y)<95))continue;
+  const id=slots[added++],kind=id%3===0?'crawler':id%3===1?'goblin':'skeleton';
+  const hp=Math.min(420,35+Math.max(0,wave-1)*9);
+  const stat=arenaHeavyStats(kind,wave)||{kind,hp,maxHp:hp,moveSpeed:105,bodyRadius:14};
+  const {x,y}=q;
+  mobs.push({...stat,id,x,y,sx:x,sy:y,prevX:x,prevY:y,vx:0,vy:0,targetId:'',attackAt:tick+45,attackTick:-100,hitTick:-100,retargetAt:0,deadUntil:0,templePressure:true});
+ }
+ z.templeNextPressure=tick+(added?interval:150);
+ return added;
+}
 function expDrop(z,m,invalid){if(z&&!z.id&&!z.key&&!z.keyDrop&&!invalid&&m.kind==='troll')z.keyDrop={x:m.x,y:m.y}}
 function expCollect(z,players){if(!z||z.id||!z.keyDrop)return false;for(const p of players.values())if(p.online&&p.hp>0&&!p.knocked&&!p.paused&&!p.background&&expNear(p,z.keyDrop,32)){z.key=true;z.keyDrop=null;return true}return false}
 // V231: same chest eligibility in solo and authoritative MP.
@@ -972,7 +1009,7 @@ function expChestRope(z,e,chestId,mode,lab=false){
  z.rope=true;return true;
 }
 function expRope(z,e,p){if(!z||z.id||z.rope||!arenaTradeNear(e,p,'guild')||(p.xp||0)<58||(!p.guildUnlocked&&!(p.arenaKeys>0)))return false;if(!p.guildUnlocked){p.arenaKeys--;p.guildUnlocked=true}p.xp-=58;z.rope=true;return true}
-function expReward(z,mobs,players){if(!z?.id||(z.id===1&&(!z.core||(z.templeSpawned||0)<(z.templeTotal||21)))||(z.done&(1<<z.id))||mobs.some(m=>m.hp>0))return false;z.done|=1<<z.id;for(const p of players.values())if(p.online&&p.hp>0&&!p.knocked&&!p.finalDead){p.arenaShards=Math.min(999,(p.arenaShards||0)+3);p.hp=Math.min(p.maxHp||100,p.hp+25)}return true}
+function expReward(z,mobs,players){if(!z?.id||(z.id===1&&(!z.core||(z.templeSpawned||0)<(z.templeTotal||21)))||(z.done&(1<<z.id))||mobs.some(m=>m.hp>0&&!m.templePressure))return false;z.done|=1<<z.id;for(const p of players.values())if(p.online&&p.hp>0&&!p.knocked&&!p.finalDead){p.arenaShards=Math.min(999,(p.arenaShards||0)+3);p.hp=Math.min(p.maxHp||100,p.hp+25)}return true}
 function expPacket(z){return z?[z.id,z.rev,z.done,z.key?1:0,z.rope?1:0,z.keyDrop?[Math.round(z.keyDrop.x),Math.round(z.keyDrop.y)]:null,z.core?1:0,z.layout||0,z.restUsed?1:0,z.secretClaimed?1:0,z.id===1?(z.wakeTick||0):0]:[0,0,0,0,0,null,0,0,0,0,0]}
 // END V196 EXPEDITIONS
 // BEGIN V197 RULESETS
@@ -1297,7 +1334,7 @@ function drawArenaCombatFx(g,now,view){
 }
 
 function showArenaSpell(event){if(!Array.isArray(event)||event.length!==5||!Number.isSafeInteger(event[0])||spellSeen.has(event[0])||!ARENA_SPELLS[event[1]]||!event.slice(2).every(Number.isFinite))return;spellSeen.set(event[0],event[4]);for(const [id,t] of spellSeen)if(event[4]-t>120)spellSeen.delete(id);while(spellSeen.size>512)spellSeen.delete(spellSeen.keys().next().value);spellFx.push({event,at:performance.now()});if(spellFx.length>18)spellFx.shift();const me=N.me;if(me&&(event[2]-me.x)**2+(event[3]-me.y)**2<640**2)B().arenaSpellSound?.(ARENA_SPELLS[event[1]].id,event[2],event[3],me)}
-function requestArenaSpell(slot,point){if(!arenaMagicAvailable()||!ARENA_SPELLS[slot])return false;const p=N.me,s=ARENA_SPELLS[slot],state=N.solo?arenaSpellState(p,N.soloTick):spellView;if(!state||state[0]<s.cost*10||state[2][slot]>0)return false;const q=point||spellTarget(slot);if(point&&(q.x<30||q.y<30||q.x>N.world.w-30||q.y>N.world.h-30))return false;const x=Math.round(clamp(q.x,30,N.world.w-30)),y=Math.round(clamp(q.y,30,N.world.h-30));if((x-p.x)**2+(y-p.y)**2>s.range**2)return false;if(N.solo){const combatBefore=arenaCombatBefore(N.soloMobs,N.players);const e=arenaSpellCast({p,players:N.players,mobs:N.soloMobs,world:N.world,tick:N.soloTick,cls:localArenaLook().heroClass,slot,x,y,damageRule:soloDamageRule,clearPath:N.expedition?.id?(a,b)=>arenaAcidClear(N.world,a.x,a.y,b.x,b.y,3):undefined,kill:m=>{m.deadUntil=N.soloTick+105;N.soloKills++;p.kills++;spawnSoloXpCrystal(m)}});if(e){showSoloCombatEvents(combatBefore);showArenaSpell(e);spellHudAt=0;return true}return false}if(N.ws?.readyState!==1||N.ws.bufferedAmount>=4000||performance.now()-spellPendingAt<170)return false;spellPendingAt=performance.now();N.ws.send(JSON.stringify({t:'spell',seq:++spellSeq,slot,x,y,rev:N.expedition?.rev||0}));return true}
+function requestArenaSpell(slot,point){if(!arenaMagicAvailable()||!ARENA_SPELLS[slot])return false;const p=N.me,s=ARENA_SPELLS[slot],state=N.solo?arenaSpellState(p,N.soloTick):spellView;if(!state||state[0]<s.cost*10||state[2][slot]>0)return false;const q=point||spellTarget(slot);if(point&&(q.x<30||q.y<30||q.x>N.world.w-30||q.y>N.world.h-30))return false;const x=Math.round(clamp(q.x,30,N.world.w-30)),y=Math.round(clamp(q.y,30,N.world.h-30));if((x-p.x)**2+(y-p.y)**2>s.range**2)return false;if(N.solo){const combatBefore=arenaCombatBefore(N.soloMobs,N.players);const e=arenaSpellCast({p,players:N.players,mobs:N.soloMobs,world:N.world,tick:N.soloTick,cls:localArenaLook().heroClass,slot,x,y,damageRule:soloDamageRule,clearPath:N.expedition?.id?(a,b)=>arenaAcidClear(N.world,a.x,a.y,b.x,b.y,3):undefined,kill:m=>{m.deadUntil=N.soloTick+105;if(m.templePressure)return;N.soloKills++;p.kills++;spawnSoloXpCrystal(m)}});if(e){showSoloCombatEvents(combatBefore);showArenaSpell(e);spellHudAt=0;return true}return false}if(N.ws?.readyState!==1||N.ws.bufferedAmount>=4000||performance.now()-spellPendingAt<170)return false;spellPendingAt=performance.now();N.ws.send(JSON.stringify({t:'spell',seq:++spellSeq,slot,x,y,rev:N.expedition?.rev||0}));return true}
 function refreshMagicHud(now){const dock=el('ns189Magic');if(!dock)return;const enabled=arenaMagicAvailable();if(dock.hidden===enabled)dock.hidden=!enabled;if(!enabled){spellAim=null;el('ns189Picker').hidden=true;return}if(now-spellHudAt<140)return;spellHudAt=now;const p=N.me,state=N.solo?arenaSpellState(p,N.soloTick):spellView;if(!state){el('ns189Cast').disabled=true;return}const s=ARENA_SPELLS[spellSlot],mana=state[0]/10,remaining=state[2][spellSlot]/30,b=el('ns189Cast');el('ns189Mana').textContent=Math.floor(mana)+' / '+state[1]+' MP';el('ns189ManaFill').style.width=Math.min(100,mana/state[1]*100)+'%';b.textContent=s.icon+' '+s.sr+(remaining>0?' · '+Math.ceil(remaining)+'s':' · '+s.cost+' MP');b.disabled=mana<s.cost||remaining>0;b.style.borderColor=s.color;const picker=el('ns189Picker');if(!picker.hidden&&picker.dataset.slot!==String(spellSlot)){picker.dataset.slot=String(spellSlot);picker.querySelectorAll('button').forEach((q,i)=>q.setAttribute('aria-pressed',String(i===spellSlot)))}}
 function mountArenaMagic(root,style){style.textContent+='#ns189Magic{position:absolute;left:calc(10px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));z-index:5;width:min(205px,42vw);font:700 11px system-ui;color:#e3f4ff;background:#152a35e8;border:1px solid #7196bf;border-radius:11px;padding:5px;touch-action:none}#ns189Magic[hidden],#ns189Picker[hidden]{display:none!important}#ns189Magic button{background:#243d50;color:#e8f6ff;border:1px solid #7698b8;border-radius:7px;min-height:34px;font:700 11px system-ui;touch-action:none}#ns189Magic button:disabled{opacity:.52}#ns189ManaTrack{height:5px;background:#14202f;border-radius:5px;overflow:hidden;margin:3px 0}#ns189ManaFill{height:100%;background:#58abeb}#ns189CastRow{display:flex;gap:4px}#ns189Cast{flex:1}#ns189Picker{position:absolute;bottom:100%;left:0;width:min(280px,75vw);display:grid;grid-template-columns:repeat(2,1fr);gap:4px;padding:6px;background:#142933f5;border:1px solid #83a1bc;border-radius:9px}#ns189Picker button[aria-pressed=true]{border-color:#ffe1a2;background:#3e4b5d}';const dock=document.createElement('div');dock.id='ns189Magic';dock.hidden=true;dock.innerHTML='<span id="ns189Mana">0 MP</span><div id="ns189ManaTrack"><div id="ns189ManaFill"></div></div><div id="ns189CastRow"><button id="ns189Cast" type="button" aria-label="Baci magiju">✦ Iskra</button><button id="ns189Swap" type="button" aria-label="Izaberi magiju">⇄</button></div><div id="ns189Picker" hidden></div>';root.append(dock);const picker=el('ns189Picker');for(const [i,s] of ARENA_SPELLS.entries()){const b=document.createElement('button');b.type='button';b.textContent=s.icon+' '+s.sr+' · '+s.cost+' MP';b.onclick=()=>{spellSlot=i;picker.hidden=true;spellHudAt=0;refreshMagicHud(performance.now())};picker.append(b)}el('ns189Swap').onclick=()=>{picker.hidden=!picker.hidden;spellHudAt=0;refreshMagicHud(performance.now())};const btn=el('ns189Cast');btn.addEventListener('pointerdown',e=>{if(!arenaMagicAvailable()||btn.disabled||e.button>0)return;e.preventDefault();e.stopPropagation();A()?.unlock();B().unlockSound?.();spellAim={id:e.pointerId,slot:spellSlot,x:e.clientX,y:e.clientY,moved:false,point:null};try{btn.setPointerCapture(e.pointerId)}catch{}});btn.addEventListener('pointermove',e=>{if(spellAim?.id!==e.pointerId)return;spellAim.moved=spellAim.moved||Math.hypot(e.clientX-spellAim.x,e.clientY-spellAim.y)>12;if(spellAim.moved)spellAim.point=magicPoint(e.clientX,e.clientY)});btn.addEventListener('pointerup',e=>{if(spellAim?.id!==e.pointerId)return;const a=spellAim;spellAim=null;requestArenaSpell(a.slot,a.moved?magicPoint(e.clientX,e.clientY):null)});for(const name of ['pointercancel','lostpointercapture'])btn.addEventListener(name,()=>{spellAim=null});btn.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();requestArenaSpell(spellSlot)}})}
 function drawArenaMagic(g,now,visible){if(spellAim?.point&&N.me){const p=spellAim.point,s=ARENA_SPELLS[spellAim.slot],valid=(p.x-N.me.x)**2+(p.y-N.me.y)**2<=s.range**2;g.save();g.strokeStyle=valid?s.color:'#f87878';g.lineWidth=2;g.beginPath();g.arc(p.x,p.y,s.radius,0,Math.PI*2);g.stroke();g.restore()}if(!spellFx.length)return;spellFx=spellFx.filter(q=>now-q.at<720);for(const q of spellFx){const [id,slot,x,y]=q.event,s=ARENA_SPELLS[slot];if(x+s.radius<visible.left||x-s.radius>visible.right||y+s.radius<visible.top||y-s.radius>visible.bottom)continue;const life=1-clamp((now-q.at)/720,0,1);g.save();g.translate(x,y);g.globalAlpha=life;const classicDraw=B().arenaSpellDraw;if(classicDraw)classicDraw(g,{id,value:{id:s.id,radius:s.radius}},life);else{g.strokeStyle=s.color;g.lineWidth=2;g.beginPath();g.arc(0,0,s.radius*(1-life*.8),0,Math.PI*2);g.stroke()}g.restore()}}
@@ -2089,7 +2126,7 @@ function applyExp(v){if(!N.expSupported||!N.expedition||!Array.isArray(v)||![0,1
 }
 function soloExp(id){const z=N.expedition,p=N.me;if(N.rule?.mode==='defense'||LAB.enabled||N.explore?.invalid||N.soloChoice||N.paused||N.soloState!=='play')return false;if(!expAllowed(z,N.players,p,id,N.soloMobs))return false;
  if(id){N.expOutdoorCrowd=N.soloCrowd;N.expOutdoorWorld=N.world;z.saved={mobs:N.soloMobs,chests:N.soloChests,drops:N.soloDrops,weaponDrops:N.weaponDrops,breakables:arenaBreakPacket(N.breakState),exploreDrops:N.explore.drops,total:N.soloTotal,reserve:N.soloReserve,batch:N.soloBatch,at:N.soloTick,portal:z.portals.find(q=>q.id===id)};
-  z.id=id;z.core=false;if(id===2){z.layout=N.soloWave%3;z.restUsed=false;z.secretClaimed=false}N.world=expWorld(N.expBase,id,z.layout||0);resetArenaBreakables(N.world);N.soloMobs=expMobs(id,N.soloWave,N.soloTick,N.world);N.soloChests=[];N.soloDrops=[];N.weaponDrops=[];N.explore.drops=[];N.soloTotal=N.soloMobs.length;N.soloReserve=0;N.soloBatch=0;expPlace(N.players,id===2?EXP_CAVE_START:EXP_START,N.soloTick)
+  z.id=id;z.core=false;if(id===1){z.templeEnteredAt=N.soloTick;z.templeNextPressure=N.soloTick+1800}if(id===2){z.layout=N.soloWave%3;z.restUsed=false;z.secretClaimed=false}N.world=expWorld(N.expBase,id,z.layout||0);resetArenaBreakables(N.world);N.soloMobs=expMobs(id,N.soloWave,N.soloTick,N.world);N.soloChests=[];N.soloDrops=[];N.weaponDrops=[];N.explore.drops=[];N.soloTotal=N.soloMobs.length;N.soloReserve=0;N.soloBatch=0;expPlace(N.players,id===2?EXP_CAVE_START:EXP_START,N.soloTick)
  }else{const old=z.saved;if(!old)return false;z.id=0;const base=expWorld(N.expBase,0);N.world=N.expOutdoorWorld||base;Object.assign(N.world,base);N.expOutdoorWorld=null;resetArenaBreakables(N.world);arenaBreakRestore(N.breakState,N.world,old.breakables);N.soloMobs=old.mobs;N.soloChests=old.chests;N.soloDrops=old.drops;N.weaponDrops=old.weaponDrops;N.explore.drops=old.exploreDrops;N.soloTotal=old.total;N.soloReserve=old.reserve;N.soloBatch=old.batch;for(const d of [...N.soloDrops,...N.weaponDrops])if(Number.isFinite(d.expires))d.expires+=N.soloTick-old.at;expPlace(N.players,old.portal,N.soloTick);z.saved=null}
  z.rev++;N.breakSupported=true;N.acidShots=[];spellFx=[];clearArenaCombatFx();if(!id&&N.expOutdoorCrowd){N.soloCrowd=N.expOutdoorCrowd;N.expOutdoorCrowd=null;N.soloCrowd.clear()}else N.soloCrowd=createArenaCrowdSteering(N.world,(p,x,y,dt)=>moveLocal(p,x*N.world.speed*dt*(p.spellSlowFactor||1),y*N.world.speed*dt*(p.spellSlowFactor||1)));resetArenaMap(true);N.tradeUiKey='';announceArena(z.id===1?'TEMPLE':z.id===2?'PEĆINA':'POVRATAK NA MAPU');return true
 }
@@ -2283,7 +2320,7 @@ function snapshot(m){
   const waveChanged=N.wave!==priorWave||(!progressive&&batchChanged);
   if(waveChanged){for(const sample of N.mobHistory)sample.positions.clear();}
   const previous=new Map(waveChanged?[]:N.mpMobs.map(q=>[q.id,q]));
-  N.mpMobs=m.mobs.filter(q=>Array.isArray(q)&&Number.isInteger(q[0])&&q[0]>=0&&(q[0]<267||(N.expSupported&&N.expedition?.id&&q[0]>=300&&q[0]<=332))&&
+  N.mpMobs=m.mobs.filter(q=>Array.isArray(q)&&Number.isInteger(q[0])&&q[0]>=0&&(q[0]<267||(N.expSupported&&N.expedition?.id===1&&q[0]>=270&&q[0]<290)||(N.expSupported&&N.expedition?.id&&q[0]>=300&&q[0]<=332))&&
    Number.isFinite(q[1])&&Number.isFinite(q[2])&&Number.isFinite(q[3])).map(q=>{
    const prev=previous.get(q[0]),x=q[1]/10,y=q[2]/10,attackTick=Number(q[5])||-100;
    if(prev&&attackTick>0&&attackTick!==prev.attackTick)
@@ -2779,6 +2816,7 @@ function arenaPushXp(drops,drop,cap){
 // END V207 MAP XP
 
 function spawnSoloXpCrystal(mob){
+ if(mob.templePressure)return;
  if(!mob.exploreCounted&&['troll','rotfiend','boss','werewolfAlpha','dragon'].includes(mob.kind))N.resultBosses=(N.resultBosses||0)+1;
  arenaExploreKill(N.explore,N.me,mob,N.soloTick,LAB.enabled);expDrop(N.expedition,mob,LAB.enabled||N.explore?.invalid);
  const d={id:++N.dropSeq,x:mob.x,y:mob.y,value:mob.kind==='dragon'?120:['troll','rotfiend','boss','werewolfAlpha'].includes(mob.kind)?45:mob.kind==='elephant'?14:7,expires:N.soloTick+1800,readyAt:N.soloTick+12};
@@ -2911,8 +2949,9 @@ function stepSolo(dt){
   }
   if(!LAB.enabled&&!N.soloRewardBlocked)N.resultActiveTicks=(N.resultActiveTicks||0)+1;
   const combatBefore=arenaCombatBefore(N.soloMobs,N.players);
-  const extraKill=m=>{m.deadUntil=N.soloTick+105;N.soloKills++;me.kills++;spawnSoloXpCrystal(m)};
+  const extraKill=m=>{m.deadUntil=N.soloTick+105;if(m.templePressure)return;N.soloKills++;me.kills++;spawnSoloXpCrystal(m)};
   if(N.expedition?.id&&expWake(N.soloMobs,N.players,N.expedition,N.world,N.soloWave,N.soloTick)){N.soloTotal=N.expedition.templeTotal||N.soloMobs.length;announceArena('DIJAMANT UZET · ČUVARI SE BUDE');A()?.play('boss')}
+  if(N.expedition?.id===1)expTemplePressure(N.soloMobs,N.players,N.expedition,N.world,N.soloWave,N.soloTick);
   arenaCombatExtras(me,N.soloMobs,N.world,N.soloTick,extraKill,showArenaSpell,soloDamageRule);
   arenaPerkTick(me,N.soloTick);N.soloInvul=Math.max(N.soloInvul,me.shield||0);arenaSpellTick(me,N.looks.get('p1')?.look?.heroClass||'warrior');arenaSpellExpire(N.soloMobs,N.soloTick);
   // Fixed physics 30Hz, steering only at 15Hz, interpolation at display FPS.
@@ -3375,7 +3414,7 @@ async function startHost(){
  try{
   N.relayPreview=arenaPreviewRequested();if(N.relayPreview||location.hostname==='nocna-straza-v77.stefanstevic1996.workers.dev'){const health=await fetch((N.relayPreview?EXP_PREVIEW_RELAY:'https://nocna-straza-relay.stefanstevic1996.workers.dev')+'/health',{cache:'no-store',signal:AbortSignal.timeout(10000)});const proof=await health.json();if(!health.ok||proof.arenaRelease!==Number(NS140_RELEASE)||proof.arenaQa?.ok!==true||proof.arenaQa?.temple266!==true)throw Error('relay_version_mismatch');}const req=await fetch(N.relayPreview?EXP_PREVIEW_RELAY+'/arena/create':'https://nocna-straza-relay.stefanstevic1996.workers.dev/arena/create',{
    method:'POST',headers:{'content-type':'application/json'},
-   body:JSON.stringify({code,seats,mode}),signal:typeof globalThis.AbortSignal?.timeout==='function'?globalThis.AbortSignal.timeout(15000):undefined});
+   body:JSON.stringify({code,seats,mode,clientRelease:Number(NS140_RELEASE)}),signal:typeof globalThis.AbortSignal?.timeout==='function'?globalThis.AbortSignal.timeout(15000):undefined});
   const data=await req.json().catch(()=>null);
   if(N.prepareAttempt!==attempt||N.phase!=='preparing')return false;
   if(!req.ok||data?.protocol!==140||!data.ok||!data.tickets)throw Error(data?.error||'server_not_deployed');

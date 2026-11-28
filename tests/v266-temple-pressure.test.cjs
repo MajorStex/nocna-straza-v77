@@ -1,0 +1,37 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const s=fs.readFileSync('public/v140-net-mode.js','utf8');
+const cut=(a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+const code=cut('function arenaAcidClear(','function stepArenaWorms(')+cut('function expWorld(','function expDrop(')+cut('function expReward(','function expPacket(')+cut('function arenaHeavyStats(','function arenaHeavyWave(');
+const api=new Function(code+'\nconst EXP_CORE={x:1480,y:840};return {expWorld,expWake,expTemplePressure,expReward,arenaAcidClear}')();
+const world=api.expWorld({w:4200,h:4200,r:14,obstacles:[],classicProps:[]},1);
+const seats=new Map(Array.from({length:6},(_,i)=>['p'+(i+1),{id:'p'+(i+1),online:true,hp:100,maxHp:100,x:235,y:225}]));
+let z={id:1,core:false,done:0,templeEnteredAt:100,templeNextPressure:1900},mobs=[];
+const run=t=>api.expTemplePressure(mobs,seats,z,world,4,t);
+assert.equal(run(1899),0);assert.equal(run(1900),3);assert.equal(mobs.length,3);
+assert(mobs.every(m=>m.templePressure&&m.id>=270&&m.id<290&&m.hp>0&&Math.hypot(m.x-235,m.y-225)>=650&&api.arenaAcidClear(world,m.x,m.y,m.x,m.y,18)));
+assert.equal(api.expWake(mobs,seats,z,world,4,1901),false);
+assert.equal(mobs.length,3,'regular attackers do not awaken or disappear with sleepers');
+assert.equal(run(2649),0);assert.equal(run(2650),3);
+z=JSON.parse(JSON.stringify(z));mobs=JSON.parse(JSON.stringify(mobs));
+assert.equal(run(2651),0,'restored checkpoint cannot spawn twice');
+for(let t=3400;t<20000;t+=150)run(t);
+assert(mobs.length<=20);assert.equal(new Set(mobs.map(m=>m.id)).size,mobs.length);
+assert(mobs.length>=10,'pressure escalates without exceeding budget');
+for(const m of mobs){m.hp=0;m.deadUntil=20000}
+z.templeNextPressure=20001;assert.equal(run(20001),0,'no immediate reuse of corpse slots');
+z.templeNextPressure=20100;assert(run(20100)>0,'expired slots reused');
+for(const p of seats.values()){p.x=1480;p.y=840}
+assert.equal(api.expWake(mobs,seats,z,world,4,20200),true);
+for(let t=20201;t<20500;t++)api.expWake(mobs,seats,z,world,4,t);
+const guards=mobs.filter(m=>!m.templePressure);
+assert.equal(guards.length,21);assert.equal(api.expReward(z,mobs,seats),false);
+for(const g of guards)g.hp=0;
+assert.equal(api.expReward(z,mobs,seats),true,'cleared guards unlock exit even during pressure');assert.equal(api.expReward(z,mobs,seats),false);
+for(const p of seats.values())p.online=false;z.templeNextPressure=21000;assert.equal(run(21000),0);
+z.id=2;assert.equal(run(30000),0);
+assert(s.includes('m.deadUntil=N.soloTick+105;if(m.templePressure)return;N.soloKills++'));
+assert(s.includes('if(mob.templePressure)return;'));
+assert(s.includes('N.expedition?.id===1&&q[0]>=270&&q[0]<290'));
+assert(s.includes('clientRelease:Number(NS140_RELEASE)'));
+console.log('V266 TEMPLE PRESSURE PASS: timer, six-seat distance, sleepers, checkpoint, cap, reuse, exit, no reward paths');
