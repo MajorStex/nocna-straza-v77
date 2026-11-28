@@ -7,6 +7,7 @@ new vm.Script(source);new vm.Script(art);
 assert(html.includes('v266-temple-art.js?v=266'),'Temple art loads before Arena script');
 assert(html.indexOf('v266-temple-art.js')<html.indexOf('v140-net-mode.js'),'asset ordering');
 assert(source.includes('q[0]<=332'),'all 21 server-authoritative Temple guardians survive packet validation');
+assert(source.includes('d.id-300>=awakeCount'),'slain Temple guards never reappear as sleepers after snapshot pruning');
 const extract=(name,next)=>{
  const a=source.indexOf('function '+name+'('),b=source.indexOf('\nfunction '+next+'(',a+8);
  assert(a>=0&&b>a,'extract '+name);
