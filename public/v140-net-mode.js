@@ -861,6 +861,8 @@ function expWorld(base,id,layout=0){
    const to=next[Math.floor(random()*next.length)];
    open.add(link(cell,to));seen[to]=1;stack.push(to);
   }
+  // The return gateway sits between the first two rooms: leave it open.
+  open.add(link(0,cols));
   // One physical collider per complete wall, three visible carved blocks.
   // Far fewer collision checks than the old 200+ individual rock colliders.
   const obs=[],wall=(x,y,w,h)=>obs.push({x,y,w,h,kind:'templeWall'});
