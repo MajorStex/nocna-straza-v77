@@ -19,7 +19,7 @@ for(const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)){
 const start=html.indexOf('const NS96_INVITES=(()=>{');
 const end=html.indexOf('window.__NS96_INVITES=NS96_INVITES;',start);
 assert.ok(start>0&&end>start,'invitation module found');
-const storage=new Map(),sent=[],messages=[];
+const storage=new Map(),sent=[],messages=[];let chimes=0;
 const target='ABCD2345';
 const env={
  window:{__gameLanguage:{value:'sr'}},
@@ -34,6 +34,7 @@ const env={
  socialPacket:t=>({t,id:'HOST5678',name:'Host'}),
  socialSend:(id,p)=>{if(!env.SOCIAL.conns.get(id)?.open)return false;sent.push({id,p});return true},
  toast:m=>messages.push(m),
+ NS252_NOTICE:{inviteSent:()=>{chimes++}},
  localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
  Date,Map,JSON,Object,Array,Number,String,Math,Set,
 };
@@ -48,10 +49,12 @@ assert.equal(api.flushPending(),0,'offline friend receives no false delivery');
 env.SOCIAL.conns.set(target,{open:true});
 assert.equal(api.flushPending(target),1,'automatically sends when friend starts');
 assert.equal(sent.length,1,'exactly one live invite delivered');
+assert.equal(chimes,1,'only actual delivery triggers the sender notification');
 assert.equal(sent[0].p.t,'invite');
 assert.equal(sent[0].p.room,'ABCDEF');
 assert.equal(api.pending(target),false);
 assert.equal(api.flushPending(target),0,'no duplicate invitation on later heartbeat');
+assert.equal(chimes,1,'no duplicate notification on later heartbeat');
 api.reset();assert.equal(api.queuedCount,0,'leaving lobby expires pending queue');
 env.SOCIAL.conns.clear();
 assert.ok(api.invite(target),'can queue new intent');
