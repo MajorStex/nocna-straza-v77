@@ -18,7 +18,8 @@ assert(maxPatrol>60&&maxRoam>20&&states.has('patrol'));assert.equal(d(still,stil
 assert.equal(step(guard,[player],0).state,'guard');player.x=410;let sawTarget=false;for(let i=0;i<50;i++){let q=step(guard,[player],i*.05);sawTarget||=q.target===player;assert(d(guard,guard.placement)<=120.01)}assert(sawTarget&&d(guard,guard.placement)>10);player.x=900;
 let returned=false;for(let i=0;i<130;i++){const q=step(guard,[player],3+i*.05);returned||=q.state==='return'}assert(returned&&d(guard,guard.placement)<6);
 const ally=actor('same',100,100,'ally',{mode:'hunt'}),enemy=actor('same',180,100,'enemy',{mode:'hunt'}),neutral=actor('same',105,100,'neutral',{mode:'still',reaction:'defend'});
-assert(I.hostile(ally,enemy)&&!I.hostile(ally,neutral));assert.equal(step(ally,[neutral,enemy,player],0).target,enemy);assert.equal(step(neutral,[enemy],0).target,null);I.markHit(enemy,neutral);assert.equal(step(neutral,[enemy],1).target,enemy);
+assert(I.hostile(ally,enemy)&&!I.hostile(ally,neutral));// Initial perception is staggered across actors (5 Hz), not forced on frame zero.
+assert.equal(step(ally,[neutral,enemy,player],.25).target,enemy);assert.equal(step(neutral,[enemy],.25).target,null);I.markHit(enemy,neutral);assert.equal(step(neutral,[enemy],1).target,enemy);
 const forced=I.cleanPlacement({x:20,y:30,faction:'neutral',ai:{mode:'patrol'},points:[{x:10000,y:10000}]},{id:'same',ai:{mode:'hunt',radius:50,leash:650,vision:650}},bounds);
 assert.equal(forced.ai.leash,50);assert(d(forced.points[0],{x:0,y:0})<=50.001);
 const boss=actor('same',500,500,'enemy',{mode:'still',vision:320},{enabled:true,phase2:70,phase3:35,special:'slam',windup:1,cooldown:4,radius:70,power:30},'boss');
