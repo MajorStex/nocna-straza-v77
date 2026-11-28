@@ -3063,7 +3063,7 @@ function drawArenaHeavyWarnings(g,visible){
  }
 }
 function drawArenaMobs(g,now,dt,visible){
- const mobs=(N.solo?N.soloMobs:N.mpMobs).filter(m=>m.kind!=='troll'&&m.kind!=='worm'&&!arenaSpecial(m)),tick=N.solo?N.soloTick:N.tick;
+ const mobs=(N.solo?N.soloMobs:N.mpMobs).filter(m=>m.kind!=='troll'&&m.kind!=='worm'&&!arenaSpecial(m)&&!(N.expedition?.id===1&&m.id>=300)),tick=N.solo?N.soloTick:N.tick;
  if(!N.solo)sampleOnlineMobs(now,dt);
  // V154: cached sprite sheet + viewport culling; fallback retains old graphics in isolated QA.
  if(window.NS154_GOBLINS){
@@ -3147,7 +3147,7 @@ function cottageSprite(o,index){
 function drawArenaBuildings(g,obstacles,visible){
  for(let i=0;i<obstacles.length;i++){
   const o=obstacles[i];
-  if(o.classic||o.kind==='tree'||o.kind==='rock'||o.kind==='expWall'||(N.expedition?.id===2&&['caveWall','caveSecret','crate','barrel','obelisk'].includes(o.kind)))continue;
+  if(o.classic||o.kind==='tree'||o.kind==='rock'||o.kind==='expWall'||o.kind==='templeWall'||(N.expedition?.id===2&&['caveWall','caveSecret','crate','barrel','obelisk'].includes(o.kind)))continue;
   if(o.x>visible.right||o.x+o.w<visible.left||o.y>visible.bottom||o.y+o.h<visible.top)continue;
   const sprite=cottageSprite(o,i);
   if(sprite)g.drawImage(sprite,o.x-13,o.y-16);
@@ -3884,21 +3884,29 @@ function drawClassicScenery(g,p){
  g.drawImage(sprite,p.x-pad,p.y-pad);
 }
 function drawDepthSortedWorld(g,now,dt,visible){
+ const templeArt=N.expedition?.id===1?window.NS266_TEMPLE:null;
+ if(templeArt)templeArt.floor(g,visible);
  const sprites=window.NS154_GOBLINS;
  if(!sprites?.prepare||!sprites?.drawOne){
-  drawArenaBuildings(g,N.world.obstacles.filter(o=>!o.classic&&!(N.expedition?.id===2&&['caveWall','caveSecret','crate','barrel','obelisk'].includes(o.kind))),visible);
+  drawArenaBuildings(g,N.world.obstacles.filter(o=>!o.classic&&!(N.expedition?.id===1&&['templeWall','expWall'].includes(o.kind))&&!(N.expedition?.id===2&&['caveWall','caveSecret','crate','barrel','obelisk'].includes(o.kind))),visible);
   const temple=arenaTemplePortal(visible);if(temple)drawArenaTempleEntrance(g,temple);
   for(const {p} of visibleClassicProps(N.world.classicProps,visible))drawClassicScenery(g,p);
   drawArenaChests(g,N.solo?N.soloChests:N.chests,visible);
   drawArenaMobs(g,now,dt,visible);
-  for(const m of (N.solo?N.soloMobs:N.mpMobs))if(m.kind==='worm')drawArenaWorm(g,m,now,visible);else if(arenaSpecial(m))drawArenaHeavy(g,m,now,visible);
+  if(templeArt){
+   for(const o of N.world.obstacles)if(o.kind==='templeWall')templeArt.wall(g,o,visible);
+   for(const d of N.world.templeDecor||[])templeArt.decor(g,d,visible);
+   if(!N.expedition?.core)for(const d of N.world.templeSleepers||[])templeArt.sleeper(g,d,visible);
+   else for(const m of N.solo?N.soloMobs:N.mpMobs)if(m.id>=300&&m.hp>0)templeArt.guardianPose(g,m,{tick:N.solo?N.soloTick:(N.mobRenderTick??N.tick),coreTick:N.expedition.wakeTick||0,now,visible});
+  }
+  for(const m of (N.solo?N.soloMobs:N.mpMobs))if(m.kind==='worm')drawArenaWorm(g,m,now,visible);else if(arenaSpecial(m)&&!(templeArt&&m.id>=300))drawArenaHeavy(g,m,now,visible);
   for(const p of N.players.values())if(p.online)drawArenaPlayerBody(g,p,now,dt);
   for(const p of N.players.values())if(p.online)drawArenaPlayerLabel(g,p);
   for(const boss of (N.solo?N.soloMobs:N.mpMobs))if(boss.kind==='troll')window.NS162_TROLL?.drawOne(g,boss,{now,tick:N.solo?N.soloTick:N.tick,visible});
   return;
  }
  if(!N.solo)sampleOnlineMobs(now,dt);
- const mobs=(N.solo?N.soloMobs:N.mpMobs).filter(m=>m.kind!=='troll'&&m.kind!=='worm'&&!arenaSpecial(m));
+ const mobs=(N.solo?N.soloMobs:N.mpMobs).filter(m=>m.kind!=='troll'&&m.kind!=='worm'&&!arenaSpecial(m)&&!(N.expedition?.id===1&&m.id>=300));
  const bufferedTick=N.solo?N.soloTick:(N.mobRenderTick??N.tick);
  const opt={solo:N.solo,tick:bufferedTick,now,lastState:N.solo?N.lastState:now,
   alpha:N.solo?clamp(N.soloAcc*30,0,1):1,visible};
@@ -3909,7 +3917,7 @@ function drawDepthSortedWorld(g,now,dt,visible){
  const obs=N.world.obstacles||[];
  for(let i=0;i<obs.length;i++){
   const o=obs[i];
-  if(o.classic||o.kind==='tree'||o.kind==='rock'||o.kind==='expWall'||(N.expedition?.id===2&&['caveWall','caveSecret','crate','barrel','obelisk'].includes(o.kind)))continue;
+  if(o.classic||o.kind==='tree'||o.kind==='rock'||o.kind==='expWall'||o.kind==='templeWall'||(N.expedition?.id===2&&['caveWall','caveSecret','crate','barrel','obelisk'].includes(o.kind)))continue;
   if(o.x>visible.right+14||o.x+o.w<visible.left-14||
      o.y>visible.bottom+17||o.y+o.h<visible.top-17)continue;
   jobs.push({depth:o.y+o.h+12,kind:0,id:i,o});
@@ -3936,11 +3944,25 @@ function drawDepthSortedWorld(g,now,dt,visible){
   jobs.push({depth:p.y+13,kind:2,id:Number(p.id.slice(1)),p});
  }
  for(const entry of prepared)jobs.push({depth:entry.depth,kind:3,id:entry.mob.id,entry});
- for(const m of N.solo?N.soloMobs:N.mpMobs)if(arenaSpecial(m)&&m.hp>0&&m.x>=visible.left-110&&m.x<=visible.right+110&&m.y>=visible.top-145&&m.y<=visible.bottom+100)jobs.push({depth:m.y+15,kind:7,id:m.id,m});
+ for(const m of N.solo?N.soloMobs:N.mpMobs)if(arenaSpecial(m)&&!(templeArt&&m.id>=300)&&m.hp>0&&m.x>=visible.left-110&&m.x<=visible.right+110&&m.y>=visible.top-145&&m.y<=visible.bottom+100)jobs.push({depth:m.y+15,kind:7,id:m.id,m});
  for(const m of (N.solo?N.soloMobs:N.mpMobs))if(m.kind==='worm'&&m.hp>0&&m.x>=visible.left-45&&m.x<=visible.right+45&&m.y>=visible.top-55&&m.y<=visible.bottom+55)jobs.push({depth:m.y+12,kind:6,id:m.id,m});
  for(const boss of (N.solo?N.soloMobs:N.mpMobs)){
   if(boss.kind!=='troll'||boss.hp<=0||boss.x<visible.left-80||boss.x>visible.right+80||boss.y<visible.top-160||boss.y>visible.bottom+40)continue;
   jobs.push({depth:boss.y+14,kind:5,id:boss.id,boss});
+ }
+ // V266: cached crypt walls, original tomb details and waking guards.
+ if(templeArt){
+  for(let i=0;i<N.world.obstacles.length;i++){
+   const o=N.world.obstacles[i];
+   if(o.kind!=='templeWall'||o.x>visible.right+20||o.x+o.w<visible.left-20||o.y>visible.bottom+20||o.y+o.h<visible.top-20)continue;
+   jobs.push({depth:o.y+o.h,kind:11,id:i,o});
+  }
+  for(const d of N.world.templeDecor||[])if(d.x>=visible.left-65&&d.x<=visible.right+65&&d.y>=visible.top-65&&d.y<=visible.bottom+65)
+   jobs.push({depth:d.y+25,kind:12,id:d.id,d});
+  if(!N.expedition?.core)for(const d of N.world.templeSleepers||[])if(d.x>=visible.left-55&&d.x<=visible.right+55&&d.y>=visible.top-55&&d.y<=visible.bottom+55)
+   jobs.push({depth:d.y+15,kind:13,id:d.id,d});
+  else for(const m of N.solo?N.soloMobs:N.mpMobs)if(m.id>=300&&m.hp>0&&m.x>=visible.left-65&&m.x<=visible.right+65&&m.y>=visible.top-100&&m.y<=visible.bottom+35)
+   jobs.push({depth:m.y+15,kind:14,id:m.id,m});
  }
  // 80 goblins + ~12 props + six players: deterministic O(n log n),
  // far cheaper than multiple complete canvas render passes.
@@ -3956,6 +3978,10 @@ function drawDepthSortedWorld(g,now,dt,visible){
   else if(item.kind===7)drawArenaHeavy(g,item.m,now,visible);
   else if(item.kind===8)drawClassicScenery(g,item.p);
   else if(item.kind===9)drawArenaTempleEntrance(g,item.temple);
+  else if(item.kind===11)templeArt?.wall(g,item.o,visible);
+  else if(item.kind===12)templeArt?.decor(g,item.d,visible);
+  else if(item.kind===13)templeArt?.sleeper(g,item.d,visible);
+  else if(item.kind===14)templeArt?.guardianPose(g,item.m,{tick:bufferedTick,coreTick:N.expedition?.wakeTick||0,now,visible});
   else sprites.drawOne(g,item.entry,opt);
  }
  // Names and HP remain legible above a large horde, even when bodies are occluded.
