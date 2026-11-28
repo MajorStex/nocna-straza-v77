@@ -6,7 +6,7 @@ const game=fs.readFileSync(path.join(folder,'v140-net-mode.js'),'utf8');
 const html=fs.readFileSync(path.join(folder,'index.html'),'utf8');
 new Function(voice);new Function(game);
 const release=Number(html.match(/name="ns-release" content="(\d+)"/)?.[1]);assert(release>=166,'release marker');assert.equal(Number(html.match(/<title>Night Watch v(\d+)/)?.[1]),release,'title release');assert.equal(Number(html.match(/id="ns102MenuVersion"[^>]*>[^<]*VERZIJA V(\d+)/)?.[1]),release,'menu release');assert.equal(Number(html.match(/v140-net-mode\.js\?v=(\d+)&amp;release=\d+/)?.[1]),release,'arena asset release');assert.equal(Number(html.match(/v140-net-mode\.js\?v=\d+&amp;release=(\d+)/)?.[1]),release,'arena cache marker');
-assert(game.includes("voiceScript.src='./v159-voice.js?v=249'"));
+assert(game.includes("voiceScript.src='./v159-voice.js?v=249&release=266'"));
 assert.match(game,/function attachVoiceToArena\(/);
 assert.match(game,/window\.NS159_VOICE\?\.stop\(\)/);
 assert.match(game,/position:seat=>seat===N\.id/);
