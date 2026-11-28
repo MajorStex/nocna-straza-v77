@@ -2,9 +2,9 @@ name: V266 Temple maze and animations (test only)
 on:
   push:
     branches: [feature/v266-temple-maze-revival]
-    paths: ['public/v140-net-mode.js', 'public/v266-temple-art.js', 'public/index.html', 'tests/v266-temple-crypt.test.cjs', '.github/workflows/v266-temple-qa.yml']
+    paths: ['public/v140-net-mode.js', 'public/v266-temple-art.js', 'public/index.html', 'tests/v266-temple-crypt.test.cjs', 'tests/v266-preview-browser.test.cjs', '.github/workflows/v266-temple-qa.yml']
   pull_request:
-    paths: ['public/v140-net-mode.js', 'public/v266-temple-art.js', 'public/index.html', 'tests/v266-temple-crypt.test.cjs']
+    paths: ['public/v140-net-mode.js', 'public/v266-temple-art.js', 'public/index.html', 'tests/v266-temple-crypt.test.cjs', 'tests/v266-preview-browser.test.cjs']
 permissions:
   contents: read
 jobs:
@@ -17,3 +17,14 @@ jobs:
       - run: node --check public/v140-net-mode.js
       - run: node --check public/v266-temple-art.js
       - run: node tests/v266-temple-crypt.test.cjs
+
+  preview-browser:
+    if: github.head_ref == 'feature/v266-temple-maze-revival' || github.ref == 'refs/heads/feature/v266-temple-maze-revival'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - run: npm install --no-save --no-package-lock playwright-core@1.58.2
+      - run: node tests/v266-preview-browser.test.cjs

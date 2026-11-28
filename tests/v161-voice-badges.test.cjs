@@ -29,7 +29,7 @@ vm.runInContext(voice,ctx,{timeout:1000});
 const api=window.NS159_VOICE;
 assert(api&&typeof api.badgeState==='function');
 api.mount({match:'a'.repeat(24),ticket:'b'.repeat(48),id:'p1',position:()=>null});
-const ws=sockets.at(-1);assert(ws&&ws.url==='wss://nocna-straza-relay.stefanstevic1996.workers.dev/voice/');
+const ws=sockets.at(-1);assert(ws&&ws.url==='wss://nocna-straza-relay.stefanstevic1996.workers.dev/voice/'+'a'.repeat(24));
 ws.onopen();
 assert.equal(JSON.parse(ws.sent[0]).t,'hello');
 ws.onmessage({data:JSON.stringify({t:'ready',seat:'p1',codec:'log8'})});

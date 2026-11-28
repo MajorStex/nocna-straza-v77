@@ -25,7 +25,7 @@ assert.doesNotMatch(source,/g\.arc\(p\.x,p\.y,54,-\.8,\.7\)/);
 assert.doesNotMatch(source,/coopXP|awardMP/);
 assert.equal((source.match(/localStorage\.setItem\(/g)||[]).length,2,'only the two established solo checkpoint writers may save');
 for(const name of ['ns263PersistSolo','ns264PersistSolo']){
- const start=source.indexOf('function '+name+'('),end=source.indexOf('\nfunction ',start+10),writer=source.slice(start,end<0?undefined:end);
+ const start=source.indexOf('function '+name+'('),end=source.indexOf('\n function ',start+10),writer=source.slice(start,end<0?undefined:end);
  assert(start>=0);assert.match(writer,/if\(!N\.solo/);assert.match(writer,/LAB\.enabled/);
  assert.match(writer,/rewardProfile/);assert.match(writer,/ns263SoloKey\(/);
  assert.equal((writer.match(/localStorage\.setItem\(key,raw\)/g)||[]).length,1);
