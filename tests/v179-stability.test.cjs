@@ -10,12 +10,12 @@ vm.runInContext(source.slice(start,end),ctx);
 const issue=(ids,code='ABCD23',localId=ids[0],closed=[],level=0)=>ctx.arenaRosterIssue({
  code,localId,clients:new Map(ids.slice(1).map(id=>[id,{open:!closed.includes(id)}]))
 },ids.map(id=>({id,level})));
-test('two through six level-zero seats pass relay contract',()=>{
- for(let count=2;count<=6;count++)assert.equal(issue(Array.from({length:count},(_,i)=>'p'+(i+1))),'');
+test('one through six level-zero seats pass relay contract',()=>{
+ for(let count=1;count<=6;count++)assert.equal(issue(Array.from({length:count},(_,i)=>'p'+(i+1))),'');
  assert.equal(issue(['p3','p1'],'ABCD23','p3'),'');
 });
 test('invalid room codes and rosters fail before request',()=>{
- assert.equal(issue(['p1']),'roster_count');
+ assert.equal(issue([],'ABCD23','p1'),'roster_count');
  assert.equal(issue(['p1','p2','p3','p4','p5','p6','p7']),'roster_count');
  assert.equal(issue(['p1','p7']),'roster_seat');
  assert.equal(issue(['p1','p1']),'roster_duplicate');
@@ -86,7 +86,11 @@ test('V219 menu sits below dodge, opens upward and is separate from top HUD',()=
  assert.match(rule('ns158MenuBtn'),/position:absolute/);assert.match(rule('ns158MenuBtn'),/right:calc\(12px/);
  assert.equal(bottom('ns158MenuBtn'),12);assert.equal(height('ns158MenuBtn'),44);
  assert(bottom('ns192Dodge')>=bottom('ns158MenuBtn')+height('ns158MenuBtn')+8);
- assert(bottom('ns190Revive')>=bottom('ns192Dodge')+height('ns192Dodge')+8);
+ // V243 moved the revive button into a thumb-safe dock with progress above it.
+ assert(bottom('ns243ReviveDock')>=bottom('ns192Dodge')+height('ns192Dodge')+8);
+ assert.match(rule('ns243ReviveDock'),/position:absolute/);
+ assert.match(rule('ns190Revive'),/position:relative/);
+ assert.match(source,/<div id="ns243ReviveDock">[^\n]+id="ns243ReviveProgress"[^\n]+id="ns190Revive"/);
  assert.match(source,/<\/div><button type="button" id="ns158MenuBtn"/);
  assert.match(source,/#ns158Menu\{position:absolute;z-index:13;right:calc\(12px[^}]+bottom:calc\(64px/);
  assert.match(source,/max-height:calc\(100dvh - 76px/);
