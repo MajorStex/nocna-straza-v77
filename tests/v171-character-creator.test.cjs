@@ -79,8 +79,8 @@ assert(!/new WebSocket|fetch\(|XMLHttpRequest|new Audio\(|https?:\/\//.test(sour
    await page.locator('[data-action=next]').click();
    const next=await page.evaluate(()=>window.NS171_CREATOR.test.simulation);
    assert(next.wave>first.wave&&next.mobs[0].hp>first.mobs[0].hp,'enemy stats grow with next wave');
-   for(let j=0;j<15;j++)await page.locator('[data-action=spawn]').click();
-   assert.equal(await page.evaluate(()=>window.NS171_CREATOR.test.simulation.mobs.length),12,'bounded entity count');
+   for(let j=0;j<30;j++)await page.locator('[data-action=spawn]').click();
+   assert.equal(await page.evaluate(()=>window.NS171_CREATOR.test.simulation.mobs.length),24,'bounded entity count after exceeding current 24-unit cap');
    await page.locator('[data-action=close]').click();
    await page.locator('#ns171HeroBtn').click();
    assert.equal(await page.evaluate(()=>window.NS171_CREATOR.test.saved.length),2,'both character types persisted');
