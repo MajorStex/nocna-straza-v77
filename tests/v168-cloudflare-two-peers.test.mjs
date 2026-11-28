@@ -1,25 +1,26 @@
 import assert from 'node:assert/strict';
 const base=process.env.V168_RELAY_PREVIEW||
- 'https://feature-v168-large-world-xp-crystals-nocna-straza-relay.stefanstevic1996.workers.dev';
+ 'https://feature-v266-temple-maze-revival-nocna-straza-relay.stefanstevic1996.workers.dev';
+assert.match(new URL(base).hostname,/^(feature-v266-temple-maze-revival|b694929e)-nocna-straza-relay\.stefanstevic1996\.workers\.dev$/,'isolated V266 preview only');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const health=await fetch(base+'/health?verify=v168-'+Date.now(),{signal:AbortSignal.timeout(20000)});
 assert.equal(health.status,200,'preview Worker health');
 const status=await health.json();
-assert.equal(status.arenaBuild,168,'server must be V168, not old V162');
+assert.equal(status.arenaBuild,168,'wire protocol build remains 168');assert.equal(status.arenaRelease,266);assert.equal(status.arenaQa?.temple266,true);assert.equal(status.arenaQa?.commit,'7b85ed72f278ab9900fc97719d61a0aa430f4c9c');
 assert.deepEqual(status.arenaWorld,{w:4200,h:4200});
 assert.equal(status.arenaXp,true);
 console.log('V168 PREVIEW HEALTH PASS',JSON.stringify({build:status.arenaBuild,world:status.arenaWorld}));
 const response=await fetch(base+'/arena/create',{method:'POST',headers:{'content-type':'application/json'},
- body:JSON.stringify({code:'XP8NQA',seats:['p1','p2']}),signal:AbortSignal.timeout(20000)});
+ body:JSON.stringify({code:Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join(''),seats:['p1','p2']}),signal:AbortSignal.timeout(20000)});
 assert.equal(response.status,200,await response.clone().text());
 const room=await response.json();
 assert(room.ok&&/^[a-f0-9]{24}$/.test(room.match)&&room.tickets.p1&&room.tickets.p2,'room creation');
 const openPeer=id=>{
  const messages=[],url=base.replace(/^http/,'ws')+'/arena/'+room.match;
  const ws=new WebSocket(url);
- ws.addEventListener('open',()=>ws.send(JSON.stringify({t:'hello',id,protocol:140,ticket:room.tickets[id]})));
+ ws.addEventListener('open',()=>ws.send(JSON.stringify({t:'hello',id,protocol:140,ticket:room.tickets[id],startAck:1})));
  ws.addEventListener('message',event=>{
-  try{messages.push(JSON.parse(event.data));if(messages.length>240)messages.shift()}catch{}
+  try{const m=JSON.parse(event.data);if(m.t==='start')ws.send(JSON.stringify({t:'startAck'}));messages.push(m);if(messages.length>240)messages.shift()}catch{}
  });
  return {id,ws,messages,send:m=>ws.readyState===1&&ws.send(JSON.stringify(m))};
 };
@@ -41,7 +42,7 @@ try{
   assert.deepEqual([w.world.w,w.world.h],[4200,4200]);
  }
  const first=peers.map(latest);
- assert(first.every(m=>m.players.length===2&&m.mobs.length===60),'same server world/horde to two guests');
+ assert(first.every(m=>m.players.length===2&&m.waveTotal===12&&m.mobs.length>0&&m.mobs.length<=12),'same server world/horde to two guests');
  assert.deepEqual(first[0].mobs.map(m=>m[0]),first[1].mobs.map(m=>m[0]));
  assert(first.every(m=>m.players.every(p=>p[11]===1&&p[12]===0&&p[13]===160&&p[14]===0)));
  const p1row=first[0].players.find(p=>p[0]==='p1');
