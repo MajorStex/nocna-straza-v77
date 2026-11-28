@@ -62,7 +62,7 @@
   if(visible&&(x<visible.left-45||x>visible.right+45||y<visible.top-95||y>visible.bottom+32))return;
   const variant=(m.id-300)%FORMS;
   const wake=coreTick+24+(m.id-300)*10;
-  const stand=coreTick>0?Math.max(0,Math.min(1,(tick-wake)/20)):0;
+  const stand=coreTick>0?Math.max(0,Math.min(1,(tick-(wake-20))/20)):0;
   if(m.labFrozen||stand<1){
    g.save();g.translate(x,y);
    g.globalAlpha=.55+.45*stand;
@@ -87,9 +87,11 @@
   sprite(g,variant,frame,x,y);
   if(tick-(m.hitTick??-100)<5){g.save();g.globalAlpha=.22;g.fillStyle='#e9ffcb';g.fillRect(x-19,y-74,38,60);g.restore()}
  }
- function sleeper(g,m,visible){
+ function sleeper(g,m,visible,coreTick=0,tick=0){
   const {x,y}=m;if(visible&&(x<visible.left-55||x>visible.right+55||y<visible.top-55||y>visible.bottom+55))return;
-  g.save();g.translate(x,y);g.rotate(-Math.PI/2);g.globalAlpha=.65;
+  const wake=coreTick+24+(m.id-300)*10;
+  const rise=coreTick>0?Math.max(0,Math.min(1,(tick-(wake-20))/20)):0;
+  g.save();g.translate(x,y);g.rotate(-Math.PI*(1-rise)/2);g.globalAlpha=.65+.35*rise;
   sprite(g,(m.id-300)%FORMS,0,0,5);
   g.restore();
  }
