@@ -1,6 +1,6 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 264 -->
-<!-- reviewed: 2026-11-22 -->
+<!-- current-release: 266 -->
+<!-- reviewed: 2026-11-28 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
 
 ## BRZI PRESEK — prvo pročitaj ovo
@@ -32,6 +32,12 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+
+### V266 — stabilizacija razvojne grane (28.11.2026)
+- KOD: Temple lavirint 96 polja, 21 čuvar, zajednički trenutak buđenja; usklađene geometrija i provere klijenta/relaya. Restart Wave editora primenjuje izabranog heroja, neprijatelja i težinu. Oznaka i cache klijenta su V266.
+- TEST: V179 i Temple QA prošli na GitHub-u; Ability Forge i Character Voices prošli Chromium podtestove. Serverski V241 test ima 74 provere lokalno. Mrežni testovi zahtevaju V266 relay commit i stvarne WebSocket konekcije, bez produkcijskog fallbacka.
+- PREVIEW: Cloudflare potvrdio klijent e097a27 i relay 7b85ed7 na odvojenim granama. Produkcija nije menjana. Kompletan CI, dva i šest mrežnih igrača i pregled objavljene igre još nisu potvrđeni.
+
 
 ### V264 (izdvojena razvojna grana) — Nastavak Nove zone iz tačne pozicije
 - SOLO tokom igranja periodično čuva stvarni XP, nivo, HP, poziciju, neprijatelje uključujući one koji su mrtvi, preostale neprijatelje, dropove, opremu, stanje izbora i kontrolisane tajmere. Čuva se i pri izlasku / gašenju / slanju aplikacije u pozadinu.

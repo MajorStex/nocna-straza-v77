@@ -79,8 +79,10 @@ assert(!/new WebSocket|fetch\(|XMLHttpRequest|new Audio\(|https?:\/\//.test(sour
    await page.locator('[data-action=next]').click();
    const next=await page.evaluate(()=>window.NS171_CREATOR.test.simulation);
    assert(next.wave>first.wave&&next.mobs[0].hp>first.mobs[0].hp,'enemy stats grow with next wave');
-   for(let j=0;j<30;j++)await page.locator('[data-action=spawn]').click();
-   assert.equal(await page.evaluate(()=>window.NS171_CREATOR.test.simulation.mobs.length),24,'bounded entity count after exceeding current 24-unit cap');
+   for(let j=0;j<30;j++){await page.locator('[data-action=spawn]').click();assert((await page.evaluate(()=>window.NS171_CREATOR.test.simulation.mobs.length))<=24,'actor cap on every spawn');}
+   const count=await page.evaluate(()=>window.NS171_CREATOR.test.simulation.mobs.length);assert(count>12&&count<=24,'collision-safe spawn may stop below cap');
+   // Exercise the real spawn function at a full roster, independent of geometric packing.
+   const start=source.indexOf('function spawnEnemy('),end=source.indexOf('function placeActor(',start);assert(start>=0&&end>start);const capped={mode:'wave',mobs:Array(24).fill({}),waveLayout:Array(24).fill({})};new Function('sim','MAX_MOBS',source.slice(start,end)+';spawnEnemy(100,true);')(capped,24);assert.equal(capped.mobs.length,24);assert.equal(capped.waveLayout.length,24);
    await page.locator('[data-action=close]').click();
    await page.locator('#ns171HeroBtn').click();
    assert.equal(await page.evaluate(()=>window.NS171_CREATOR.test.saved.length),2,'both character types persisted');
@@ -107,7 +109,7 @@ assert(!/new WebSocket|fetch\(|XMLHttpRequest|new Audio\(|https?:\/\//.test(sour
    assert(await page.evaluate(()=>window.NS171_CREATOR.test.simulation.mobs.some(m=>m.name.includes('Truležni kolos'))),'original enemy available in live editor combat');
    await page.locator('[data-action=close]').click();
    assert.deepEqual(errors.filter(e=>/SyntaxError|ReferenceError|TypeError/.test(e)),[],'browser JavaScript errors');
-   console.log('V171 CREATOR PASS',width+'x'+height,JSON.stringify({layout,levels:logic.levels.map(x=>[x.level,x.hp,x.damage,x.speed]),boss:logic.boss.hp,gait:[logic.short,logic.long],saved:2,joystick:moved.x-first.x,mobCap:12}));
+   console.log('V171 CREATOR PASS',width+'x'+height,JSON.stringify({layout,levels:logic.levels.map(x=>[x.level,x.hp,x.damage,x.speed]),boss:logic.boss.hp,gait:[logic.short,logic.long],saved:2,joystick:moved.x-first.x,mobCap:24}));
    await page.close();
   }
  }finally{await browser.close()}
