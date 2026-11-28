@@ -3903,7 +3903,6 @@ function drawClassicScenery(g,p){
 }
 function drawDepthSortedWorld(g,now,dt,visible){
  const templeArt=N.expedition?.id===1?window.NS266_TEMPLE:null;
- if(templeArt)templeArt.floor(g,visible);
  const sprites=window.NS154_GOBLINS;
  if(!sprites?.prepare||!sprites?.drawOne){
   drawArenaBuildings(g,N.world.obstacles.filter(o=>!o.classic&&!(N.expedition?.id===1&&['templeWall','expWall'].includes(o.kind))&&!(N.expedition?.id===2&&['caveWall','caveSecret','crate','barrel','obelisk'].includes(o.kind))),visible);
@@ -4205,6 +4204,7 @@ function frame(now){
  }
  g.stroke();
  }
+ if(N.expedition?.id===1)window.NS266_TEMPLE?.floor(g,visible);
  drawExp(g,visible);drawRuleTowers(g,visible);drawDefenseSites(g,visible);drawDepthSortedWorld(g,now,dt,visible);drawMapPings(g,visible,now);
  drawArenaXpCrystals(g,now,visible);drawArenaWeaponLoot(g,visible,now);drawArenaFieldKits(g,visible);drawArenaWoodFx(g,visible,now);drawArenaExplore(g,visible);drawFieldObjectives(g,visible);drawArenaRescue(g,visible,now);drawArenaAcid(g,now,visible);drawArenaHeavyWarnings(g,visible);
  drawLabThings(g,now,visible);drawArenaMagic(g,now,visible);drawArenaCombatFx(g,now,visible);
