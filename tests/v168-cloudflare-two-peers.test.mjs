@@ -6,12 +6,12 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const health=await fetch(base+'/health?verify=v168-'+Date.now(),{signal:AbortSignal.timeout(20000)});
 assert.equal(health.status,200,'preview Worker health');
 const status=await health.json();
-assert.equal(status.arenaBuild,168,'wire protocol build remains 168');assert.equal(status.arenaRelease,266);assert.equal(status.arenaQa?.temple266,true);assert.equal(status.arenaQa?.commit,'f18b0e88277a9199c12eacdcd6ce6482e0345dad');
+assert.equal(status.arenaBuild,168,'wire protocol build remains 168');assert.equal(status.arenaRelease,266);assert.equal(status.arenaQa?.temple266,true);assert.equal(status.arenaQa?.commit,'f0cbc6851732daaa4772305ab6d956afe05cb705');
 assert.deepEqual(status.arenaWorld,{w:4200,h:4200});
 assert.equal(status.arenaXp,true);
 console.log('V168 PREVIEW HEALTH PASS',JSON.stringify({build:status.arenaBuild,world:status.arenaWorld}));
 const response=await fetch(base+'/arena/create',{method:'POST',headers:{'content-type':'application/json'},
- body:JSON.stringify({code:Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join(''),seats:['p1','p2']}),signal:AbortSignal.timeout(20000)});
+ body:JSON.stringify({code:Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join(''),seats:['p1','p2'],clientRelease:266}),signal:AbortSignal.timeout(20000)});
 assert.equal(response.status,200,await response.clone().text());
 const room=await response.json();
 assert(room.ok&&/^[a-f0-9]{24}$/.test(room.match)&&room.tickets.p1&&room.tickets.p2,'room creation');

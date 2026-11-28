@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 const base='https://feature-v266-temple-maze-revival-nocna-straza-relay.stefanstevic1996.workers.dev';
-const h=await(await fetch(base+'/health')).json();assert(h.arenaBuild>=168&&h.arenaRelease===266&&h.arenaQa?.temple266===true&&h.arenaQa?.commit==='f18b0e88277a9199c12eacdcd6ce6482e0345dad',JSON.stringify(h));
+const h=await(await fetch(base+'/health')).json();assert(h.arenaBuild>=168&&h.arenaRelease===266&&h.arenaQa?.temple266===true&&h.arenaQa?.commit==='f0cbc6851732daaa4772305ab6d956afe05cb705',JSON.stringify(h));
 const seats=Array.from({length:6},(_,i)=>'p'+(i+1));
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const code=Array.from({length:6},()=>alphabet[crypto.randomInt(alphabet.length)]).join('');
 assert(/^[A-HJ-NP-Z2-9]{6}$/.test(code),'test room must follow relay code contract');
-const resp=await fetch(base+'/arena/create',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code,seats})});const room=await resp.json();assert.equal(resp.status,200,JSON.stringify(room));
+const resp=await fetch(base+'/arena/create',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code,seats,clientRelease:266})});const room=await resp.json();assert.equal(resp.status,200,JSON.stringify(room));
 const peers=[],timers=[];
 // Long test is intentionally preview-only and bounded to avoid production load.
 const duration=Number(process.env.NS_SOAK_MS||4500);assert(Number.isSafeInteger(duration)&&duration>=4500&&duration<=120000);

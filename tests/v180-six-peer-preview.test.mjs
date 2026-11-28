@@ -14,7 +14,7 @@ for(let i=0;i<24;i++){
  catch(e){lastHealth=String(e)} await sleep(3000);
 }
 assert(health,'preview release/QA mismatch: '+JSON.stringify(lastHealth));
-const response=await fetch(base+'/arena/create',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:Array.from(randomBytes(6),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join(''),seats}),signal:AbortSignal.timeout(20000)});
+const response=await fetch(base+'/arena/create',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:Array.from(randomBytes(6),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join(''),seats,clientRelease:266}),signal:AbortSignal.timeout(20000)});
 assert.equal(response.status,200,await response.clone().text());const room=await response.json();assert(room.ok);
 const peers=[],active=new Map();
 function connect(id,seq=0){

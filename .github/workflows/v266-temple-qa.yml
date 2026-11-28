@@ -2,9 +2,9 @@ name: V266 Temple maze and animations (test only)
 on:
   push:
     branches: [feature/v266-temple-maze-revival]
-    paths: ['public/v140-net-mode.js', 'public/v266-temple-art.js', 'public/index.html', 'tests/v266-temple-crypt.test.cjs', 'tests/v266-temple-pressure.test.cjs', 'tests/v266-expedition-restore.test.cjs', 'tests/v264-exact-solo-restore.test.cjs', 'tests/v266-preview-browser.test.cjs', '.github/workflows/v266-temple-qa.yml']
+    paths: ['public/v140-net-mode.js', 'public/v266-temple-art.js', 'public/index.html', 'tests/v266-temple-crypt.test.cjs', 'tests/v266-temple-pressure.test.cjs', 'tests/v266-expedition-restore.test.cjs', 'tests/v264-exact-solo-restore.test.cjs', 'tests/v266-preview-browser.test.cjs', 'scripts/v266-rollback-readonly.py', '.github/workflows/v266-temple-qa.yml']
   pull_request:
-    paths: ['public/v140-net-mode.js', 'public/v266-temple-art.js', 'public/index.html', 'tests/v266-temple-crypt.test.cjs', 'tests/v266-temple-pressure.test.cjs', 'tests/v266-expedition-restore.test.cjs', 'tests/v264-exact-solo-restore.test.cjs', 'tests/v266-preview-browser.test.cjs']
+    paths: ['public/v140-net-mode.js', 'public/v266-temple-art.js', 'public/index.html', 'tests/v266-temple-crypt.test.cjs', 'tests/v266-temple-pressure.test.cjs', 'tests/v266-expedition-restore.test.cjs', 'tests/v264-exact-solo-restore.test.cjs', 'tests/v266-preview-browser.test.cjs', 'scripts/v266-rollback-readonly.py']
 permissions:
   contents: read
 jobs:
@@ -38,3 +38,14 @@ jobs:
         with: {node-version: '24'}
       - run: npm install --no-save --no-package-lock playwright-core@1.58.2
       - run: node tests/v266-preview-browser.test.cjs
+
+  rollback-readonly:
+    if: github.head_ref == 'feature/v266-temple-maze-revival' || github.ref == 'refs/heads/feature/v266-temple-maze-revival'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify actual production and immutable backup Preview assets, no writes
+        run: python3 scripts/v266-rollback-readonly.py

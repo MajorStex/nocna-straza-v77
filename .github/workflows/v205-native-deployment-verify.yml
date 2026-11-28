@@ -19,7 +19,7 @@ jobs:
       - name: Verify exact client release assets and relay release marker
         env:
           EXPECTED_RELAY_RELEASE: '266'
-          EXPECTED_PREVIEW_RELAY_SHA: 'f18b0e88277a9199c12eacdcd6ce6482e0345dad'
+          EXPECTED_PREVIEW_RELAY_SHA: 'f0cbc6851732daaa4772305ab6d956afe05cb705'
         run: |
           python3 - <<'PY'
           import os, re, json, hashlib, time, urllib.request
@@ -50,8 +50,11 @@ jobs:
                   if h.get('lateJoinBuild',0) < 249 or h.get('hostAlias') is not True or h.get('waitlistNextRound') is not True or h.get('soloArena') is not True: raise ValueError('Relay V249 shared room/host alias capabilities missing')
                   qa = h.get('arenaQa') or {}
                   if qa.get('ok') is not True or qa.get('suites') != 13 or qa.get('temple266') is not True or not re.fullmatch('[a-f0-9]{40}', str(qa.get('commit',''))): raise ValueError('Cloudflare full server QA proof missing')
-                  if preview and qa['commit'] != os.environ['EXPECTED_PREVIEW_RELAY_SHA']: raise ValueError('Cloudflare preview relay QA commit mismatch')
-                  message = ('PREVIEW' if preview else 'PRODUCTION') + ' VERIFIED: client V'+expected+' SHA-256 and relay V'+str(h['arenaRelease'])+' /health; Cloudflare QA 13/13 commit '+qa['commit']+'; not a gameplay test'
+                  if qa['commit'] != os.environ['EXPECTED_PREVIEW_RELAY_SHA']: raise ValueError('Cloudflare relay QA commit mismatch')
+                  required = ["tests/v266-temple-maze.test.mjs","tests/v168-world-xp.test.mjs","tests/arena-spells-v189.test.mjs","tests/v249-host-alias.test.mjs","tests/v248-waitlist.test.mjs","tests/v154-horde.test.mjs","tests/v266-temple-pressure.test.mjs","tests/v140-arena.test.mjs","tests/v150-crowd.test.mjs","tests/v152-session.test.mjs","tests/v153-appearance.test.mjs","tests/v166-classic-frame-gate.test.mjs"]
+                  if not set(required).issubset(set(qa.get('passed', []))): raise ValueError('Cloudflare exact server regression proof missing: '+str(qa.get('passed')))
+                  print('RELAY NODE SUITES PASSED',len(qa['passed']),json.dumps(qa['passed']))
+                  message = ('PREVIEW' if preview else 'PRODUCTION') + ' VERIFIED: client V'+expected+' SHA-256 and relay V'+str(h['arenaRelease'])+' /health; Cloudflare QA complete commit '+qa['commit']+'; not a gameplay test'
                   print(message)
                   with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: f.write(message+'\n\n'+client+'\n')
                   break

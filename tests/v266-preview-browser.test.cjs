@@ -15,10 +15,13 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  assert(matched,'Preview must serve exact checked-out game assets');
  const health=await (await fetch(relay+'/health',{signal:AbortSignal.timeout(10000)})).json();
  assert.equal(health.arenaRelease,266);assert.equal(health.arenaQa?.temple266,true);assert.equal(health.arenaQa?.ok,true);
+ assert.equal(health.arenaQa?.commit,'f0cbc6851732daaa4772305ab6d956afe05cb705');
+ assert(["tests/v266-temple-maze.test.mjs","tests/v168-world-xp.test.mjs","tests/arena-spells-v189.test.mjs","tests/v249-host-alias.test.mjs","tests/v248-waitlist.test.mjs","tests/v154-horde.test.mjs","tests/v266-temple-pressure.test.mjs","tests/v140-arena.test.mjs","tests/v150-crowd.test.mjs","tests/v152-session.test.mjs","tests/v153-appearance.test.mjs","tests/v166-classic-frame-gate.test.mjs"].every(t=>health.arenaQa?.passed?.includes(t)),'complete relay proof');
  const bin=['/usr/bin/google-chrome','/usr/bin/chromium','/opt/google/chrome/chrome'].find(fs.existsSync);assert(bin);
  const browser=await chromium.launch({headless:true,executablePath:bin,args:['--no-sandbox','--disable-dev-shm-usage']});
  try{
-  const page=await browser.newPage({viewport:{width:412,height:844},isMobile:true,hasTouch:true});
+  for(const [label,viewport,isMobile] of [['mobile',{width:412,height:844},true],['desktop',{width:1440,height:900},false]]){
+  const page=await browser.newPage({viewport,isMobile,hasTouch:isMobile});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base+'?qa='+Date.now(),{waitUntil:'domcontentloaded',timeout:30000});
   await page.waitForFunction(()=>window.NS140_ARENA&&window.NS266_TEMPLE&&window.__NS110_BRIDGE,null,{timeout:15000});
@@ -35,6 +38,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await page.waitForFunction(()=>window.NS140_ARENA.diagnostics.soloMobCount>3,null,{timeout:10000});
   await page.evaluate(()=>window.NS140_ARENA.stop());
   assert(!errors.some(e=>/SyntaxError|ReferenceError|TypeError/.test(e)),errors.join('; '));
-  console.log(production?'V266 PRODUCTION CHROMIUM PASS':'V266 LIVE PREVIEW CHROMIUM PASS',JSON.stringify(boot));
+  console.log(production?'V266 PRODUCTION CHROMIUM PASS':'V266 LIVE PREVIEW CHROMIUM PASS',JSON.stringify({...boot,viewport:label}));
+  await page.close();
+  }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
