@@ -42,7 +42,7 @@ const world={w:4200,h:4200},players=new Map();for(let i=1;i<=6;i++){const id='p'
  const start=src.indexOf('// BEGIN V194 BREAKABLES'),end=src.indexOf('// END V194 BREAKABLES',start);
  const cs=src.indexOf('function arenaAcidClear('),ce=src.indexOf('\nfunction stepArenaWorms',cs);
  assert(start>=0&&end>start&&cs>=0&&ce>cs);
- const A=new Function(src.slice(cs,ce)+'\n'+src.slice(start,end)+'\nreturn {arenaBreakInit,arenaBreakPacket,arenaBreakRestore,arenaBreakHit,arenaFieldKits}')();
+ const A=new Function(src.slice(cs,ce)+'\n'+src.slice(src.indexOf('function expCaveSecretOpen('),src.indexOf('function expCaveStep('))+'\n'+src.slice(start,end)+'\nreturn {arenaBreakInit,arenaBreakPacket,arenaBreakRestore,arenaBreakHit,arenaFieldKits}')();
  const o={kind:'barrel',x:90,y:90,w:20,h:20},solid={kind:'tree',x:222,y:222,w:30,h:30};
  const base={w:4200,h:4200,obstacles:[o,solid],classicProps:[{type:'barrel',x:100,y:100,r:18,seed:0},{type:'tree',x:237,y:237,r:20,seed:3}]};
  const w={...base},b=A.arenaBreakInit(base),p={id:'p1',x:55,y:100,hp:40,maxHp:100,online:true};
@@ -70,7 +70,7 @@ const world={w:4200,h:4200},players=new Map();for(let i=1;i<=6;i++){const id='p'
  p.xp=200;assert(!M.arenaTrade(e,p,'ironHeart',4,team));assert.equal(p.xp,200);p.x=900;p.y=900;assert(!M.arenaTrade(e,p,'healing',5,team));
  const landmark=e.landmarks.find(o=>o.type==='relic');p.x=landmark.x;p.y=landmark.y;assert(M.arenaTrade(e,p,'putnik',10,team));assert.equal(p.xpNeed,184);assert.equal(q.xpNeed,184);assert.equal(e.vow,'putnik');assert(!M.arenaTrade(e,p,'blood',11,team));
  e.kills=17;const mob={kind:'goblin',x:p.x,y:p.y};M.arenaExploreKill(e,p,mob,11,false);M.arenaExploreKill(e,p,mob,12,false);assert.equal(e.kills,18);assert.equal(e.drops.filter(d=>d.type==='key').length,1);
- q.x=p.x;q.y=p.y;M.arenaExplorePickup(e,team);assert.equal(p.arenaKeys,1);assert(!q.arenaKeys);
+ q.x=p.x;q.y=p.y;M.arenaExplorePickup(e,team);assert.equal(p.arenaKeys,0,'unlocked player cannot reclaim key');assert.equal(q.arenaKeys,1,'eligible teammate receives shared key');
  e.kills=99;M.arenaExploreKill(e,p,{kind:'worm',x:p.x,y:p.y},14,false);assert(M.arenaRunMask(e)&1);
  M.arenaExploreKill(e,p,{kind:'worm',x:p.x,y:p.y},15,true);assert(e.invalid);assert.equal(M.arenaRunMask(e),0);
  const restored=M.arenaExploreInit(world);M.arenaExploreRestore(restored,e);assert.equal(restored.vow,'putnik');assert.equal(restored.kills,100);assert(restored.invalid);
@@ -83,13 +83,13 @@ const world={w:4200,h:4200},players=new Map();for(let i=1;i<=6;i++){const id='p'
  const start=src.indexOf('// BEGIN V196 EXPEDITIONS'),end=src.indexOf('// END V196 EXPEDITIONS',start);
  const cs=src.indexOf('function arenaAcidClear('),ce=src.indexOf('\nfunction stepArenaWorms',cs),hs=src.indexOf('function arenaHeavyStats('),he=src.indexOf('\nfunction arenaHeavyWave',hs);
  assert(start>=0&&end>start&&cs>=0&&ce>cs&&hs>=0&&he>hs);
- const A=new Function(src.slice(cs,ce)+'\n'+src.slice(hs,he)+'\n'+src.slice(start,end)+'\nreturn {expInit,expWorld,expMobs,expAllowed,expPlace,expWake,expDrop,expCollect,expReward,expPacket,EXP_START,EXP_EXIT,arenaAcidClear}')();
+ const A=new Function(src.slice(cs,ce)+'\n'+src.slice(hs,he)+'\n'+src.slice(start,end)+'\nreturn {expInit,expWorld,expMobs,expAllowed,expPlace,expWake,expDrop,expCollect,expReward,expPacket,EXP_START,EXP_EXIT,EXP_CAVE_START,arenaAcidClear}')();
  const w={w:4200,h:4200,r:14,speed:156,obstacles:[],classicProps:[]},z=A.expInit(w),p={id:'p1',online:true,hp:100,maxHp:100},q={id:'p2',online:true,hp:100,maxHp:100},team=new Map([[p.id,p],[q.id,q]]);
  assert.equal(z.portals.length,2);assert.deepEqual(z.portals,A.expInit(w).portals);Object.assign(p,z.portals[0],{id:'p1'});Object.assign(q,p,{id:'p2',x:p.x+600});
  assert(!A.expAllowed(z,team,p,1));A.expDrop(z,{kind:'troll',x:p.x,y:p.y},false);assert(A.expCollect(z,team));assert(z.key);assert(!A.expAllowed(z,team,p,1));q.finalDead=true;q.hp=0;assert(A.expAllowed(z,team,p,1));q.finalDead=false;q.hp=100;q.x=p.x+20;assert(A.expAllowed(z,team,p,1));
- for(const id of [1,2]){const world=A.expWorld(w,id),m=A.expMobs(id,1,10);A.expPlace(team,A.EXP_START,10);assert([...team.values()].every(p=>A.arenaAcidClear(world,p.x,p.y,p.x,p.y,14)));assert(m.every(p=>A.arenaAcidClear(world,p.x,p.y,p.x,p.y,p.bodyRadius||14)));assert.equal(w.obstacles.length,0)}
- z.id=1;const mobs=A.expMobs(1,1,10);assert(mobs.every(m=>m.labFrozen));p.x=mobs[0].x;p.y=mobs[0].y;assert(!A.expWake(mobs,team,z));assert(mobs.every(m=>m.labFrozen));assert(!A.expReward(z,mobs,team));p.x=1480;p.y=840;assert(A.expWake(mobs,team,z));assert(mobs.every(m=>!m.labFrozen));assert(!A.expWake(mobs,team,z));mobs.forEach(m=>m.hp=0);assert(A.expReward(z,mobs,team));assert.equal(p.arenaShards,3);assert(!A.expReward(z,mobs,team));A.expPlace(team,A.EXP_EXIT,100);assert(A.expAllowed(z,team,p,0));
- assert(JSON.stringify(A.expPacket(z)).length<40);assert(/applyExp\(m\.expedition\);applyRule\(m\.rule\);[^\n]*applyArenaBreakPacket/.test(src));assert(src.includes('q[0]>=300&&q[0]<=306'));
+ for(const id of [1,2]){const world=A.expWorld(w,id),m=A.expMobs(id,1,10,world);A.expPlace(team,id===2?A.EXP_CAVE_START:A.EXP_START,10);assert([...team.values()].every(p=>A.arenaAcidClear(world,p.x,p.y,p.x,p.y,14)));assert(m.every(p=>A.arenaAcidClear(world,p.x,p.y,p.x,p.y,p.bodyRadius||14)));assert.equal(w.obstacles.length,0)}
+ z.id=1;const world=A.expWorld(w,1),mobs=A.expMobs(1,1,10,world);assert.equal(mobs.length,0);assert.equal(world.templeSleepers.length,21);assert(!A.expWake(mobs,team,z,world,1,10));assert(!A.expReward(z,mobs,team));p.x=1480;p.y=840;assert(A.expWake(mobs,team,z,world,1,11));assert(!A.expReward(z,mobs,team));for(let tick=12;tick<=235;tick++){const before=mobs.length;assert(!A.expWake(mobs,team,z,world,1,tick));assert(mobs.length-before<=1);}assert.equal(mobs.length,21);assert(mobs.every(m=>!m.labFrozen&&m.hp>0));assert(!A.expReward(z,mobs,team));mobs.forEach(m=>m.hp=0);assert(A.expReward(z,mobs,team));assert.equal(p.arenaShards,3);assert(!A.expReward(z,mobs,team));A.expPlace(team,A.EXP_EXIT,235);assert(A.expAllowed(z,team,p,0));
+ assert(A.expPacket(z).length===11&&JSON.stringify(A.expPacket(z)).length<60);assert(/applyExp\(m\.expedition\);applyRule\(m\.rule\);[^\n]*applyArenaBreakPacket/.test(src));assert(src.includes('q[0]>=300&&q[0]<=332'));
  console.log('V196 deterministic maps, key, shared party entry, sleeping guards, bounded snapshot IDs, single reward PASS');
 })();
 
