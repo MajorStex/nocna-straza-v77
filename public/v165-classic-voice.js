@@ -5,7 +5,7 @@
 (()=>{
 'use strict';
 if(window.NS165_CLASSIC_VOICE)return;
-const API='https://nocna-straza-relay.stefanstevic1996.workers.dev';
+const API=location.hostname==='feature-v266-temple-maze-revival-nocna-straza-v77.stefanstevic1996.workers.dev'?'https://feature-v266-temple-maze-revival-nocna-straza-relay.stefanstevic1996.workers.dev':'https://nocna-straza-relay.stefanstevic1996.workers.dev';
 const SEAT=/^p[1-6]$/,ROOM=/^[A-HJ-NP-Z2-9]{6}$/,MATCH=/^[a-f0-9]{24}$/,TOKEN=/^[a-f0-9]{48}$/;
 let config=null,sessionCode='',mode='toggle',suspended=false,busy=false,hostContext=null,enginePromise=null,generation=0;
 let status='Nije povezan',ticker=0;

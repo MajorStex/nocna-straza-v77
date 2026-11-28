@@ -3190,8 +3190,8 @@ function attachVoiceToArena(){
  else window.addEventListener('ns159VoiceReady',start,{once:true});
 }
 // V196: explicitly opt in to isolated Cloudflare preview; guests inherit the same relay.
-const EXP_PREVIEW_RELAY='https://v189-arena-abilities-nocna-straza-relay.stefanstevic1996.workers.dev';
-function arenaPreviewRequested(){try{return new URLSearchParams(location.search).get('arenaPreview')==='1'}catch{return false}}
+const EXP_PREVIEW_RELAY='https://feature-v266-temple-maze-revival-nocna-straza-relay.stefanstevic1996.workers.dev';
+function arenaPreviewRequested(){try{return location.hostname==='feature-v266-temple-maze-revival-nocna-straza-v77.stefanstevic1996.workers.dev'||new URLSearchParams(location.search).get('arenaPreview')==='1'}catch{return false}}
 function connect(match,id,ticket,rejoin=false){
  if(!rejoin)forgeReset();
  if(rejoin?(N.phase!=='reconnecting'||!!N.ws):N.phase!=='idle')return false;
@@ -3368,7 +3368,7 @@ async function startHost(){
  const attempt=(N.prepareAttempt||0)+1;N.prepareAttempt=attempt;
  N.phase='preparing';status('V168 · PRIPREMAM ZASEBAN MP SERVER...');
  try{
-  N.relayPreview=arenaPreviewRequested();const req=await fetch(N.relayPreview?EXP_PREVIEW_RELAY+'/arena/create':'https://nocna-straza-relay.stefanstevic1996.workers.dev/arena/create',{
+  N.relayPreview=arenaPreviewRequested();if(N.relayPreview){const health=await fetch(EXP_PREVIEW_RELAY+'/health',{cache:'no-store',signal:AbortSignal.timeout(10000)});const proof=await health.json();if(!health.ok||proof.arenaRelease!==Number(NS140_RELEASE)||proof.arenaQa?.ok!==true||proof.arenaQa?.temple266!==true)throw Error('preview_version_mismatch');}const req=await fetch(N.relayPreview?EXP_PREVIEW_RELAY+'/arena/create':'https://nocna-straza-relay.stefanstevic1996.workers.dev/arena/create',{
    method:'POST',headers:{'content-type':'application/json'},
    body:JSON.stringify({code,seats,mode}),signal:typeof globalThis.AbortSignal?.timeout==='function'?globalThis.AbortSignal.timeout(15000):undefined});
   const data=await req.json().catch(()=>null);
@@ -3415,7 +3415,7 @@ function acceptOffer(d){
  if(net?.role!=='guest'||net.phase!=='lobby'||!/^[a-f0-9]{24}$/.test(d?.match)||d.id!==net.localId||typeof d.ticket!=='string')return false;
  if(d.protocol!==140||d.clientRelease!==Number(NS140_RELEASE))return ns262VersionMismatch();
  if(N.phase!=='idle')return N.match===d.match;
- N.relayPreview=d.previewRelay===1;return connect(d.match,d.id,d.ticket);
+ N.relayPreview=d.previewRelay===1;if(arenaPreviewRequested()&&!N.relayPreview)return ns262VersionMismatch();return connect(d.match,d.id,d.ticket);
 }
 // V152: movement phase is frozen when idle; a light breathing bob remains.
 // This avoids the old permanently-walking character pose in the test arena.
