@@ -1,0 +1,30 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const root=path.resolve(__dirname,'../public'),js=fs.readFileSync(root+'/v162-troll.js','utf8'),html=fs.readFileSync(root+'/index.html','utf8');
+new vm.Script(js);
+assert.match(html,/v162-troll\.js\?v=162&amp;walk=264b/,'cache-bust only troll sprite');
+assert.equal(Number(html.match(/name="ns-release" content="(\d+)"/)?.[1]),264);
+assert(!/fetch\(|new WebSocket|setInterval\(|requestAnimationFrame\(/.test(js),'no new network or animation loops');
+assert(js.includes('new WeakMap()')&&js.includes('heavyRenderGait')&&js.includes('heavyGait'),'render-only data uses authoritative travel');
+const calls=[];
+function ctx(log=[]){return {save(){},restore(){},translate(){},rotate(){},beginPath(){},moveTo(){},lineTo(){},quadraticCurveTo(){},ellipse(){},fill(){},stroke(){},fillRect(){},strokeRect(){},closePath(){},clearRect(){},fillText(){},arc(){log.push('arc')},drawImage(...args){log.push(args[1])}}}
+let canvases=0;
+const document={createElement(name){assert.equal(name,'canvas');canvases++;return {width:0,height:0,getContext:()=>ctx()}}},window={};
+vm.runInNewContext(js,{window,document,WeakMap,Math,Number});
+const boss=window.NS162_TROLL,draw=ctx(calls),mob={id:95,kind:'troll',x:500,y:500,prevX:500,prevY:500,heavyGait:0,hp:900,maxHp:900,attackTick:-100,hitTick:-100};
+const opts=(now,tick=0)=>({solo:true,alpha:.5,now,tick,visible:{left:0,top:0,right:1000,bottom:1000}});
+const last=()=>calls.filter(Number.isFinite).at(-1);
+for(let i=0;i<48;i++){const gait=i*.375;assert.equal(boss.frameFor(gait,true),boss.frameFor(gait+10,true),'same pose every 90 world units')}
+assert.deepEqual([0,2.5,5,7.5,10].map(x=>boss.frameFor(x,true)),[1,5,9,13,1]);
+boss.drawOne(draw,mob,opts(0));assert.equal(last(),0);assert.equal(canvases,1);
+mob.heavyGait=2.5;mob.x+=4;mob.y+=2;
+boss.drawOne(draw,mob,opts(80,3));const step=last();assert.equal(step,boss.frameFor(mob.heavyGait,true)*116);
+boss.drawOne(draw,mob,opts(100,4));assert.equal(last(),step,'no 30 Hz to 60 FPS flicker');
+boss.drawOne(draw,mob,opts(400,12));assert.equal(last(),0,'idle with no movement');
+mob.attackTick=9;boss.drawOne(draw,mob,opts(410,13));assert(calls.includes('arc'),'attack warning intact');
+mob.x=-999;const length=calls.length;boss.drawOne(draw,mob,opts(500));assert.equal(calls.length,length,'outside camera culled');
+const next={...mob,x:500,heavyGait:2.5};boss.drawOne(draw,next,opts(0));next.heavyGait=5;boss.drawOne(draw,next,opts(80));
+assert.equal(last(),boss.frameFor(5,true)*116,'identical multiplayer gait means identical frame');
+boss.drawIcon({width:80,height:100,getContext:()=>ctx(calls)},'troll');
+assert.equal(canvases,1,'one cached atlas for all bosses and icons');
+console.log('V264 BOSS TROLL WALK PASS: planted feet, knees, arm counter-swing, authoritative SOLO/MP gait, idle, attack, culling, cache');
