@@ -18,9 +18,9 @@ function cases(){
  let m=entity(sim.enemy,1,p.x+10,p.y);p.hp=40;const healed=castPlayer(0),hpHeal=p.hp;const shield=castPlayer(1),before=p.hp;dealDamage(m,p,40);report.defense={healed,hpHeal,shield,damage:before-p.hp,mana:p.mana};A0.tick(p,4.1);report.defense.shieldExpired=p.shield===0;report.defense.regenerated=p.mana>45;
  setup({...base,abilities:[{type:'frost',power:20,range:150,mana:20,duration:3}]},{...base,role:'enemy',hp:260});p=sim.p;sim.mobs=[entity(sim.enemy,1,p.x+60,p.y),entity(sim.enemy,1,p.x+100,p.y),entity(sim.enemy,1,p.x+220,p.y)];const froze=castPlayer(0);report.frost={froze,slows:sim.mobs.map(x=>x.slow),hp:sim.mobs.map(x=>x.hp)};
  setup(base,{...base,role:'enemy',weapon:'sword',behavior:'ranged'});sim.mobs=[entity(sim.enemy,1,sim.p.x+130,sim.p.y)];step(1/60);report.sword={hp:sim.p.hp,range:sim.mobs[0].s.range};
- setup(base,{...base,role:'enemy',damage:65});sim.p.hp=1;sim.p.cd=1;sim.mobs=[entity(sim.enemy,1,sim.p.x+10,sim.p.y)];sim.drops=[{x:sim.p.x,y:sim.p.y,value:45}];step(1/60);report.dead={hp:sim.p.hp,level:sim.p.s.level,xp:sim.xp,drops:sim.drops.length};resetWave();report.dead.afterReset=sim.p.hp;
+ setup(base,{...base,role:'enemy',damage:65});sim.p.hp=1;sim.p.cd=1;sim.mobs=[entity(sim.enemy,1,sim.p.x+10,sim.p.y)];sim.drops=[{x:sim.p.x,y:sim.p.y,value:45}];sim.mobs[0].brain.nextSense=0;step(1/60);report.dead={hp:sim.p.hp,level:sim.p.s.level,xp:sim.xp,drops:sim.drops.length};resetWave();report.dead.afterReset=sim.p.hp;
  setup(base,{...base,role:'enemy'});sim.drops=[{x:30,y:30,value:12}];for(let i=0;i<435;i++)step(1/60);report.wave={wave:sim.wave,drops:sim.drops.length};
- setup(base,{...base,role:'enemy',abilities:[{type:'fireball',range:230,power:30,mana:25}]});sim.mobs=[entity(sim.enemy,1,sim.p.x+160,sim.p.y)];step(1/60);report.ai={heroHp:sim.p.hp,mana:sim.mobs[0].mana,cd:sim.mobs[0].abilityCd[0]};
+ setup(base,{...base,role:'enemy',abilities:[{type:'fireball',range:230,power:30,mana:25}]});sim.mobs=[entity(sim.enemy,1,sim.p.x+160,sim.p.y)];sim.mobs[0].brain.nextSense=0;step(1/60);report.ai={heroHp:sim.p.hp,mana:sim.mobs[0].mana,cd:sim.mobs[0].abilityCd[0]};
  setup(base,{...base,role:'enemy',hp:40});sim.mobs=[entity(sim.enemy,1,sim.p.x+20,sim.p.y)];labInvulnerable=true;const immune=dealDamage(sim.mobs[0],sim.p,10000);report.lab={immune,heroHp:sim.p.hp};labInvulnerable=false;
  return report;
 }
