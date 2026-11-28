@@ -2653,9 +2653,14 @@ function soloWaveDone(){
   if(d.breakables)arenaBreakRestore(N.breakState,N.world,d.breakables);
   Object.assign(N.me,d.hero,{id:'p1',online:true,knocked:false,finalDead:false,paused:false,background:false});
   N.me.hp=clamp(Number(N.me.hp)||1,1,Math.max(1,Number(N.me.maxHp)||100));
-  N.me.x=clamp(Number(N.me.x)||2030,30,N.world.w-30);
-  N.me.y=clamp(Number(N.me.y)||2070,30,N.world.h-30);
-  if(!arenaAcidClear(N.world,N.me.x,N.me.y,N.me.x,N.me.y,18)){N.me.x=2030;N.me.y=2070}
+  const px=Number(N.me.x),py=Number(N.me.y);
+  const inBounds=Number.isFinite(px)&&Number.isFinite(py)&&px>=30&&py>=30&&px<=N.world.w-30&&py<=N.world.h-30;
+  if(inBounds&&arenaAcidClear(N.world,px,py,px,py,18)){N.me.x=px;N.me.y=py}
+  else{
+   // The outdoor spawn is outside the smaller Temple and Cave maps.
+   const safe=N.expedition?.id===1?EXP_START:N.expedition?.id===2?EXP_CAVE_START:{x:2030,y:2070};
+   N.me.x=safe.x;N.me.y=safe.y;
+  }
   N.me.tx=N.me.x;N.me.ty=N.me.y;
   N.me.queuedUpgrades=Math.max(0,Math.min(30,Number(N.me.queuedUpgrades)||0));
   arenaSpellInit(N.me,localArenaLook().heroClass);

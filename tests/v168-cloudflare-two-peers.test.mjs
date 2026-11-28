@@ -6,7 +6,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const health=await fetch(base+'/health?verify=v168-'+Date.now(),{signal:AbortSignal.timeout(20000)});
 assert.equal(health.status,200,'preview Worker health');
 const status=await health.json();
-assert.equal(status.arenaBuild,168,'wire protocol build remains 168');assert.equal(status.arenaRelease,266);assert.equal(status.arenaQa?.temple266,true);assert.equal(status.arenaQa?.commit,'6fbbd6bfb7610667919a542c7aa304e0b4b47ace');
+assert.equal(status.arenaBuild,168,'wire protocol build remains 168');assert.equal(status.arenaRelease,266);assert.equal(status.arenaQa?.temple266,true);assert.equal(status.arenaQa?.commit,'7ac43dd6faeeb10c4c5a41ad042f5922abe32a74');
 assert.deepEqual(status.arenaWorld,{w:4200,h:4200});
 assert.equal(status.arenaXp,true);
 console.log('V168 PREVIEW HEALTH PASS',JSON.stringify({build:status.arenaBuild,world:status.arenaWorld}));

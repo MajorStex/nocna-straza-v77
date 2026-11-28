@@ -133,6 +133,8 @@ jobs:
         run: node tests/v263-new-zone-solo-resume.test.cjs
       - name: V264 exact SOLO hero XP position enemies and item recovery
         run: node tests/v264-exact-solo-restore.test.cjs
+      - name: V266 safe saved expedition recovery, no dead guard respawn
+        run: node tests/v266-expedition-restore.test.cjs
       - name: Install browser test dependency
         run: npm install --no-save --no-package-lock playwright-core@1.58.2
       - name: V166 static responsive lobby width
