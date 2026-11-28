@@ -1,0 +1,42 @@
+name: V266 production relay smoke (no deployment)
+on:
+  push:
+    branches: [qa/v266-production-relay-readonly]
+    paths: ['.github/workflows/v266-production-relay-readonly.yml']
+permissions:
+  contents: read
+jobs:
+  production-relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    env:
+      NS_EXPECTED_RELAY_SHA: 'e254b42048c1d42d3609460418f4db98b7336704'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - name: Verify actual production relay before client promotion
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          let last;
+          for(let i=0;i<36;i++){
+            try{
+              const r=await fetch('https://nocna-straza-relay.stefanstevic1996.workers.dev/health?production-v266='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(10000)});
+              const h=await r.json();last=h;
+              if(r.ok&&h.ok&&h.arenaRelease===266&&h.arenaQa?.ok===true&&h.arenaQa?.commit===process.env.NS_EXPECTED_RELAY_SHA&&h.arenaQa?.passed?.length===27){
+                assert(h.arenaQa.passed.includes('tests/v266-temple-pressure.test.mjs'));
+                console.log('V266 ACTUAL PRODUCTION RELAY HEALTH PASS',JSON.stringify(h));
+                process.exit(0)
+              }
+            }catch(e){last=String(e)}
+            await new Promise(r=>setTimeout(r,5000))
+          }
+          throw Error('Actual production relay not ready: '+JSON.stringify(last))
+          JS
+      - name: Real production V266 two WebSocket players, exactly once XP
+        run: node tests/v266-production-two-peers.test.mjs
+      - name: Real production six-player room and reconnect/host migration
+        run: node tests/v266-production-six-peers.test.mjs
+      - name: Existing V264-style room creation remains compatible
+        run: node tests/v266-production-legacy-two-peers.test.mjs
