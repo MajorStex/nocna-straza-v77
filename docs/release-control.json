@@ -1,6 +1,6 @@
 {
-  "version": 266,
-  "peerVersion": 266,
+  "version": 267,
+  "peerVersion": 267,
   "publishedVersion": 266,
   "publishedClient": "534c46bd68ec766559e461f2a465515d8ba9c14e",
   "publishedRelay": "e254b42048c1d42d3609460418f4db98b7336704",
@@ -10,6 +10,10 @@
     {
       "version": 266,
       "description": "Adopt version policy and release gate; no gameplay changes."
+    },
+    {
+      "version": 267,
+      "description": "Development candidate: account-bound seven-day multiplayer persistence, invitations and save-and-exit; retains V266 Temple. Not published."
     }
   ],
   "role": "client"
