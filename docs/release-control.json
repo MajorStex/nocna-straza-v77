@@ -22,6 +22,10 @@
     {
       "version": 267,
       "description": "Expose Save and Exit veto control and verify legacy cloud save and mobile controls with account-bound index writes."
+    },
+    {
+      "version": 267,
+      "description": "Fail closed Preview routing across Cloudflare branch and pull-request hostnames; preserve canonical LIVE relay and isolated multiplayer save pointers."
     }
   ],
   "role": "client"

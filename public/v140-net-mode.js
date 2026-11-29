@@ -3278,7 +3278,16 @@ function attachVoiceToArena(){
 }
 // V196: explicitly opt in to isolated Cloudflare preview; guests inherit the same relay.
 const EXP_PREVIEW_RELAY='https://feature-v267-persistent-mp-nocna-straza-relay.stefanstevic1996.workers.dev';
-function arenaPreviewRequested(){try{return location.hostname==='feature-v267-persistent-mp-nocna-straza-v77.stefanstevic1996.workers.dev'||new URLSearchParams(location.search).get('arenaPreview')==='1'}catch{return false}}
+function arenaPreviewRequested(){
+ try{
+  const host=String(location.hostname||'').toLowerCase();
+  const live='nocna-straza-v77.stefanstevic1996.workers.dev';
+  // Any Cloudflare Preview of THIS game must use the isolated Preview relay,
+  // even if Cloudflare generates a different branch or PR hostname.
+  const branchPreview=host!==live&&host.endsWith('.stefanstevic1996.workers.dev')&&host.includes('nocna-straza-v77');
+  return branchPreview||new URLSearchParams(location.search).get('arenaPreview')==='1';
+ }catch{return false}
+}
 // BEGIN V265 AUTHENTICATED PERSISTENT MULTIPLAYER CLIENT
 const NS265_MP_RELAY='https://nocna-straza-relay.stefanstevic1996.workers.dev';
 function ns265MpAccount(){
