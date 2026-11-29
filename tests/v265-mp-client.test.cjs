@@ -48,7 +48,7 @@ assert(previewStart>0&&previewEnd>previewStart,'preview routing function availab
 const previewSnippet=arena.slice(previewStart,previewEnd);
 const previewCtx={location:{hostname:'nocna-straza-v77.stefanstevic1996.workers.dev',search:''},URLSearchParams};
 vm.createContext(previewCtx);
-vm.runInContext(previewSnippet+';this.isPreview=arenaPreviewRequested;',previewCtx);
+vm.runInContext(previewSnippet+';this.isPreview=arenaPreviewRequested();',previewCtx);
 assert.equal(previewCtx.isPreview,false,'canonical LIVE domain uses production relay');
 previewCtx.location.hostname='feature-v267-persistent-mp-nocna-straza-v77.stefanstevic1996.workers.dev';
 assert.equal(vm.runInContext('arenaPreviewRequested()',previewCtx),true,'named V267 Preview uses isolated relay');
