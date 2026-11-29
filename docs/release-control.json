@@ -1,0 +1,16 @@
+{
+  "version": 266,
+  "peerVersion": 266,
+  "publishedVersion": 266,
+  "publishedClient": "534c46bd68ec766559e461f2a465515d8ba9c14e",
+  "publishedRelay": "e254b42048c1d42d3609460418f4db98b7336704",
+  "backupClient": "44d3bd4dd69502519b47fd998ad7de1f5e5cb4fb",
+  "backupRelay": "d68cf139719a3686b626c9234d7ca83c60dfb711",
+  "changes": [
+    {
+      "version": 266,
+      "description": "Adopt version policy and release gate; no gameplay changes."
+    }
+  ],
+  "role": "client"
+}
