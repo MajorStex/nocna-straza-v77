@@ -1398,7 +1398,7 @@ function ui(){
  '';
  const root=document.createElement('section');root.id='ns140Root';root.hidden=true;
  root.innerHTML='<canvas id="ns140Canvas"></canvas><div id="ns140Bar"><b id="ns140Status">V168 NOVA ZONA</b><span id="ns140Stats"></span><button type="button" id="ns152Music" title="Muzika">♫</button><button type="button" id="ns152Sound" title="Efekti">🔊</button><button type="button" id="ns157Pause" aria-label="Pauza">⏸</button><button type="button" id="ns140Retry" hidden>↻ POKUŠAJ PONOVO</button><button type="button" id="ns140Close">← LOBBY</button></div><button type="button" id="ns158MenuBtn" aria-controls="ns158Menu" aria-expanded="false">☰ MENI</button>'+
- '<div id="ns158Menu" hidden role="group" aria-label="Meni tokom igre"><button id="ns158MenuPause" type="button">⏸ PAUZIRAJ</button><button id="ns265SaveExit" type="button">💾 SAVE & EXIT · GLASANJE</button><button id="ns265Invite" type="button">🔗 POZOVI U OVAJ RUN</button><button id="ns265OpenMp" type="button">⌁ OTVORI MULTIPLAYER</button><button id="ns229VoteNo" type="button" hidden>✕ PROTIV PAUZE</button><button id="ns158MenuMusic" type="button">♫ MUZIKA</button><button id="ns158MenuSound" type="button">🔊 EFEKTI</button><div id="ns163VoiceSettings"><strong>🎙 GLASOVNI CHAT · MULTIPLAYER</strong><button id="ns163VoiceMode" type="button">🎙 REŽIM: PTT · DRŽI</button><button id="ns163VoiceMic" type="button">🎙 DRŽI DA PRIČAŠ</button><button id="ns163VoiceOff" type="button">🔇 UGASI MIKROFON</button><p id="ns163VoiceHint">Drži dugme ili V · pusti da se utiša. Zvučnik je iznad heroja.</p></div><button id="ns160Open" type="button">🛠 SANDBOX / TEST LAB</button><button id="ns158MenuLeave" class="danger" type="button">← NAPUSTI PARTIJU</button><p>U MP igra teče dok svi povezani igrači ne izglasaju pauzu. Samo host uređuje Sandbox.</p></div>'+
+ '<div id="ns158Menu" hidden role="group" aria-label="Meni tokom igre"><button id="ns158MenuPause" type="button">⏸ PAUZIRAJ</button><button id="ns265SaveExit" type="button">💾 SAVE & EXIT · GLASANJE</button><button id="ns267SaveExitNo" type="button" hidden>✕ PROTIV SAVE & EXIT</button><button id="ns265Invite" type="button">🔗 POZOVI U OVAJ RUN</button><button id="ns265OpenMp" type="button">⌁ OTVORI MULTIPLAYER</button><button id="ns229VoteNo" type="button" hidden>✕ PROTIV PAUZE</button><button id="ns158MenuMusic" type="button">♫ MUZIKA</button><button id="ns158MenuSound" type="button">🔊 EFEKTI</button><div id="ns163VoiceSettings"><strong>🎙 GLASOVNI CHAT · MULTIPLAYER</strong><button id="ns163VoiceMode" type="button">🎙 REŽIM: PTT · DRŽI</button><button id="ns163VoiceMic" type="button">🎙 DRŽI DA PRIČAŠ</button><button id="ns163VoiceOff" type="button">🔇 UGASI MIKROFON</button><p id="ns163VoiceHint">Drži dugme ili V · pusti da se utiša. Zvučnik je iznad heroja.</p></div><button id="ns160Open" type="button">🛠 SANDBOX / TEST LAB</button><button id="ns158MenuLeave" class="danger" type="button">← NAPUSTI PARTIJU</button><p>U MP igra teče dok svi povezani igrači ne izglasaju pauzu. Samo host uređuje Sandbox.</p></div>'+
  '<div id="ns155Presence" aria-live="polite"></div><div id="ns157Events" aria-live="polite"></div><div id="ns168XpHud" role="status" aria-label="EXP napredak" hidden><span id="ns168XpText">NIVO 1 · EXP 0/160</span><div id="ns168XpTrack"><div id="ns168XpFill"></div></div></div><div id="ns152Hud"><strong id="ns152Wave">TALAS 1</strong><small id="ns152Remaining">GOBLINI</small></div>'+
  '<button id="ns192MapBtn" type="button" aria-label="Otvori mapu"><canvas id="ns192Mini" width="96" height="96"></canvas>MAPA</button><div id="ns192MapPanel" hidden><canvas id="ns192BigMap" width="420" height="420"></canvas><span style="color:#dbe5cf;font:12px system-ui">Plavo: ti · zeleno: tim · žuto: sanduk · ljubičasto: lokacije · klik: oznaka za tim</span><button type="button" id="ns192MapClose">ZATVORI MAPU</button></div>'+
  '<button id="ns192SOS" type="button" hidden>⚑ POŠALJI SOS</button><button id="ns192Loot" type="button" hidden>UZMI ORUŽJE</button>'+
@@ -1432,7 +1432,7 @@ function ui(){
  menuButton.onclick=()=>{
   if(window.NS160_LAB?.active)window.NS160_LAB.close();
   const opening=menuPanel.hidden;
-  el('ns265SaveExit').hidden=N.solo;el('ns265Invite').hidden=N.solo;
+  el('ns265SaveExit').hidden=N.solo;el('ns265Invite').hidden=N.solo;el('ns267SaveExitNo').hidden=N.solo||!N.ns267SaveBallot;
   const openMp=el('ns265OpenMp'),onlineCode=B().NET?.role==='host'&&B().NET?.phase==='lobby'?B().NET.code:'';
   openMp.hidden=!N.solo||N.phase!=='running';
   openMp.textContent=onlineCode?'✓ MP OTVOREN · '+onlineCode+' · KOPIRAJ POZIV':'⌁ OTVORI MULTIPLAYER';
@@ -1460,6 +1460,7 @@ function ui(){
   N.ws.send(JSON.stringify({t:'saveExitVote',yes:true}));closeArenaMenu(false);
   B().toast?.('ZAHTEV ZA SAVE & EXIT POSLAT');
  }};
+ el('ns267SaveExitNo').onclick=()=>{if(!N.solo&&N.ws?.readyState===1){N.ws.send(JSON.stringify({t:'saveExitVote',yes:false}));closeArenaMenu(false)}};
  el('ns265Invite').onclick=()=>{closeArenaMenu(false);void ns265InviteMp()};
  el('ns265OpenMp').onclick=()=>{
   if(!N.solo||N.phase!=='running')return;
@@ -3411,7 +3412,7 @@ function ns265AttachMpMenu(){
 }
 
 function connect(match,id,ticket,rejoin=false){
- if(!rejoin)forgeReset();
+ if(!rejoin){forgeReset();N.ns267SaveBallot=false;}
  if(rejoin?(N.phase!=='reconnecting'||!!N.ws):(!['idle','error'].includes(N.phase)||!!N.ws))return false;
  if(B().currentProfileLevel?.()<NS140_TEMP_UNLOCK_LEVEL){N.phase='error';status('NOVA ZONA privremeno dostupna od nivoa 0');return false}
  if(!rejoin){
@@ -3454,9 +3455,9 @@ function connect(match,id,ticket,rejoin=false){
   if(N.ws!==ws)return;let m;try{m=JSON.parse(e.data)}catch{return}
   if(m.t==='versionMismatch')return ns262VersionMismatch();
   if(m.t==='joinQueued'){status('ČEKAŠ SLEDEĆI TALAS · '+Math.max(1,Number(m.wave)||1));B().toast?.('ULAZIŠ NA SLEDEĆEM TALASU');window.NS109_VILLAGE?.open?.();return}
-  if(m.t==='runSaved'){ns265RememberMp(N.match,N.id,m.wave,m.expiresAt);N.ns265SavedExit=true;
+  if(m.t==='runSaved'){N.ns267SaveBallot=false;ns265RememberMp(N.match,N.id,m.wave,m.expiresAt);N.ns265SavedExit=true;
    B().toast?.('MP RUN SAČUVAN · TALAS '+Math.round(m.wave||1));return}
-  if(m.t==='saveVote'){announceArena(m.phase==='vote'?'SAVE & EXIT · '+(m.votes?.length||0)+'/'+(m.needed||1):'SAVE GLASANJE ZAVRŠENO');return}
+  if(m.t==='saveVote'){N.ns267SaveBallot=m.phase==='vote';const veto=document.getElementById('ns267SaveExitNo');if(veto)veto.hidden=!N.ns267SaveBallot;announceArena(m.phase==='vote'?'SAVE & EXIT · '+(m.votes?.length||0)+'/'+(m.needed||1):'SAVE GLASANJE ZAVRŠENO');return}
   if(m.t==='ruleVictory'){announceArena(m.mode==='defense'?'SELO ODBRANJENO':m.mode==='campaign'?'KAMPANJA ZAVRŠENA':'POBEDA · TRI KULE UNIŠTENE');return}
   if(m.t==='expeditionResult'&&m.id===N.id){if(!m.ok)announceArena('OKUPI ŽIVE SAIGRAČE KOD ULAZA');return}if(m.t==='expeditionClear'){announceArena('ZONA OČIŠĆENA · +3 ČVORIŠTA');return}
   if(m.t==='legendCraftResult'){announceArena(m.ok?'LEGENDARNO ORUŽJE':'KOVANJE NIJE DOSTUPNO');if(m.ok)A()?.play('choose');N.tradeUiKey='';return}

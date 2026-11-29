@@ -34,6 +34,7 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 <!-- HISTORY -->
 
 ### V267 — razvojni kandidat, nije LIVE
+- Dodato odbijanje Save & Exit glasanja u meniju; zadržane provere SOLO i cloud čuvanja.
 - Usklađen naslov i provere verzije; MP indeks ima samo zapise pokazivača i završnog statusa, bez lokalnog dodeljivanja XP.
 - Prenos sedmodnevnog čuvanja multiplayer partija na V266, sa autentifikacijom naloga, obnovom stanja, pozivnicama i Save & Exit. Temple i prethodne funkcije ostaju. Produkcija ostaje V266 dok sve provere kandidata i zaštite grana ne budu potvrđene.
 

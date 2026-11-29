@@ -18,6 +18,10 @@
     {
       "version": 267,
       "description": "Correct candidate title and validate isolated multiplayer pointer and tombstone storage while preserving legacy combat and SOLO checkpoint guards."
+    },
+    {
+      "version": 267,
+      "description": "Expose Save and Exit veto control and verify legacy cloud save and mobile controls with account-bound index writes."
     }
   ],
   "role": "client"
