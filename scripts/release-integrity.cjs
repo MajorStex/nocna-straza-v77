@@ -59,8 +59,11 @@ if(base && !/^0+$/.test(base)){
 }
 if(process.env.VERSION_TAG){
   assert.equal(process.env.VERSION_TAG,'V'+m.version,'release tag differs from candidate version');
-  assert.equal(m.version,m.publishedVersion,'cannot tag unpublished candidate');
-  const target=git('rev-parse',head);
-  assert.equal(target,m.role==='client'?m.publishedClient:m.publishedRelay,'tag must target registered published artifact');
+  const registered=JSON.parse(git('show','refs/remotes/origin/main:'+manifestPath));
+  validateManifest(registered);
+  assert.equal(registered.role,m.role,'registry role mismatch');
+  assert.equal(m.version,registered.publishedVersion,'cannot tag an unregistered or unpublished candidate');
+  const target=git('rev-parse',head+'^{commit}');
+  assert.equal(target,m.role==='client'?registered.publishedClient:registered.publishedRelay,'tag must target registered published artifact');
 }
 console.log('PASS release control: '+m.role+' V'+m.version+' / peer V'+m.peerVersion);
