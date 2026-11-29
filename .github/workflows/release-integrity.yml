@@ -1,0 +1,27 @@
+name: Release version integrity
+on:
+  pull_request:
+  push:
+    branches: ['**']
+    tags: ['V*', 'v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  version-integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate candidate, history, commit version and release tag
+        env:
+          VERSION_BASE: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+          VERSION_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          VERSION_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: node scripts/release-integrity.cjs
