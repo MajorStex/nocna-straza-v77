@@ -14,6 +14,10 @@
     {
       "version": 267,
       "description": "Development candidate: account-bound seven-day multiplayer persistence, invitations and save-and-exit; retains V266 Temple. Not published."
+    },
+    {
+      "version": 267,
+      "description": "Correct candidate title and validate isolated multiplayer pointer and tombstone storage while preserving legacy combat and SOLO checkpoint guards."
     }
   ],
   "role": "client"
