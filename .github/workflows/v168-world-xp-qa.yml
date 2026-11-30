@@ -27,9 +27,16 @@ jobs:
           node tests/v168-mobile-browser.test.cjs
       - name: Two Cloudflare preview WebSocket peers verify single-claim EXP and 4200 world
         run: node tests/v168-cloudflare-two-peers.test.mjs
-      - name: Pinned V266 preview deployment two-device WebSocket synchronization
-        env:
-          V168_RELAY_PREVIEW: https://feature-v266-temple-maze-revival-nocna-straza-relay.stefanstevic1996.workers.dev
-        run: node tests/v168-cloudflare-two-peers.test.mjs
+      - name: Pinned release preview deployment two-device WebSocket synchronization
+        run: |
+          if grep -q '<meta name="ns-release" content="267"' public/index.html; then
+            export V168_RELAY_PREVIEW=https://feature-v267-persistent-mp-nocna-straza-relay.stefanstevic1996.workers.dev
+          elif grep -q '<meta name="ns-release" content="266"' public/index.html; then
+            export V168_RELAY_PREVIEW=https://feature-v266-temple-maze-revival-nocna-straza-relay.stefanstevic1996.workers.dev
+          else
+            echo "Unsupported release for pinned Preview" >&2
+            exit 1
+          fi
+          node tests/v168-cloudflare-two-peers.test.mjs
       - name: Classic lobby regression (do not modify original mode)
         run: node tests/v166-lobby-mobile-width.test.cjs
