@@ -21,7 +21,7 @@ jobs:
       - name: Verify exact client release assets and relay release marker
         env:
           BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
-          EXPECTED_V267_PREVIEW_RELAY_SHA: 'c9166c113fe441cb481367f77cde1ce8d73af879'
+          EXPECTED_V267_PREVIEW_RELAY_SHA: 'b246641e74274f05ba84313e16a2a286297c20de'
           EXPECTED_PREVIEW_RELAY_SHA: 'e254b42048c1d42d3609460418f4db98b7336704'
         run: |
           python3 - <<'PY'
