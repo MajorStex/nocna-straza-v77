@@ -4,6 +4,8 @@ const {chromium}=require('playwright-core');
 const production=process.env.NS_V266_PRODUCTION==='1';
 const base=production?'https://nocna-straza-v77.stefanstevic1996.workers.dev/':'https://feature-v266-temple-maze-revival-nocna-straza-v77.stefanstevic1996.workers.dev/';
 const relay=production?'https://nocna-straza-relay.stefanstevic1996.workers.dev':'https://feature-v266-temple-maze-revival-nocna-straza-relay.stefanstevic1996.workers.dev';
+const expectedRelease=Number(fs.readFileSync(path.join(__dirname,'../public/index.html'),'utf8').match(/<meta name="ns-release" content="(\d+)"/)?.[1]);
+assert([266,267].includes(expectedRelease));
 const files=['index.html','v140-net-mode.js','v171-character-creator.js','v159-voice.js','v165-classic-voice.js','v266-temple-art.js'];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
@@ -13,9 +15,10 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   if(!matched)await sleep(4000);
  }
  assert(matched,'Preview must serve exact checked-out game assets');
- const health=await (await fetch(relay+'/health',{signal:AbortSignal.timeout(10000)})).json();
- assert.equal(health.arenaRelease,266);assert.equal(health.arenaQa?.temple266,true);assert.equal(health.arenaQa?.ok,true);
- assert.equal(health.arenaQa?.commit,'e254b42048c1d42d3609460418f4db98b7336704');
+ const health=await (await fetch(relay+'/health?clientRelease='+expectedRelease,{signal:AbortSignal.timeout(10000)})).json();
+ assert.equal(health.arenaRelease,expectedRelease);assert.equal(health.arenaQa?.temple266,true);assert.equal(health.arenaQa?.ok,true);
+ if(expectedRelease===266)assert.equal(health.arenaQa?.commit,'e254b42048c1d42d3609460418f4db98b7336704');
+ else{assert(health.serverRelease===267&&health.persistentMp===true&&health.arenaQa?.versionIntegrity===true&&health.arenaQa?.suites===38&&new Set(health.arenaQa?.passed||[]).size===38);assert.match(health.arenaQa?.commit||'',/^[a-f0-9]{40}$/);}
  assert(["tests/v266-temple-maze.test.mjs","tests/v168-world-xp.test.mjs","tests/arena-spells-v189.test.mjs","tests/v249-host-alias.test.mjs","tests/v248-waitlist.test.mjs","tests/v154-horde.test.mjs","tests/v266-temple-pressure.test.mjs","tests/v140-arena.test.mjs","tests/v150-crowd.test.mjs","tests/v152-session.test.mjs","tests/v153-appearance.test.mjs","tests/v166-classic-frame-gate.test.mjs"].every(t=>health.arenaQa?.passed?.includes(t)),'complete relay proof');
  const bin=['/usr/bin/google-chrome','/usr/bin/chromium','/opt/google/chrome/chrome'].find(fs.existsSync);assert(bin);
  const browser=await chromium.launch({headless:true,executablePath:bin,args:['--no-sandbox','--disable-dev-shm-usage']});
@@ -33,7 +36,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
    const canvas=document.querySelector('#ns140Canvas'),d=api.diagnostics;
    return {release,menu,title:document.title,started,world:[d.worldWidth,d.worldHeight],canvas:[canvas?.width,canvas?.height]};
   });
-  assert.equal(boot.release,'266');assert.match(boot.title,/v266/);assert.match(boot.menu,/V266/);
+  assert.equal(boot.release,String(expectedRelease));assert.match(boot.title,new RegExp('v'+expectedRelease));assert.match(boot.menu,new RegExp('V'+expectedRelease));
   assert(boot.started);assert.deepEqual(boot.world,[4200,4200]);assert(boot.canvas.every(x=>x>0));
   await page.waitForFunction(()=>window.NS140_ARENA.diagnostics.soloMobCount>3,null,{timeout:10000});
   await page.evaluate(()=>window.NS140_ARENA.stop());

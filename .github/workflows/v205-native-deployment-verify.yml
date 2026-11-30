@@ -54,14 +54,33 @@ jobs:
               separator = '&' if '?' in url else '?'
               req = urllib.request.Request(url + separator + 'release-verify=' + os.environ.get('GITHUB_SHA','manual') + '-' + str(attempt), headers={'Cache-Control':'no-cache','User-Agent':'NocturnaReadOnlyReleaseCheck/1.0'})
               with urllib.request.urlopen(req, timeout=12) as response: return response.read()
+          client_targets = [client]
+          relay_targets = [relay]
+          if preview and expected=='267':
+              client_targets.append('https://feature-v266-temple-maze-revival-nocna-straza-v77'+suffix+'/')
+              relay_targets.append('https://feature-v266-temple-maze-revival-nocna-straza-relay'+suffix+'/health?clientRelease=267')
+          def exact_client(attempt):
+              for target in client_targets:
+                  try:
+                      if digest(read(target,attempt)) != digest(local): raise ValueError('HTML fingerprint mismatch')
+                      for name in files:
+                          if digest(read(target+name,attempt)) != digest(Path('public',name).read_bytes()): raise ValueError(name+' fingerprint mismatch')
+                      return target
+                  except Exception as e: print('Client probe',target,str(e),flush=True)
+              raise ValueError('No exact client Preview/production')
+          def exact_relay(attempt):
+              for target in relay_targets:
+                  try:
+                      h=json.loads(read(target,attempt))
+                      if h.get('arenaRelease')==int(expected) and h.get('arenaQa',{}).get('commit')==relay_sha: return h,target
+                      raise ValueError('release or SHA mismatch: '+str(h.get('arenaQa',{}).get('commit')))
+                  except Exception as e: print('Relay probe',target,str(e),flush=True)
+              raise ValueError('No exact relay Preview/production')
           last = ''
           for attempt in range(1, 13):
               try:
-                  html = read(client,attempt)
-                  if digest(html) != digest(local): raise ValueError('Client HTML fingerprint mismatch')
-                  for name in files:
-                      if digest(read(client+name,attempt)) != digest(Path('public',name).read_bytes()): raise ValueError(name+' fingerprint mismatch')
-                  h = json.loads(read(relay,attempt))
+                  client = exact_client(attempt)
+                  h,relay = exact_relay(attempt)
                   if not h.get('ok') or h.get('arenaRelease') != int(expected) or h.get('arenaWorld') != {'w':4200,'h':4200} or h.get('arenaXp') is not True: raise ValueError('Relay health/release mismatch')
                   if h.get('lateJoinBuild',0) < 249 or h.get('hostAlias') is not True or h.get('waitlistNextRound') is not True or h.get('soloArena') is not True: raise ValueError('Relay V249 shared room/host alias capabilities missing')
                   if expected=='267' and (h.get('serverRelease')!=267 or h.get('persistentMp') is not True): raise ValueError('V267 persistence not ready')

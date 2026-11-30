@@ -1,19 +1,9 @@
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
-// Exact isolated branch; never stress the permanent production Worker.
-const base=process.env.NS_STRESS_PREVIEW||'https://feature-v266-temple-maze-revival-nocna-straza-relay.stefanstevic1996.workers.dev';
-const expected=process.env.NS_EXPECTED_RELAY_SHA;
-assert.match(new URL(base).hostname,/^feature-v266-temple-maze-revival-nocna-straza-relay\.stefanstevic1996\.workers\.dev$/,'explicit preview only');
-assert.match(expected||'',/^[a-f0-9]{40}$/,'pin exact authoritative server commit');
+import {isolatedRelay} from './preview-relay-target.mjs';
+const {base,health,expected}=await isolatedRelay(process.env.NS_STRESS_PREVIEW);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const seats=Array.from({length:6},(_,i)=>'p'+(i+1));
-let health,lastHealth;
-for(let i=0;i<24;i++){
- try{const h=await fetch(base+'/health?qa='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(5000)});lastHealth=await h.json();
- if(lastHealth.ok&&lastHealth.arenaRelease===266&&lastHealth.arenaQa?.ok&&lastHealth.arenaQa?.suites===13&&lastHealth.arenaQa?.temple266===true&&lastHealth.arenaQa?.commit===expected){health=lastHealth;break}}
- catch(e){lastHealth=String(e)} await sleep(3000);
-}
-assert(health,'preview release/QA mismatch: '+JSON.stringify(lastHealth));
 const response=await fetch(base+'/arena/create',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:Array.from(randomBytes(6),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join(''),seats,clientRelease:266}),signal:AbortSignal.timeout(20000)});
 assert.equal(response.status,200,await response.clone().text());const room=await response.json();assert(room.ok);
 const peers=[],active=new Map();
@@ -60,5 +50,5 @@ try{
  await until('guest same-seat reconnect and fresh input ACK',()=>ready(returned)&&returned.latest.tick>oldTick&&online(returned,old.id)&&returned.latest.ack>guestSeq);
  await until('all peers see the six restored seats',()=>[rehost,...six.slice(1,5),returned].every(p=>seats.every(id=>online(p,id))));
  for(const p of [rehost,...six.slice(1,5),returned]){assert.equal(p.regressions,0,'monotonic server snapshots');assert.equal(p.latest.players.length,6)}
- console.log('V266 PREVIEW SIX PEERS PASS',JSON.stringify({release:health.arenaRelease,relayCommit:expected,players:6,serverMobCount:returned.latest.mobs?.length,delayedInputMs:[50,100,150,200,250,300],applicationDiscard:six.map(p=>[p.id,p.dropped,p.received]),sameSeatReconnect:true,hostContinuity:true,hostSeatRestored:true,freshInputsAcknowledged:true,tickAfterReconnect:returned.latest.tick}));
+ console.log('ISOLATED PREVIEW SIX LEGACY PEERS PASS',JSON.stringify({release:health.arenaRelease,relayCommit:expected,players:6,serverMobCount:returned.latest.mobs?.length,delayedInputMs:[50,100,150,200,250,300],applicationDiscard:six.map(p=>[p.id,p.dropped,p.received]),sameSeatReconnect:true,hostContinuity:true,hostSeatRestored:true,freshInputsAcknowledged:true,tickAfterReconnect:returned.latest.tick}));
 }finally{clearInterval(timer);for(const p of peers)try{p.ws.close()}catch{}}

@@ -6,8 +6,7 @@ const url='https://nocna-straza-v77.stefanstevic1996.workers.dev/';
 const relay='https://nocna-straza-relay.stefanstevic1996.workers.dev/';
 const files=['v253-android-live-refresh.js','v115-village.js','v165-classic-voice.js','v140-net-mode.js','v152-arena-audio.js','v178-workshop-social.js','v171-character-creator.js','v177-workshop.js','v174-independent-ai.js','v176-scenes.js','v266-temple-art.js','v172-character-voices.js','v173-ability-forge.js'];
 const localHtml=fs.readFileSync('public/index.html','utf8');
-const releaseConfig=fs.readFileSync('.github/workflows/v205-native-deployment-verify.yml','utf8');
-const expectedRelay=Number(releaseConfig.match(/EXPECTED_RELAY_RELEASE: '(\d+)'/)?.[1]);
+const expectedRelay=Number(localHtml.match(/<meta name="ns-release" content="(\d+)"/)?.[1]);
 if(!Number.isInteger(expectedRelay)||expectedRelay<168)throw Error('Missing expected production relay release');
 const refs=Object.fromEntries(files.map(file=>{
  const prefix='./'+file+'?';
@@ -35,12 +34,13 @@ for(let attempt=1;attempt<=16;attempt++){
    if(found!==expected[file])throw Error(file+' not deployed: '+found.slice(0,12)+' != '+expected[file].slice(0,12));
    return [file,found.slice(0,12)];
   }));
-  const backend=await fetch(relay+'health?ui=249-'+attempt,{signal:AbortSignal.timeout(16000)}).then(r=>r.json());
+  const backend=await fetch(relay+'health?clientRelease='+expectedRelay+'&ui=249-'+attempt,{signal:AbortSignal.timeout(16000)}).then(r=>r.json());
   if(backend.ok!==true||backend.arenaBuild!==168||backend.arenaXp!==true||backend.arenaWorld?.w!==4200||backend.arenaWorld?.h!==4200||backend.arenaRelease!==expectedRelay)
     throw Error('Production relay is not the expected compatible release V'+expectedRelay+': '+JSON.stringify(backend));
   if(backend.lateJoinBuild<249||backend.hostAlias!==true||backend.waitlistNextRound!==true||backend.soloArena!==true)throw Error('Production relay lacks V249 waiting-host migration support');
-  if(backend.arenaQa?.ok!==true||backend.arenaQa?.suites!==13||backend.arenaQa?.temple266!==true||!/^[a-f0-9]{40}$/i.test(backend.arenaQa?.commit||''))throw Error('Production relay full QA proof missing');
-  console.log('LIVE VERIFIED: SAME PERMANENT GAME WORKER · EXACT HTML + ASSET SHA256 MATCH · RELAY V'+expectedRelay+' QA 13/13 '+JSON.stringify(Object.fromEntries(checks)));
+  if(backend.arenaQa?.ok!==true||backend.arenaQa?.suites!==(expectedRelay===267?38:13)||backend.arenaQa?.temple266!==true||!/^[a-f0-9]{40}$/i.test(backend.arenaQa?.commit||''))throw Error('Production relay full QA proof missing');
+  if(expectedRelay===267&&(backend.serverRelease!==267||backend.persistentMp!==true||backend.arenaQa?.releaseVersion!==267||backend.arenaQa?.versionIntegrity!==true||new Set(backend.arenaQa?.passed||[]).size!==38))throw Error('V267 persistence QA proof missing');
+  console.log('LIVE VERIFIED: SAME PERMANENT GAME WORKER · EXACT HTML + ASSET SHA256 MATCH · RELAY V'+expectedRelay+' QA '+backend.arenaQa.suites+'/'+backend.arenaQa.suites+' '+JSON.stringify(Object.fromEntries(checks)));
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
    '### ✅ Release live · existing Noćna Straža link\n\nExact HTML and runtime asset SHA-256 match the GitHub release; the compatible production relay reports full QA and 4200 × 4200 XP support.\n');
   process.exit(0);
