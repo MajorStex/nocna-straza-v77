@@ -11,27 +11,43 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: github.event_name != 'pull_request' || github.head_ref == 'feature/v266-temple-maze-revival'
+    if: github.event_name != 'pull_request' || contains(fromJSON('["feature/v266-temple-maze-revival","feature/v267-persistent-mp"]'), github.head_ref)
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Verify exact client release assets and relay release marker
         env:
-          EXPECTED_RELAY_RELEASE: '266'
+          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+          EXPECTED_V267_PREVIEW_RELAY_SHA: 'c9166c113fe441cb481367f77cde1ce8d73af879'
           EXPECTED_PREVIEW_RELAY_SHA: 'e254b42048c1d42d3609460418f4db98b7336704'
         run: |
           python3 - <<'PY'
           import os, re, json, hashlib, time, urllib.request
           from pathlib import Path
-          preview = os.environ.get('GITHUB_REF_NAME') != 'main'
+          branch = os.environ['BRANCH_NAME']
+          preview = branch != 'main'
+          if preview and branch not in ('feature/v266-temple-maze-revival','feature/v267-persistent-mp'): raise SystemExit('Unrecognized preview branch')
+          prefix = branch.replace('/','-')+'-' if preview else ''
           suffix = '.stefanstevic1996.workers.dev'
-          client = 'https://' + ('feature-v266-temple-maze-revival-' if preview else '') + 'nocna-straza-v77' + suffix + '/'
-          relay = 'https://' + ('feature-v266-temple-maze-revival-' if preview else '') + 'nocna-straza-relay' + suffix + '/health'
+          client = 'https://' + prefix + 'nocna-straza-v77' + suffix + '/'
+          relay = 'https://' + prefix + 'nocna-straza-relay' + suffix + '/health'
           local = Path('public/index.html').read_bytes()
           release = re.search(rb'<meta name="ns-release" content="(\d+)"', local)
           if not release: raise SystemExit('Missing release marker in candidate')
           expected = release.group(1).decode()
+          if expected not in ('266','267'): raise SystemExit('Unsupported release')
+          if preview and (branch.endswith('persistent-mp') != (expected=='267')): raise SystemExit('Preview branch/version mismatch')
+          relay_sha = os.environ['EXPECTED_PREVIEW_RELAY_SHA']
+          if expected=='267':
+              relay += '?clientRelease=267'
+              if preview: relay_sha = os.environ['EXPECTED_V267_PREVIEW_RELAY_SHA']
+              else:
+                  manifest = json.loads(Path('docs/release-control.json').read_text())
+                  if manifest.get('publishedVersion') != 267: raise SystemExit('V267 production relay SHA not yet registered')
+                  relay_sha = manifest['publishedRelay']
           def digest(data): return hashlib.sha256(data).hexdigest()
           files = ['v253-android-live-refresh.js', 'v115-village.js', 'v159-voice.js', 'v165-classic-voice.js', 'v140-net-mode.js', 'v152-arena-audio.js', 'v171-character-creator.js', 'v172-character-voices.js', 'auth-v82.js', 'v174-independent-ai.js', 'v175-faction-relations.js', 'v176-scenes.js', 'v177-workshop.js', 'v178-workshop-social.js', 'v266-temple-art.js', 'v173-ability-forge.js', 'development-log.md']
           def read(url, attempt):
@@ -46,12 +62,16 @@ jobs:
                   for name in files:
                       if digest(read(client+name,attempt)) != digest(Path('public',name).read_bytes()): raise ValueError(name+' fingerprint mismatch')
                   h = json.loads(read(relay,attempt))
-                  if not h.get('ok') or h.get('arenaRelease') != int(os.environ['EXPECTED_RELAY_RELEASE']) or h.get('arenaWorld') != {'w':4200,'h':4200} or h.get('arenaXp') is not True: raise ValueError('Relay health/release mismatch')
+                  if not h.get('ok') or h.get('arenaRelease') != int(expected) or h.get('arenaWorld') != {'w':4200,'h':4200} or h.get('arenaXp') is not True: raise ValueError('Relay health/release mismatch')
                   if h.get('lateJoinBuild',0) < 249 or h.get('hostAlias') is not True or h.get('waitlistNextRound') is not True or h.get('soloArena') is not True: raise ValueError('Relay V249 shared room/host alias capabilities missing')
+                  if expected=='267' and (h.get('serverRelease')!=267 or h.get('persistentMp') is not True): raise ValueError('V267 persistence not ready')
                   qa = h.get('arenaQa') or {}
-                  if qa.get('ok') is not True or qa.get('suites') != 13 or qa.get('temple266') is not True or not re.fullmatch('[a-f0-9]{40}', str(qa.get('commit',''))): raise ValueError('Cloudflare full server QA proof missing')
-                  if qa['commit'] != os.environ['EXPECTED_PREVIEW_RELAY_SHA']: raise ValueError('Cloudflare relay QA commit mismatch')
+                  if qa.get('ok') is not True or qa.get('suites') != (38 if expected=='267' else 13) or qa.get('temple266') is not True or not re.fullmatch('[a-f0-9]{40}', str(qa.get('commit',''))): raise ValueError('Cloudflare full server QA proof missing')
+                  if qa['commit'] != relay_sha: raise ValueError('Cloudflare relay QA commit mismatch')
                   required = ["tests/v266-temple-maze.test.mjs","tests/v168-world-xp.test.mjs","tests/arena-spells-v189.test.mjs","tests/v249-host-alias.test.mjs","tests/v248-waitlist.test.mjs","tests/v154-horde.test.mjs","tests/v266-temple-pressure.test.mjs","tests/v140-arena.test.mjs","tests/v150-crowd.test.mjs","tests/v152-session.test.mjs","tests/v153-appearance.test.mjs","tests/v166-classic-frame-gate.test.mjs"]
+                  if expected=='267':
+                      required += ['tests/release-integrity.test.cjs','tests/v265-firebase-identity.test.mjs','tests/v265-persistent-room.test.mjs','tests/v265-freeze-integrity.test.mjs','tests/v267-auth-recovery.test.mjs','tests/v267-rolling-persistence.test.mjs','tests/v267-terminal-vote.test.mjs']
+                      if qa.get('releaseVersion')!=267 or qa.get('versionIntegrity') is not True or len(set(qa.get('passed',[])))!=38: raise ValueError('V267 complete QA proof missing')
                   if not set(required).issubset(set(qa.get('passed', []))): raise ValueError('Cloudflare exact server regression proof missing: '+str(qa.get('passed')))
                   print('RELAY NODE SUITES PASSED',len(qa['passed']),json.dumps(qa['passed']))
                   message = ('PREVIEW' if preview else 'PRODUCTION') + ' VERIFIED: client V'+expected+' SHA-256 and relay V'+str(h['arenaRelease'])+' /health; Cloudflare QA complete commit '+qa['commit']+'; not a gameplay test'
