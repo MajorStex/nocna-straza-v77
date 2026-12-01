@@ -27,3 +27,8 @@ Dopunjavati novim zapisima; ne brisati prethodne. Datum poslednje provere GitHub
 
 ## V267 — rezervisana sledeća oznaka, nije objavljena
 Nema novog gameplay izdanja ili deploymenta samo zbog uvođenja ove procedure.
+
+## V267 — LIVE verified 2026-12-01
+- Client acb119e6165d6e90e7491ed0d57cd66481323cbb; relay bd14f9a89be7a5487ca07a00c41c229ca359fc94.
+- Production assets and compatible relay verified by Actions 46617302201 and 46617302139; 38 server suites.
+- V268 is an unpublished candidate; preserve V266 rollback references.
