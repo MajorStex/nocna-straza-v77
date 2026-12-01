@@ -1,12 +1,8 @@
 import assert from 'node:assert/strict';
-const base=process.env.V168_RELAY_PREVIEW||
- 'https://feature-v266-temple-maze-revival-nocna-straza-relay.stefanstevic1996.workers.dev';
-assert.match(new URL(base).hostname,/^feature-v266-temple-maze-revival-nocna-straza-relay\.stefanstevic1996\.workers\.dev$/,'isolated V266 preview only');
+import {isolatedRelay} from './preview-relay-target.mjs';
+const {base,health:status}=await isolatedRelay(process.env.V168_RELAY_PREVIEW);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const health=await fetch(base+'/health?verify=v168-'+Date.now(),{signal:AbortSignal.timeout(20000)});
-assert.equal(health.status,200,'preview Worker health');
-const status=await health.json();
-assert.equal(status.arenaBuild,168,'wire protocol build remains 168');assert.equal(status.arenaRelease,266);assert.equal(status.arenaQa?.temple266,true);assert.equal(status.arenaQa?.commit,'e254b42048c1d42d3609460418f4db98b7336704');
+assert.equal(status.arenaBuild,168,'wire protocol build remains 168');
 assert.deepEqual(status.arenaWorld,{w:4200,h:4200});
 assert.equal(status.arenaXp,true);
 console.log('V168 PREVIEW HEALTH PASS',JSON.stringify({build:status.arenaBuild,world:status.arenaWorld}));

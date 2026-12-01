@@ -1,6 +1,6 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 266 -->
-<!-- reviewed: 2026-11-28 -->
+<!-- current-release: 267 -->
+<!-- reviewed: 2026-11-29 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
 
 ## BRZI PRESEK — prvo pročitaj ovo
@@ -32,6 +32,13 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+
+### V267 — razvojni kandidat, nije LIVE
+- Bezbedna izolacija bilo kog Cloudflare Preview hostname-a (uključujući nove PR nazive): V267 Preview klijent koristi samo Preview relay i odvojene MP pokazivače; novi automatski test sprečava slučajni fallback na LIVE.
+- Dodato odbijanje Save & Exit glasanja u meniju; zadržane provere SOLO i cloud čuvanja.
+- Usklađen naslov i provere verzije; MP indeks ima samo zapise pokazivača i završnog statusa, bez lokalnog dodeljivanja XP.
+- Prenos sedmodnevnog čuvanja multiplayer partija na V266, sa autentifikacijom naloga, obnovom stanja, pozivnicama i Save & Exit. Temple i prethodne funkcije ostaju. Produkcija ostaje V266 dok sve provere kandidata i zaštite grana ne budu potvrđene.
+
 
 ### V266 — stabilizacija razvojne grane (28.11.2026)
 - Rolling compatibility: V266 relay keeps pre-V266 Temple geometry and dormant entity behavior for existing rooms created without V266 clientRelease; new V266 rooms use shared pressure, exact server QA suite proof and new maze. Added read-only old production/backup Preview comparison and desktop Chromium check. No LIVE promotion until gates pass.

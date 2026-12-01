@@ -23,7 +23,14 @@ assert.match(html,/attackT:Math\.max\(0,Math\.min\(\.30,Number\(options\.attackT
 assert.match(source,/g\.arc\(0,0,53,from,to\)/);
 assert.doesNotMatch(source,/g\.arc\(p\.x,p\.y,54,-\.8,\.7\)/);
 assert.doesNotMatch(source,/coopXP|awardMP/);
-assert.equal((source.match(/localStorage\.setItem\(/g)||[]).length,2,'only the two established solo checkpoint writers may save');
+const pointer=source.match(/\/\/ BEGIN V265 AUTHENTICATED PERSISTENT MULTIPLAYER CLIENT[\s\S]*?\/\/ END V265 AUTHENTICATED PERSISTENT MULTIPLAYER CLIENT/)?.[0]||'';
+assert.equal((source.replace(pointer,'').match(/localStorage\.setItem\(/g)||[]).length,2,'only the two established solo checkpoint writers may save outside MP pointer helpers');
+if(pointer){
+ assert.equal((pointer.match(/localStorage\.setItem\(/g)||[]).length,2,'only MP index and tombstone may write');
+ assert.match(pointer,/localStorage\.setItem\(key,JSON\.stringify\(row\)\)/);
+ assert.match(pointer,/localStorage\.setItem\(key,JSON\.stringify\(\{\.\.\.old,active:false,savedAt:Date\.now\(\)\}\)\)/);
+ assert.match(pointer,/row\.account===account/);
+}
 for(const name of ['ns263PersistSolo','ns264PersistSolo']){
  const start=source.indexOf('function '+name+'('),end=source.indexOf('\n function ',start+10),writer=source.slice(start,end<0?undefined:end);
  assert(start>=0);assert.match(writer,/if\(!N\.solo/);assert.match(writer,/LAB\.enabled/);

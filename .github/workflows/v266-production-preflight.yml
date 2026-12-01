@@ -1,16 +1,16 @@
-name: V266 complete production gate without deployment
+name: V266/V267 complete production gate without deployment
 on:
   pull_request:
     branches: [main]
     paths: ['public/**', 'tests/**', '.github/workflows/v266-production-preflight.yml', '.github/workflows/worker-existing-production.yml']
   push:
-    branches: [feature/v266-temple-maze-revival]
+    branches: [feature/v266-temple-maze-revival, feature/v267-persistent-mp]
     paths: ['.github/workflows/v266-production-preflight.yml']
 permissions:
   contents: read
 jobs:
   production-preflight:
-    if: github.head_ref == 'feature/v266-temple-maze-revival' || github.ref == 'refs/heads/feature/v266-temple-maze-revival'
+    if: contains(fromJSON('["feature/v266-temple-maze-revival","feature/v267-persistent-mp"]'), github.head_ref || github.ref_name)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

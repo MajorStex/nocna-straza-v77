@@ -24,11 +24,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: '24'}
       - run: node tests/v180-six-peer-preview.test.mjs
-        env:
-          NS_EXPECTED_RELAY_SHA: 'e254b42048c1d42d3609460418f4db98b7336704'
 
   soak:
-    if: github.head_ref == 'feature/v266-temple-maze-revival' || github.ref == 'refs/heads/feature/v266-temple-maze-revival'
+    if: contains(fromJSON('["feature/v266-temple-maze-revival","feature/v267-persistent-mp"]'), github.head_ref || github.ref_name)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

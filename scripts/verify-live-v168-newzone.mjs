@@ -5,6 +5,10 @@ const game='https://nocna-straza-v77.stefanstevic1996.workers.dev/';
 const relay='https://nocna-straza-relay.stefanstevic1996.workers.dev/';
 const files=['v140-net-mode.js','v157-arena-scenery.js','v152-arena-audio.js'];
 const hash=v=>crypto.createHash('sha256').update(v).digest('hex');
+const localHtml=fs.readFileSync('public/index.html','utf8');
+const expectedRelease=Number(localHtml.match(/<meta name="ns-release" content="(\d+)"/)?.[1]);
+if(![266,267].includes(expectedRelease))throw Error('Unsupported release');
+const refs=Object.fromEntries(files.map(name=>{const prefix='./'+name+'?';const ref=[...localHtml.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(m=>m[1]).find(x=>x.startsWith(prefix));if(!ref)throw Error('Missing release asset '+name);return [name,ref]}));
 const expect=Object.fromEntries(files.map(name=>[name,hash(fs.readFileSync('public/'+name))]));
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 let lastProblem='';
@@ -14,18 +18,17 @@ for(let attempt=1;attempt<=15;attempt++){
   const res=await fetch(game+check,{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(20000)});
   if(!res.ok)throw new Error('Game homepage HTTP '+res.status);
   const html=await res.text();
-  for(const name of files)if(!html.includes('./'+name+'?v=168'))
-   throw new Error('Public HTML not yet referencing fresh '+name+'?v=168');
-  if(!html.includes('Night Watch v166'))throw Error('Original Classic release accidentally modified');
+  if(hash(html)!==hash(localHtml))throw Error('Exact LIVE HTML mismatch');
+  for(const name of files)if(!html.includes('src="'+refs[name]+'"'))throw Error('Public HTML not yet referencing '+refs[name]);
   const [source,health]=await Promise.all([
    Promise.all(files.map(name=>fetch(game+name+check,{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(20000)})
       .then(async r=>{if(!r.ok)throw Error(name+' HTTP '+r.status);return [name,hash(Buffer.from(await r.arrayBuffer()))]}))),
-   fetch(relay+'health'+check,{signal:AbortSignal.timeout(20000)}).then(r=>r.json())
+   fetch(relay+'health?clientRelease='+expectedRelease+'&'+check.slice(1),{signal:AbortSignal.timeout(20000)}).then(r=>r.json())
   ]);
   const actual=Object.fromEntries(source);
   for(const name of files)if(actual[name]!==expect[name])
     throw Error(name+' hash mismatch: live '+actual[name].slice(0,12)+' GitHub '+expect[name].slice(0,12));
-  if(health.arenaBuild!==168||health.arenaWorld?.w!==4200||health.arenaXp!==true)
+  if(health.arenaRelease!==expectedRelease||health.arenaBuild!==168||health.arenaWorld?.w!==4200||health.arenaXp!==true)
    throw Error('Relay is not running V168+ 4200 world/EXP: '+JSON.stringify(health));
   console.log('V168 LIVE VERIFIED: SAME PERMANENT WORKER, NEW ZONE+SCENERY+AUDIO SHA256 MATCH, RELAY BUILD 168',
     JSON.stringify(Object.fromEntries(source.map(([n,h])=>[n,h.slice(0,12)]))));

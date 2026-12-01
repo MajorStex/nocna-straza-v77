@@ -23,7 +23,17 @@ assert(soloCheckpoint.includes('localStorage.setItem(key,raw)'),'checkpoint writ
 assert.match(soloCheckpoint,/if\(!N\.solo\|\|N\.phase!=='running'/,'MP must not write SOLO checkpoint');
 const preciseCheckpoint=client.match(/\/\/ BEGIN V264 PRECISE NEW ZONE SOLO RESUME[\s\S]*?\/\/ END V264 PRECISE NEW ZONE SOLO RESUME/)?.[0]||'';
 assert(preciseCheckpoint.includes('localStorage.setItem(key,raw)'),'precise SOLO write isolated');
-const clientWithoutSoloCheckpoint=client.replace(soloCheckpoint,'').replace(preciseCheckpoint,'');
+const mpPointer=client.match(/\/\/ BEGIN V265 AUTHENTICATED PERSISTENT MULTIPLAYER CLIENT[\s\S]*?\/\/ END V265 AUTHENTICATED PERSISTENT MULTIPLAYER CLIENT/)?.[0]||'';
+if(release>=267){
+ assert(mpPointer,'account-owned MP index helper required');
+ assert.equal((mpPointer.match(/localStorage\.setItem\(/g)||[]).length,2,'only pointer and tombstone writes permitted');
+ assert.match(mpPointer,/localStorage\.setItem\(key,JSON\.stringify\(row\)\)/);
+ assert.match(mpPointer,/localStorage\.setItem\(key,JSON\.stringify\(\{\.\.\.old,active:false,savedAt:Date\.now\(\)\}\)\)/);
+ assert.match(mpPointer,/row\.account===account/);
+ assert.match(mpPointer,/const row=\{schema:265,account,match,seat,wave:/);
+ assert.doesNotMatch(mpPointer,/sendSnapshot|ns132SendMotion|performAttack|coopXP|awardMP/);
+}
+const clientWithoutSoloCheckpoint=client.replace(soloCheckpoint,'').replace(preciseCheckpoint,'').replace(mpPointer,'');
 assert.doesNotMatch(clientWithoutSoloCheckpoint,/sendSnapshot|ns132SendMotion|performAttack|coopXP|awardMP|localStorage\.setItem/,
  'arena client cannot accidentally use legacy combat/netcode or award saved XP');
 assert.match(client,/N\.pending=N\.pending\.filter\(e=>e\.seq>ack\)/,'ACK-based input reconciliation');
@@ -42,4 +52,5 @@ assert.match(client,/if\(wasSolo\).*showPreRun/,'back to solo choose-mode, not m
 console.log('V164 frontend + solo QA PASS: temporary account-level 0 gate, isolated lobby handoff, no old gameplay, syntax and input bounds');
 
 assert.match(html,/NS140_ARENA\.startHost\(ns197Rule\)/,'host selects the same authoritative mode');
-assert.match(client,/JSON\.stringify\(\{code,seats,mode,clientRelease:Number\(NS140_RELEASE\)\}\)/,'room creation sends chosen rules and exact client release for rolling compatibility');
+if(release>=267)assert.match(client,/JSON\.stringify\(\{code,seats,mode,clientRelease:Number\(NS140_RELEASE\),authToken:await ns265AuthToken\(\)\}\)/,'room creation sends exact release and verified account token');
+else assert.match(client,/JSON\.stringify\(\{code,seats,mode,clientRelease:Number\(NS140_RELEASE\)\}\)/,'room creation sends chosen rules and exact client release for rolling compatibility');
