@@ -2,10 +2,15 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright-core');
 const production=process.env.NS_V266_PRODUCTION==='1';
-const base=production?'https://nocna-straza-v77.stefanstevic1996.workers.dev/':'https://feature-v266-temple-maze-revival-nocna-straza-v77.stefanstevic1996.workers.dev/';
-const relay=production?'https://nocna-straza-relay.stefanstevic1996.workers.dev':'https://feature-v266-temple-maze-revival-nocna-straza-relay.stefanstevic1996.workers.dev';
 const expectedRelease=Number(fs.readFileSync(path.join(__dirname,'../public/index.html'),'utf8').match(/<meta name="ns-release" content="(\d+)"/)?.[1]);
 assert([266,267].includes(expectedRelease));
+const prefix=expectedRelease===267?'feature-v267-persistent-mp':'feature-v266-temple-maze-revival';
+const base=production?'https://nocna-straza-v77.stefanstevic1996.workers.dev/':'https://'+prefix+'-nocna-straza-v77.stefanstevic1996.workers.dev/';
+const relay=production?'https://nocna-straza-relay.stefanstevic1996.workers.dev':'https://'+prefix+'-nocna-straza-relay.stefanstevic1996.workers.dev';
+const releaseConfig=fs.readFileSync(path.join(__dirname,'../.github/workflows/v205-native-deployment-verify.yml'),'utf8');
+const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,'../docs/release-control.json'),'utf8'));
+const expectedSha=expectedRelease===266?'e254b42048c1d42d3609460418f4db98b7336704':production&&manifest.publishedVersion===267?manifest.publishedRelay:releaseConfig.match(new RegExp('EXPECTED_V267_'+(production?'PRODUCTION':'PREVIEW')+'_RELAY_SHA: \'([a-f0-9]{40})\''))?.[1];
+assert.match(expectedSha||'',/^[a-f0-9]{40}$/);
 const files=['index.html','v140-net-mode.js','v171-character-creator.js','v159-voice.js','v165-classic-voice.js','v266-temple-art.js'];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
@@ -18,7 +23,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  const health=await (await fetch(relay+'/health?clientRelease='+expectedRelease,{signal:AbortSignal.timeout(10000)})).json();
  assert.equal(health.arenaRelease,expectedRelease);assert.equal(health.arenaQa?.temple266,true);assert.equal(health.arenaQa?.ok,true);
  if(expectedRelease===266)assert.equal(health.arenaQa?.commit,'e254b42048c1d42d3609460418f4db98b7336704');
- else{assert(health.serverRelease===267&&health.persistentMp===true&&health.arenaQa?.versionIntegrity===true&&health.arenaQa?.suites===38&&new Set(health.arenaQa?.passed||[]).size===38);assert.match(health.arenaQa?.commit||'',/^[a-f0-9]{40}$/);}
+ else{assert(health.serverRelease===267&&health.persistentMp===true&&health.arenaQa?.versionIntegrity===true&&health.arenaQa?.suites===38&&new Set(health.arenaQa?.passed||[]).size===38);assert.equal(health.arenaQa?.commit,expectedSha,'exact verified relay build');}
  assert(["tests/v266-temple-maze.test.mjs","tests/v168-world-xp.test.mjs","tests/arena-spells-v189.test.mjs","tests/v249-host-alias.test.mjs","tests/v248-waitlist.test.mjs","tests/v154-horde.test.mjs","tests/v266-temple-pressure.test.mjs","tests/v140-arena.test.mjs","tests/v150-crowd.test.mjs","tests/v152-session.test.mjs","tests/v153-appearance.test.mjs","tests/v166-classic-frame-gate.test.mjs"].every(t=>health.arenaQa?.passed?.includes(t)),'complete relay proof');
  const bin=['/usr/bin/google-chrome','/usr/bin/chromium','/opt/google/chrome/chrome'].find(fs.existsSync);assert(bin);
  const browser=await chromium.launch({headless:true,executablePath:bin,args:['--no-sandbox','--disable-dev-shm-usage']});

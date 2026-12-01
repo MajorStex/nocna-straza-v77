@@ -21,7 +21,8 @@ jobs:
       - name: Verify exact client release assets and relay release marker
         env:
           BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
-          EXPECTED_V267_PREVIEW_RELAY_SHA: 'b246641e74274f05ba84313e16a2a286297c20de'
+          EXPECTED_V267_PREVIEW_RELAY_SHA: '2be649d555ca6c5ba752e2033bc2ed08a89f0f75'
+          EXPECTED_V267_PRODUCTION_RELAY_SHA: 'bd14f9a89be7a5487ca07a00c41c229ca359fc94'
           EXPECTED_PREVIEW_RELAY_SHA: 'e254b42048c1d42d3609460418f4db98b7336704'
         run: |
           python3 - <<'PY'
@@ -46,8 +47,9 @@ jobs:
               if preview: relay_sha = os.environ['EXPECTED_V267_PREVIEW_RELAY_SHA']
               else:
                   manifest = json.loads(Path('docs/release-control.json').read_text())
-                  if manifest.get('publishedVersion') != 267: raise SystemExit('V267 production relay SHA not yet registered')
-                  relay_sha = manifest['publishedRelay']
+                  # During promotion the pair is not yet registered as published.
+                  # Require the exact independently verified relay deployment, never an arbitrary healthy SHA.
+                  relay_sha = manifest['publishedRelay'] if manifest.get('publishedVersion') == 267 else os.environ['EXPECTED_V267_PRODUCTION_RELAY_SHA']
           def digest(data): return hashlib.sha256(data).hexdigest()
           files = ['v253-android-live-refresh.js', 'v115-village.js', 'v159-voice.js', 'v165-classic-voice.js', 'v140-net-mode.js', 'v152-arena-audio.js', 'v171-character-creator.js', 'v172-character-voices.js', 'auth-v82.js', 'v174-independent-ai.js', 'v175-faction-relations.js', 'v176-scenes.js', 'v177-workshop.js', 'v178-workshop-social.js', 'v266-temple-art.js', 'v173-ability-forge.js', 'development-log.md']
           def read(url, attempt):
@@ -92,6 +94,15 @@ jobs:
                       required += ['tests/release-integrity.test.cjs','tests/v265-firebase-identity.test.mjs','tests/v265-persistent-room.test.mjs','tests/v265-freeze-integrity.test.mjs','tests/v267-auth-recovery.test.mjs','tests/v267-rolling-persistence.test.mjs','tests/v267-terminal-vote.test.mjs']
                       if qa.get('releaseVersion')!=267 or qa.get('versionIntegrity') is not True or len(set(qa.get('passed',[])))!=38: raise ValueError('V267 complete QA proof missing')
                   if not set(required).issubset(set(qa.get('passed', []))): raise ValueError('Cloudflare exact server regression proof missing: '+str(qa.get('passed')))
+                  if preview and expected=='267':
+                      live_relay='https://nocna-straza-relay'+suffix+'/health?clientRelease=267'
+                      live_h=json.loads(read(live_relay,attempt))
+                      live_q=live_h.get('arenaQa') or {}
+                      if live_h.get('ok') is not True or live_h.get('serverRelease')!=267 or live_h.get('arenaRelease')!=267 or live_h.get('persistentMp') is not True: raise ValueError('Production relay V267 not ready for client promotion')
+                      if live_q.get('ok') is not True or live_q.get('commit')!=os.environ['EXPECTED_V267_PRODUCTION_RELAY_SHA'] or live_q.get('releaseVersion')!=267 or live_q.get('versionIntegrity') is not True or live_q.get('suites')!=38 or not set(required).issubset(set(live_q.get('passed',[]))): raise ValueError('Exact production relay QA not yet verified')
+                      legacy_h=json.loads(read('https://nocna-straza-relay'+suffix+'/health?clientRelease=266',attempt))
+                      if legacy_h.get('arenaRelease')!=266 or legacy_h.get('serverRelease')!=267 or legacy_h.get('arenaQa',{}).get('commit')!=live_q['commit']: raise ValueError('Production legacy compatibility mismatch')
+                      print('PRODUCTION RELAY V267 VERIFIED',live_q['commit'],'and V266 negotiated compatibility')
                   print('RELAY NODE SUITES PASSED',len(qa['passed']),json.dumps(qa['passed']))
                   message = ('PREVIEW' if preview else 'PRODUCTION') + ' VERIFIED: client V'+expected+' SHA-256 and relay V'+str(h['arenaRelease'])+' /health; Cloudflare QA complete commit '+qa['commit']+'; not a gameplay test'
                   print(message)

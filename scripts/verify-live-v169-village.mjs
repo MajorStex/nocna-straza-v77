@@ -8,6 +8,10 @@ const files=['v253-android-live-refresh.js','v115-village.js','v165-classic-voic
 const localHtml=fs.readFileSync('public/index.html','utf8');
 const expectedRelay=Number(localHtml.match(/<meta name="ns-release" content="(\d+)"/)?.[1]);
 if(!Number.isInteger(expectedRelay)||expectedRelay<168)throw Error('Missing expected production relay release');
+const cfg=fs.readFileSync('.github/workflows/v205-native-deployment-verify.yml','utf8');
+const manifest=JSON.parse(fs.readFileSync('docs/release-control.json','utf8'));
+const relayPin=expectedRelay===267?(manifest.publishedVersion===267?manifest.publishedRelay:cfg.match(/EXPECTED_V267_PRODUCTION_RELAY_SHA: '([a-f0-9]{40})'/)?.[1]):null;
+if(expectedRelay===267&&!/^[a-f0-9]{40}$/.test(relayPin||''))throw Error('Missing exact production relay pin');
 const refs=Object.fromEntries(files.map(file=>{
  const prefix='./'+file+'?';
  const raw=[...localHtml.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(m=>m[1]).find(src=>src.startsWith(prefix));
@@ -39,7 +43,7 @@ for(let attempt=1;attempt<=16;attempt++){
     throw Error('Production relay is not the expected compatible release V'+expectedRelay+': '+JSON.stringify(backend));
   if(backend.lateJoinBuild<249||backend.hostAlias!==true||backend.waitlistNextRound!==true||backend.soloArena!==true)throw Error('Production relay lacks V249 waiting-host migration support');
   if(backend.arenaQa?.ok!==true||backend.arenaQa?.suites!==(expectedRelay===267?38:13)||backend.arenaQa?.temple266!==true||!/^[a-f0-9]{40}$/i.test(backend.arenaQa?.commit||''))throw Error('Production relay full QA proof missing');
-  if(expectedRelay===267&&(backend.serverRelease!==267||backend.persistentMp!==true||backend.arenaQa?.releaseVersion!==267||backend.arenaQa?.versionIntegrity!==true||new Set(backend.arenaQa?.passed||[]).size!==38))throw Error('V267 persistence QA proof missing');
+  if(expectedRelay===267&&(backend.serverRelease!==267||backend.persistentMp!==true||backend.arenaQa?.commit!==relayPin||backend.arenaQa?.releaseVersion!==267||backend.arenaQa?.versionIntegrity!==true||new Set(backend.arenaQa?.passed||[]).size!==38))throw Error('V267 persistence QA proof missing');
   console.log('LIVE VERIFIED: SAME PERMANENT GAME WORKER · EXACT HTML + ASSET SHA256 MATCH · RELAY V'+expectedRelay+' QA '+backend.arenaQa.suites+'/'+backend.arenaQa.suites+' '+JSON.stringify(Object.fromEntries(checks)));
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
    '### ✅ Release live · existing Noćna Straža link\n\nExact HTML and runtime asset SHA-256 match the GitHub release; the compatible production relay reports full QA and 4200 × 4200 XP support.\n');
