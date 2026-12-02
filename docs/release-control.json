@@ -29,7 +29,11 @@
     },
     {
       "version": 268,
-      "description": "Candidate: Cave pressure with synchronized cracked rocks, burst particles, spiders, cumulative time and three-entry limit; preserve saved cave state. Outdoor Final Hunt: existing enemy pursuit, bounded collision-safe relocation, minimap and saved timing; heal unchanged."
+      "description": "Candidate: Cave pressure with synchronized cracked rocks, burst particles, spiders, cumulative time and three-entry limit; preserve saved cave state."
+    },
+    {
+      "version": 268,
+      "description": "Candidate addition: Dynamic Final Hunt, bounded straggler recovery with existing IDs and HP, minimap markers, persistent chase timer and unchanged heal."
     }
   ],
   "role": "client"
