@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const src=fs.readFileSync('public/v140-net-mode.js','utf8');const block=src.slice(src.indexOf('// BEGIN V268 FINAL HUNT'),src.indexOf('// END V268 FINAL HUNT'));
+const {arenaFinalHuntStep:step,arenaFinalHuntSpeed:speed}=new Function(block+';return {arenaFinalHuntStep,arenaFinalHuntSpeed}')();
+const p={id:'p1',x:2100,y:2100,hp:100,online:true},players=new Map([['p1',p]]),world={w:4200,h:4200};
+const nav={walkable:(x,y)=>x>30&&y>30&&x<4170&&y<4170,clearPath:()=>true};
+const m={id:7,kind:'goblin',hp:31,maxHp:55,x:250,y:250,attackAt:0};
+const boss={id:95,kind:'boss',hp:440,x:260,y:260};
+const mobs=[m,boss];const run=(a,b,reserve=0,enabled=true)=>{for(let i=a;i<=b;i++)step(mobs,players,world,nav,i*30,60,reserve,enabled)};
+run(1,15,2);assert.equal(m.huntAge,0);run(16,44);assert.equal(m.huntBoost,1);run(45,45);assert.equal(m.huntBoost,1.2);run(46,60);assert.equal(m.huntBoost,1.4);assert.equal(m.x,250);
+run(61,75);assert.equal(m.huntWarp,1);assert.equal(m.hp,31);assert.equal(m.id,7);assert.equal(mobs.length,2);assert.equal(boss.x,260);assert(Math.hypot(m.x-p.x,m.y-p.y)>=1080);
+m.x=p.x+120;m.y=p.y;assert.equal(speed(m,players),1);
+const copy=JSON.parse(JSON.stringify(m));assert.equal(copy.huntAge,60);run(76,76,1);assert.equal(m.huntAge,0);assert.equal(m.huntBoost,1);
+const blocked={id:8,kind:'crawler',hp:20,x:250,y:250,huntAge:59,huntStall:20};step([blocked],players,world,{walkable:()=>false,clearPath:()=>false},30,60,0,true);assert.equal(blocked.x,250);
+const other={id:'p2',online:true,hp:100,x:250,y:250};players.set(other.id,other);blocked.huntAge=59;step([blocked],players,world,nav,60,60,0,true);assert.equal(blocked.x,250);
+console.log('V268 FINAL HUNT PASS: reserve gating, grace, escalation, collision/observer guards, identity and HP preservation, boss exclusion, near-speed reset, persistence');

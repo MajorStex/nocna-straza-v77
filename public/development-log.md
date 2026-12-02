@@ -33,7 +33,8 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 
 <!-- HISTORY -->
 
-### V268 — razvojni kandidat: Cave anti-camping
+### V268 — razvojni kandidat: Cave anti-camping + Final Hunt
+- Final Hunt: poslednjih 10% (3–8), bez rezerve; 15 s predah, ubrzana potera nakon 30/45 s, ograničen bezbedan povratak udaljenih običnih neprijatelja nakon 60 s; crvene tačke na mapi; bez promene heal-a.
 - 45 s sigurnog vremena, potom 2,5 s pucanja kamena i izlazak pauka; pojačanje na 90 i 150 s.
 - Ograničena dodatna populacija bez XP-a, loot-a ili nagrade; samo unutrašnje kamenje, isti server/SOLO tick.
 - Najviše tri ulaska po run-u, 20 s pauze između ulazaka, sačuvani neprijatelji, pećinska nagrada i vreme.

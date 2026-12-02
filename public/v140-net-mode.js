@@ -243,7 +243,7 @@ function createArenaCrowdSteering(world,move){
    if(m.hp<=0||m.labFrozen||!m.targetId||m.wormHold)continue;
    const p=players.get(m.targetId);if(!p?.online||p.knocked||p.hp<=0)continue;
    const d=Math.hypot(m.vx||0,m.vy||0);if(d<.001)continue;
-   const stride=(m.moveSpeed||(m.kind==='troll'?98:49+(m.id%5)*3.25))*(m.pursuitBoost||1)/world.speed;
+   const stride=(m.moveSpeed||(m.kind==='troll'?98:49+(m.id%5)*3.25))*(m.pursuitBoost||1)*arenaFinalHuntSpeed(m,players)/world.speed;
    const x=m.x,y=m.y;move(m,m.vx/d*stride,m.vy/d*stride,1/30);
    if(Math.hypot(m.x-x,m.y-y)<.15){m.vx=m.vy=0}
   }
@@ -999,6 +999,57 @@ function expTemplePressure(mobs,players,z,world,wave,tick){
  z.templeNextPressure=tick+(added?interval:150);
  return added;
 }
+// BEGIN V268 FINAL HUNT — bounded outdoor cleanup; authoritative tick and existing actors only.
+function arenaFinalHuntStep(mobs,players,world,nav,tick,total,reserve,enabled){
+ if(tick%30!==0)return 0;
+ const live=mobs.filter(m=>m.hp>0),limit=Math.max(3,Math.min(8,Math.ceil((total||0)*.10)));
+ const seats=[...players.values()].filter(p=>p.online!==false&&p.hp>0&&!p.knocked&&!p.finalDead&&!p.paused&&!p.background);
+ const observers=[...players.values()].filter(p=>p.online!==false&&Number.isFinite(p.x)&&Number.isFinite(p.y));
+ const ordinary=m=>!m.labFrozen&&!m.cageGuard&&!m.expSleeping&&!m.templePressure&&['goblin','crawler','skeleton','brute','worm','elephant','werewolf'].includes(m.kind);
+ if(!enabled||reserve>0||!live.length||live.length>limit){for(const m of live){m.huntAge=0;m.huntStall=0;m.huntBoost=1;m.huntSample=null}return 0}
+ if(!seats.length)return 0;
+ let stage=0,moved=0;
+ const nearest=(x,y,list)=>list.reduce((d,p)=>Math.min(d,Math.hypot(p.x-x,p.y-y)),Infinity);
+ for(const m of live){
+  if(!ordinary(m))continue;
+  m.huntAge=Math.min(3600,(m.huntAge||0)+1);
+  const age=m.huntAge,dist=nearest(m.x,m.y,seats),old=m.huntSample;
+  const displacement=old?Math.hypot(m.x-old[0],m.y-old[1]):Infinity;
+  m.huntStall=dist>220&&displacement<12?Math.min(120,(m.huntStall||0)+1):0;
+  m.huntSample=[m.x,m.y];
+  const level=age>=60?4:age>=45?3:age>=30?2:age>=15?1:0;stage=Math.max(stage,level);
+  m.huntBoost=level>=3?1.4:level>=2?1.2:1;
+  if(level>=1&&m.huntStall>=10){m.retargetAt=0;m.navSteered=false}
+  // Never move bosses, guards, sleeping or casting actors, or actors near a connected observer.
+  if(moved||level<4||age%5!==0||m.heavyCast||m.wormHold||m.wormWindup>tick||(!nav?.walkable)||(!nav?.clearPath))continue;
+  if(dist<1600&&m.huntStall<15)continue;
+  if(nearest(m.x,m.y,observers)<1350)continue;
+  const p=seats.reduce((a,b)=>Math.hypot(a.x-m.x,a.y-m.y)<=Math.hypot(b.x-m.x,b.y-m.y)?a:b);
+  const r=Math.max(14,m.bodyRadius||14);
+  // Deterministic bounded search; endpoints must be clear, distant from every observer
+  // and have a collision-free route towards the selected player (or a clear approach waypoint).
+  for(let j=0;j<24;j++){
+   const a=(m.id*2.399963+j*2.399963+Math.floor(age/5)*.37),radius=1120+(j%3)*80;
+   const x=Math.round(p.x+Math.cos(a)*radius),y=Math.round(p.y+Math.sin(a)*radius);
+   if(nearest(x,y,observers)<1080||nearest(x,y,seats)>dist-220||!nav.walkable(x,y,r+3))continue;
+   if(live.some(o=>o!==m&&Math.hypot(o.x-x,o.y-y)<Math.max(55,r+(o.bodyRadius||14)+8)))continue;
+   const route=nav.clearPath(x,y,p.x,p.y,r)||[.35,.55,.75].some(f=>{
+    const ax=x+(p.x-x)*f,ay=y+(p.y-y)*f;
+    return nav.walkable(ax,ay,r)&&nav.clearPath(x,y,ax,ay,r)&&nav.clearPath(ax,ay,p.x,p.y,r);
+   });
+   if(!route)continue;
+   m.x=m.prevX=m.sx=x;m.y=m.prevY=m.sy=y;m.vx=m.vy=0;m.targetId=p.id;m.retargetAt=0;m.navSteered=false;
+   m.attackAt=Math.max(m.attackAt||0,tick+45);m.huntStall=0;m.huntSample=[x,y];m.huntWarp=(m.huntWarp||0)+1;moved++;break;
+  }
+ }
+ return stage;
+}
+function arenaFinalHuntSpeed(m,players){
+ if(!(m.huntBoost>1))return 1;
+ let d=Infinity;for(const p of players.values())if(p.online!==false&&p.hp>0&&!p.knocked&&!p.finalDead)d=Math.min(d,Math.hypot(p.x-m.x,p.y-m.y));
+ return 1+(m.huntBoost-1)*Math.max(0,Math.min(1,(d-300)/350));
+}
+// END V268 FINAL HUNT
 // BEGIN V268 CAVE PRESSURE — identical 30 Hz SOLO/server state; no wall-clock or per-rock timers.
 const CAVE268_LIMIT=3,CAVE268_REENTRY=600,CAVE268_WARN=75,CAVE268_CAP=12;
 function expCavePressureState(z,visits=1){
@@ -1800,7 +1851,7 @@ function stop(notify=false){
  if(el('ns157Events'))el('ns157Events').replaceChildren();
  N.breakState=null;N.breakSupported=false;N.expedition=null;N.expSupported=false;N.rule=null;N.ruleSupported=false;N.defenseSupported=false;N.legendSupported=false;N.accountSupported=false;N.pingSupported=false;N.rescueSupported=false;N.forgeSupported=false;N.rescue=null;N.rescueVisual=null;N.pings=[];N.lastPingMark=0;N.rewardProfile=null;N.rewardPacket=null;N.rewardApplied='';N.expBase=null;N.expOutdoorCrowd=null;N.expOutdoorWorld=null;if(el('ns196Exp'))el('ns196Exp').hidden=true;N.explore=null;N.exploreSupported=false;N.tradeUiKey='';N.runUiKey='';N.questPeriod=null;N.questPeriodAt=0;if(el('ns195Quest'))el('ns195Quest').hidden=true;if(el('ns195Trade'))el('ns195Trade').hidden=true;N.choice=null;N.soloChoice=null;N.hurtUntil=0;N.hitMarkers.clear();clearArenaCombatFx();N.chests=[];N.soloChests=[];N.drops=[];N.soloDrops=[];N.weaponDrops=[];N.levelBossDone=[];N.dropSeq=0;N.soloUpgradeSeq=0;
  LAB={enabled:false,freezeAI:false,godMode:false,customCount:null,allies:[],props:[],rev:0};LAB_REMOTE=null;LAB_PAUSE={paused:false,votes:[],needed:1,expires:0};LAB_WEAPON=null;LAB_SUPPORTED=false;LAB_LOOK=null;LAB_UNDO=null;LAB_SERVER_BUILD=0;
- N.phase='idle';N.solo=false;N.soloCrowd=null;N.soloMobs=[];N.mpMobs=[];N.mobHistory=[];N.mobRenderTick=null;N.ticket='';N.retry=0;N.players.clear();N.looks.clear();N.presence.clear();N.lastLookSignature='';N.lastLookCheck=0;N.lookSyncEnabled=false;N.me=null;N.pending.length=0;N.keys.clear();N.stick.x=N.stick.y=0;N.stick.ptr=null;
+ N.finalHuntStage=0;N.phase='idle';N.solo=false;N.soloCrowd=null;N.soloMobs=[];N.mpMobs=[];N.mobHistory=[];N.mobRenderTick=null;N.ticket='';N.retry=0;N.players.clear();N.looks.clear();N.presence.clear();N.lastLookSignature='';N.lastLookCheck=0;N.lookSyncEnabled=false;N.me=null;N.pending.length=0;N.keys.clear();N.stick.x=N.stick.y=0;N.stick.ptr=null;
  if(el('ns140Pad')){el('ns140Pad').classList.remove('active');el('ns140Knob').style.transform='translate(0px,0px)'};
  if(el('ns140Root'))el('ns140Root').hidden=true;
  if(wasSolo)try{if(!window.NS252_SOLO_SHARE?.onSoloEnd?.())window.__nightWatch?.showPreRun?.();queueMicrotask(()=>window.NS252_NOTICE?.maybeDeferred?.())}catch{}
@@ -1855,6 +1906,7 @@ function refreshArenaMap(now){
  for(const c of N.solo?N.soloChests:N.chests)if(!c.opened&&seen(c.x,c.y))dot(c.x,c.y,'#f0c872',s>100?3.6:1.6);
  const z=N.expedition,marks=z?.id?[{...EXP_EXIT},...(z.id===1&&!z.core?[EXP_CORE]:[])]:[...(z?.portals||[]),...(N.explore?.landmarks||[]),...(N.rule?.towers||[]).filter(t=>t.hp>0),...(z?.keyDrop?[z.keyDrop]:[])];for(const a of marks)if(Number.isFinite(a.x)&&Number.isFinite(a.y)&&seen(a.x,a.y))dot(a.x,a.y,'#c9a5ff',s>100?4:2);for(const a of visibleArenaPings())dot(a[1],a[2],'#65e3ff',s>100?6:3);if(rescueVisible()){const r=N.rescue;dot(r.safeX,r.safeY,'#8fdb9f',s>100?5:2.5);if(r.phase<3||(r.phase===3&&r.companion))dot(r.x,r.y,'#f0bc65',s>100?5:2.5)}
  if(!N.expedition?.id&&N.rule?.mode==='normal'&&!N.explore?.invalid&&!N.explore?.field?.next)for(const o of N.explore?.field?.objects||[])if(!o.taken)dot(o.x,o.y,'#f7d793',s>100?4:2);
+ if(!N.expedition?.id&&N.finalHuntStage>0)for(const m of N.solo?N.soloMobs:N.mpMobs)if(m.hp>0)dot(m.x,m.y,'#ff6363',s>100?4:2);
  for(const p of N.players.values())if(p.online&&!p.finalDead)dot(p.x,p.y,p.id===N.id?'#77d9ff':p.knocked?'#ffb25a':'#7ee69c',s>100?5:2.5);
  }
  draw(el('ns192Mini'));if(!el('ns192MapPanel')?.hidden)draw(el('ns192BigMap'));
@@ -2416,6 +2468,7 @@ function snapshot(m){
  if(Number.isInteger(m.totalMobs)&&m.totalMobs>=0&&m.totalMobs<=160)N.hordeTotal=m.totalMobs;
  N.waveTotal=Number.isInteger(m.waveTotal)&&m.waveTotal>=0&&m.waveTotal<=20100?m.waveTotal:N.hordeTotal;
  const prevAcid=new Set((N.acidShots||[]).map(s=>s.id));N.acidShots=Array.isArray(m.acid)?m.acid.slice(0,60).filter(s=>Array.isArray(s)&&s.length===5&&s.every(Number.isFinite)).map(s=>({id:s[0],x:s[1]/10,y:s[2]/10,vx:s[3],vy:s[4]})):[];if(N.me&&N.acidShots.some(s=>!prevAcid.has(s.id)&&(s.x-N.me.x)**2+(s.y-N.me.y)**2<550**2))B().arenaWormSound?.();
+ N.finalHuntStage=Number.isInteger(m.finalHunt)&&m.finalHunt>=0&&m.finalHunt<=4?m.finalHunt:0;
  N.waveReserve=Number.isInteger(m.waveReserve)&&m.waveReserve>=0&&m.waveReserve<=N.waveTotal?m.waveReserve:0;
  const batch=Number.isInteger(m.waveBatch)?m.waveBatch:0,batchChanged=N.waveBatch!==batch;N.waveBatch=batch;
  if(Array.isArray(m.mobs)){
@@ -2433,6 +2486,7 @@ function snapshot(m){
    if(!Array.isArray(m.combatFx)&&prev&&hitTick>0&&hitTick!==prev.hitTick)
     A()?.play('hit',{weapon:weaponHits.get(q[0])||'sword',variant:hitTick,x,y,listenerX:N.me?.x??x,listenerY:N.me?.y??y,gain:.48});
    const mob=prev||{id:q[0],x,y,animDistance:0,animX:x,animY:y,facing:1,movingUntil:0};
+   if(Number.isSafeInteger(q[15])&&q[15]>0&&mob.huntWarp!==q[15]){for(const sample of N.mobHistory)sample.positions.delete(mob.id);mob.x=x;mob.y=y;mob.animX=x;mob.animY=y;mob.huntWarp=q[15]}
    mob.tx=x;mob.ty=y;mob.hp=q[3];mob.maxHp=Number(q[6])||35;
    mob.hitTick=Number(q[4])||0;mob.attackTick=attackTick;mob.labFrozen=q[7]===1;mob.kind=ARENA_KINDS[q[8]]||'goblin';mob.heavyAngle=(Number(q[10])||0)/100;mob.heavyCast=Array.isArray(q[11])&&q[11].length>=5&&q[11].every(Number.isFinite)?{x:q[11][0],y:q[11][1],r:q[11][2],start:q[11][3],end:q[11][4],kind:q[11][5]||0,angle:q[11][6]||0,length:q[11][7]||0}:null;mob.heavyPhase=Number(q[12])||1;mob.heavyGait=Number.isFinite(q[13])?q[13]/100:0;mob.wormWindup=m.tick+(Number(q[9])||0);mob.wormAngle=(Number(q[10])||0)/100;mob.wormFaceTarget=Number.isInteger(q[14])&&q[14]>=1&&q[14]<=6?'p'+q[14]:'';
    return mob;
@@ -2698,6 +2752,7 @@ function stepSoloAllies(){
  }
 }
 function startSoloHorde(wave){
+ N.finalHuntStage=0;
  N.acidShots=[];N.soloBatch=0;const progressive=!LAB.enabled&&LAB.customCount===null&&N.rule?.mode==='normal';N.soloTotal=progressive?arenaIngressTotal(wave):arenaRuleCount(N.rule,labDefaultCount(wave));N.soloMobs=buildSoloWave(wave,progressive?arenaIngressFirst(wave):LAB.customCount===null?arenaRuleCount(LAB.enabled?null:N.rule,labDefaultCount(wave)):LAB.customCount,0,progressive);if(!LAB.enabled&&N.rule?.mode!=='defense'&&!N.expedition?.id)arenaCageGuardsPlace(N.soloMobs,N.rescue,N.world,wave);if(LAB.enabled||LAB.customCount!==null)N.soloTotal=N.soloMobs.length;N.soloReserve=Math.max(0,N.soloTotal-N.soloMobs.length);
 }
 function nextSoloHorde(){
@@ -3072,6 +3127,7 @@ function stepSolo(dt){
   for(const mob of N.soloMobs){mob.prevX=mob.x;mob.prevY=mob.y}
   if(!LAB.freezeAI){
    if(!LAB.enabled&&!N.expedition?.id)arenaCageGuardsStep(N.soloMobs,N.players,N.world,N.soloTick);
+   if(N.soloTick%30===0){const stage=arenaFinalHuntStep(N.soloMobs,N.players,N.world,N.soloCrowd,N.soloTick,N.soloTotal,N.soloReserve,!LAB.enabled&&!N.expedition?.id&&N.rule?.mode==='normal'&&!N.explore?.invalid);if(stage&&!N.finalHuntStage)announceArena('POSLEDNJI LOV · neprijatelji prilaze');N.finalHuntStage=stage}
    const goblins=N.soloMobs.filter(m=>!m.cageGuard||m.guardActive);
    const locked=goblins.filter(m=>m.labFrozen).map(m=>[m,m.x,m.y]);
    const siege=!LAB.enabled&&!N.expedition?.id?arenaDefenseGroups(N.rule,goblins,N.soloTick):null;
