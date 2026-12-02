@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const auth=fs.readFileSync('public/auth-v82.js','utf8');
 const html=fs.readFileSync('public/index.html','utf8');
-assert.match(html,/name="ns-release" content="26[123467]"/);
+assert.match(html,/name="ns-release" content="26[1234678]"/);
 assert.match(html,/auth-v82\.js\?v=92&amp;release=26[123467]/);
 const scope=auth.slice(auth.indexOf('function localRunOwner()'),auth.indexOf('function readSessionJSON('));
 const local=new Map(),env={localStorage:{getItem:k=>local.get(k)||null,setItem:(k,v)=>local.set(k,v),removeItem:k=>local.delete(k)},RUN_OWNER:'ns82_local_run_owner_uid',sessionUid:''};
