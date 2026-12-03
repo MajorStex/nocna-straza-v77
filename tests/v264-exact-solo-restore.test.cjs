@@ -21,20 +21,20 @@ const n={solo:true,phase:'running',me:hero,soloState:'play',soloWave:7,soloTick:
  soloKills:12,soloChestSeq:1,soloUpgradeSeq:0,dropSeq:15,soloTotal:19,soloReserve:6,soloBatch:2,soloSwing:1190,soloInvul:1210,
  soloMobs:mobs,soloChests:[],soloDrops:[{id:15,value:45,x:2310,y:1200,expires:2100}],
  weaponDrops:[{id:2,x:2222,y:1250,weapon:'sword'}],levelBossDone:[],breakState:{},acidShots:[],pings:[],
- resultActiveTicks:1100,resultBosses:0,rule:{mode:'normal',victory:false},explore:{invalid:false,drops:[],wave:7},
+ resultActiveTicks:1100,runElapsedTicks:1200,resultBosses:0,rule:{mode:'normal',victory:false},explore:{invalid:false,drops:[],wave:7},
  expedition:{id:0},rescue:{},rewardProfile:{id:'profile-a'},players:new Map(),soloCrowd:{clear(){}},world:{w:4200,h:4200}};
 const env={N:n,LAB:{enabled:false},NS140_RELEASE:264,B:()=>({getActiveAccount:()=>({id:uid}),NET:{role:''}}),
  window:{NS82_CLOUD:{markDirty(){cloud.push('dirty')},flush(){cloud.push('flush');return Promise.resolve(true)}},dispatchEvent:e=>events.push(e.type)},
  Event:class{constructor(t){this.type=t}},Date,Math,JSON,Number,Array,Object,Map,String,RegExp,
  localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
- arenaRuleMode:m=>m,arenaBreakPacket:()=>[0,[],[],0,0,0,0],arenaBreakRestore:()=>true,
+ arenaRuleMode:m=>m,arenaBreakPacket:()=>[0,[],[],0,0,0,0],arenaBreakRestore:()=>true,expCaveApplyRocks:(z)=>{assert.equal(z.id,0,'outdoor checkpoint does not need cave geometry');return false},
  arenaExploreRestore:()=>{},arenaSpellInit:()=>{},localArenaLook:()=>({heroClass:'warrior'}),
  clamp:(x,a,b)=>Math.min(b,Math.max(a,x)),arenaAcidClear:()=>true,resetArenaMap:()=>{},startSoloHorde:()=>{spawned++},
  startSolo:()=>true};
 vm.createContext(env);vm.runInContext(script,env);
 assert.equal(env.ns264PersistSolo(true),true,'manual/exit save should persist');
 let data=JSON.parse(storage.get('ns140_v263_solo_profile-a'));assert.equal(data.schema,2);
-assert.equal(data.wave,7);assert.equal(data.hero.hp,23);assert.equal(data.hero.x,2475);assert.equal(data.hero.xp,53);
+assert.equal(data.runElapsedTicks,1200);assert.equal(data.wave,7);assert.equal(data.hero.hp,23);assert.equal(data.hero.x,2475);assert.equal(data.hero.xp,53);
 assert.equal(data.mobs[0].hp,17);assert.equal(data.mobs[1].hp,0);
 assert.equal(data.drops.length,1);
 assert(cloud.includes('dirty')&&cloud.includes('flush'),'force save triggers cloud upload');
@@ -43,7 +43,7 @@ assert.equal(env.ns263RestoreSolo(env.ns263SavedSolo()),true);
 assert.equal(spawned,0,'exact restore must not recreate mobs');
 assert.equal(n.soloWave,7);assert.equal(n.me.x,2475);assert.equal(n.me.y,1327);assert.equal(n.me.hp,23);assert.equal(n.me.xp,53);
 assert.equal(n.soloMobs[0].hp,17);assert.equal(n.soloMobs[1].hp,0);assert.equal(n.soloDrops[0].value,45);
-assert.equal(n.soloReserve,6);assert.equal(n.soloBatch,2);assert.equal(n.soloTick,1200);
+assert.equal(n.soloReserve,6);assert.equal(n.soloBatch,2);assert.equal(n.soloTick,1200);assert.equal(n.runElapsedTicks,1200);
 uid='profile-b';assert.equal(env.ns263SavedSolo(),null,'isolates profile B');
 uid='profile-a';
 n.phase='idle';assert.equal(env.ns264PersistSolo(),false,'not available outside combat');
