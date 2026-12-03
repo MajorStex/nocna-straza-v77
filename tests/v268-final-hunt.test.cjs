@@ -13,3 +13,32 @@ const copy=JSON.parse(JSON.stringify(m));assert.equal(copy.huntAge,60);run(76,76
 const blocked={id:8,kind:'crawler',hp:20,x:250,y:250,huntAge:59,huntStall:20};step([blocked],players,world,{walkable:()=>false,clearPath:()=>false},30,60,0,true);assert.equal(blocked.x,250);
 const other={id:'p2',online:true,hp:100,x:250,y:250};players.set(other.id,other);blocked.huntAge=59;step([blocked],players,world,nav,60,60,0,true);assert.equal(blocked.x,250);
 console.log('V268 FINAL HUNT PASS: reserve gating, grace, escalation, collision/observer guards, identity and HP preservation, boss exclusion, near-speed reset, persistence');
+
+ // Screenshot regression: wave 15, 1/124 remaining, trapped inside the old 1350-unit exclusion radius.
+const hero={id:'p1',x:2100,y:2100,hp:52,online:true},team=new Map([['p1',hero]]);
+const trapped={id:124,kind:'crawler',hp:17,maxHp:100,x:2700,y:2100,bodyRadius:20};
+const origin={x:trapped.x,y:trapped.y};
+const nearNav={walkable:nav.walkable,clearPath:(x,y)=>Math.hypot(x-origin.x,y-origin.y)>1};
+for(let i=1;i<=14;i++)step([trapped],team,world,nearNav,i*30,124,0,true);
+assert.equal(trapped.x,origin.x,'normal path recovery gets time before fallback');
+step([trapped],team,world,nearNav,450,124,0,true);
+assert.equal(trapped.huntWarp,1,'last stuck enemy must recover even near player');
+assert.equal(trapped.id,124);assert.equal(trapped.hp,17);assert.equal(hero.hp,52);
+assert(trapped.attackAt>=540&&trapped.heavyNext>=540,'three seconds attack grace');
+assert(Math.hypot(trapped.x-hero.x,trapped.y-hero.y)>=240);
+assert(nearNav.walkable(trapped.x,trapped.y,23));
+const walking={id:125,kind:'goblin',hp:30,x:3100,y:2100};
+for(let i=1;i<=25;i++){walking.x-=20;step([walking],team,world,nav,i*30,124,0,true)}
+assert(!walking.huntWarp,'enemy making progress must not be relocated');
+const stalled={id:126,kind:'goblin',hp:30,x:2650,y:2100};
+for(let i=1;i<=15;i++)step([stalled],team,world,nav,i*30,124,0,true);
+assert.equal(stalled.huntWarp,1,'stationary enemy with clear path also recovers');
+const unsafe={id:127,kind:'goblin',hp:30,x:2700,y:2100};
+for(let i=1;i<=20;i++)step([unsafe],team,world,{walkable:()=>false,clearPath:()=>false},i*30,124,0,true);
+assert(!unsafe.huntWarp,'no teleport into unsafe geometry');
+const spectator={id:'p2',online:true,hp:0,knocked:true,x:2700,y:2100};
+team.set(spectator.id,spectator);
+const observed={id:128,kind:'goblin',hp:30,x:2700,y:2100};
+for(let i=1;i<=20;i++)step([observed],team,world,nearNav,i*30,124,0,true);
+assert(!observed.huntWarp,'no recovery on top of a connected downed teammate');
+console.log('V268 last survivor 1/124 PASS: nearby blockage, stalled movement, fair grace, progress and observer guards');
