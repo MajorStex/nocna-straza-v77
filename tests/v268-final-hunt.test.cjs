@@ -42,3 +42,25 @@ const observed={id:128,kind:'goblin',hp:30,x:2700,y:2100};
 for(let i=1;i<=20;i++)step([observed],team,world,nearNav,i*30,124,0,true);
 assert(!observed.huntWarp,'no recovery on top of a connected downed teammate');
 console.log('V268 last survivor 1/124 PASS: nearby blockage, stalled movement, fair grace, progress and observer guards');
+
+ // Continuous-wave regression: keep old actors, preserve HP, no duplicate IDs, never bypass pending spawns or crowd cap.
+const carryStart=src.indexOf('// BEGIN V268 CONTINUOUS WAVE'),carryEnd=src.indexOf('// END V268 CONTINUOUS WAVE',carryStart);
+assert(carryStart>=0&&carryEnd>carryStart);
+const carryFns=new Function('const arenaIngressCap=w=>Math.min(38,12+Math.floor(Math.max(0,w-1)*1.5));const arenaIngressFirst=w=>Math.min(9,4+Math.floor((w-1)/4)+(w%10===0?3:0));'+src.slice(carryStart,carryEnd)+';return {arenaCarryReady,arenaCarryMerge}')();
+const oldWave=[{id:1,hp:7,bornWave:14},{id:2,hp:9},{id:95,hp:300,kind:'troll'},{id:3,hp:0}];
+assert(carryFns.arenaCarryReady(oldWave,0,15));assert(!carryFns.arenaCarryReady(oldWave,1,15));
+const carryFresh=[{id:1,hp:40},{id:2,hp:60},{id:3,hp:80}];
+const combined=carryFns.arenaCarryMerge(oldWave,carryFresh,16,450);
+assert.equal(combined.length,6);assert.equal(new Set(combined.map(m=>m.id)).size,6);assert.equal(combined[0],oldWave[0]);assert.equal(combined[2].hp,300);
+assert.equal(combined[3].bornWave,16);assert(combined[3].attackAt>=480);
+assert(carryFns.arenaCarryReady(combined,0,16));assert(!carryFns.arenaCarryReady([...combined,{id:99,hp:1,bornWave:16}],0,16));
+assert(!carryFns.arenaCarryReady(Array.from({length:38},(_,id)=>({id,hp:1,bornWave:14})),0,16));
+console.log('V268 continuous wave PASS: retained HP and actors, repeated carry, unique IDs, reserve and population caps');
+
+const timeStart=src.indexOf('function arenaRunTime('),timeEnd=src.indexOf('function arenaTimerVisible(',timeStart);
+const runFormat=new Function(src.slice(timeStart,timeEnd)+';return arenaRunTime')();
+assert.equal(runFormat(0),'00:00:00');assert.equal(runFormat(17733),'04:55:33');assert.equal(runFormat(359999),'99:59:59');assert.equal(runFormat(360001),'100:00:01');assert.equal(runFormat(3600001),'1000:00:01');
+assert(src.includes("localStorage.getItem('ns268ShowTimer')!=='0'"));
+assert(src.includes('runElapsedTicks:N.runElapsedTicks||0'));assert(src.includes('d.runElapsedTicks??d.tick'));
+assert(src.includes('m.runElapsedTicks'));assert(src.includes('ns268Kills'));assert(src.includes('elapsedSeconds??s.seconds'));
+console.log('V268 timer PASS: 100+ hours, persisted authoritative timer wiring, default-on preference and results');
