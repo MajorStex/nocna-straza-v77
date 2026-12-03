@@ -1,5 +1,5 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 267 -->
+<!-- current-release: 268 -->
 <!-- reviewed: 2026-11-29 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
 
@@ -32,6 +32,13 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+
+### V268 — razvojni kandidat: Cave anti-camping + Final Hunt
+- Final Hunt: poslednjih 10% (3–8), bez rezerve; 15 s predah, ubrzana potera nakon 30/45 s, ograničen bezbedan povratak udaljenih običnih neprijatelja nakon 60 s; crvene tačke na mapi; bez promene heal-a.
+- 45 s sigurnog vremena, potom 2,5 s pucanja kamena i izlazak pauka; pojačanje na 90 i 150 s.
+- Ograničena dodatna populacija bez XP-a, loot-a ili nagrade; samo unutrašnje kamenje, isti server/SOLO tick.
+- Najviše tri ulaska po run-u, 20 s pauze između ulazaka, sačuvani neprijatelji, pećinska nagrada i vreme.
+- V267 ostaje LIVE do validacije kandidata.
 
 ### V267 — razvojni kandidat, nije LIVE
 - Bezbedna izolacija bilo kog Cloudflare Preview hostname-a (uključujući nove PR nazive): V267 Preview klijent koristi samo Preview relay i odvojene MP pokazivače; novi automatski test sprečava slučajni fallback na LIVE.

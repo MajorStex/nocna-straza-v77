@@ -4,11 +4,12 @@ const html=fs.readFileSync('public/index.html','utf8');
 const arena=fs.readFileSync('public/v140-net-mode.js','utf8');
 const auth=fs.readFileSync('public/auth-v82.js','utf8');
 const version=Number(html.match(/name="ns-release" content="(\d+)"/)?.[1]);
-assert.equal(version,267);
-assert(html.includes('<title>Night Watch v267'));
-assert(html.includes('v140-net-mode.js?v=267&amp;release=267'));
-assert(html.includes('v165-classic-voice.js?v=267&amp;ui=267'));
-assert(html.includes('v115-village.js?v=267&amp;ui=267'));
+const manifest=JSON.parse(fs.readFileSync('docs/release-control.json','utf8'));
+assert.equal(version,268);assert.equal(version,manifest.version);
+assert(html.includes('<title>Night Watch v'+version));
+assert(html.includes('v140-net-mode.js?v='+version+'&amp;release='+version));
+assert(html.includes('v165-classic-voice.js?v='+version+'&amp;ui='+version));
+assert(html.includes('v115-village.js?v='+version+'&amp;ui='+version));
 for(const id of ['ns265MpRuns','ns265MpSelect','ns265ResumeMpBtn','ns265JoinInviteBtn'])
  assert(html.includes('id="'+id+'"'),id);
 for(const text of ['ns265AttachMpMenu()','ns265RefreshSavedMpMenu()','ns265ResumeMp(match)',
@@ -52,6 +53,8 @@ vm.runInContext(previewSnippet+';this.isPreview=arenaPreviewRequested();',previe
 assert.equal(previewCtx.isPreview,false,'canonical LIVE domain uses production relay');
 previewCtx.location.hostname='feature-v267-persistent-mp-nocna-straza-v77.stefanstevic1996.workers.dev';
 assert.equal(vm.runInContext('arenaPreviewRequested()',previewCtx),true,'named V267 Preview uses isolated relay');
+previewCtx.location.hostname='feature-v268-cave-pressure-nocna-straza-v77.stefanstevic1996.workers.dev';
+assert.equal(vm.runInContext('arenaPreviewRequested()',previewCtx),true,'named V268 Preview uses isolated relay');
 previewCtx.location.hostname='pr-75-nocna-straza-v77.stefanstevic1996.workers.dev';
 assert.equal(vm.runInContext('arenaPreviewRequested()',previewCtx),true,'new PR Preview uses isolated relay even if URL changes');
 previewCtx.location.hostname='nocna-straza-v77-qa-branch.stefanstevic1996.workers.dev';

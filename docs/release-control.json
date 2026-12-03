@@ -1,11 +1,11 @@
 {
-  "version": 267,
-  "peerVersion": 267,
-  "publishedVersion": 266,
-  "publishedClient": "534c46bd68ec766559e461f2a465515d8ba9c14e",
-  "publishedRelay": "e254b42048c1d42d3609460418f4db98b7336704",
-  "backupClient": "44d3bd4dd69502519b47fd998ad7de1f5e5cb4fb",
-  "backupRelay": "d68cf139719a3686b626c9234d7ca83c60dfb711",
+  "version": 268,
+  "peerVersion": 268,
+  "publishedVersion": 267,
+  "publishedClient": "acb119e6165d6e90e7491ed0d57cd66481323cbb",
+  "publishedRelay": "bd14f9a89be7a5487ca07a00c41c229ca359fc94",
+  "backupClient": "534c46bd68ec766559e461f2a465515d8ba9c14e",
+  "backupRelay": "e254b42048c1d42d3609460418f4db98b7336704",
   "changes": [
     {
       "version": 266,
@@ -26,7 +26,28 @@
     {
       "version": 267,
       "description": "Fail closed Preview routing across Cloudflare branch and pull-request hostnames; preserve canonical LIVE relay and isolated multiplayer save pointers."
+    },
+    {
+      "version": 268,
+      "description": "Candidate: Cave pressure with synchronized cracked rocks, burst particles, spiders, cumulative time and three-entry limit; preserve saved cave state."
+    },
+    {
+      "version": 268,
+      "description": "Candidate addition: Dynamic Final Hunt, bounded straggler recovery with existing IDs and HP, minimap markers, persistent chase timer and unchanged heal."
+    },
+    {
+      "version": 268,
+      "description": "Fix wave 15 last-survivor stall: bounded close-range collision-safe recovery after failed pursuit, identity/HP preserved, three-second attack grace, SOLO/relay parity and 1/124 regression."
+    },
+    {
+      "version": 268,
+      "description": "Continuous Normal outdoor waves: up to three current-wave survivors carry forward with original HP and identity, bounded crowd and reserve limits; no forced kill-all gate."
+    },
+    {
+      "version": 268,
+      "description": "Persistent simulation-time HUD (default-on local toggle, unlimited HH:MM:SS), live personal kills and expanded end-of-run revive/down/death/rescue statistics; server-authoritative MP and legacy reward time preserved."
     }
   ],
-  "role": "client"
+  "role": "client",
+  "productionCandidateRelay": "91ec8ea57dfb4c2a3a494ac3e7fbfa1ed340d3f3"
 }

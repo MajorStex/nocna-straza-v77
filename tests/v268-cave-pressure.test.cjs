@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const src=fs.readFileSync('public/v140-net-mode.js','utf8');
+const code=src.slice(src.indexOf('// BEGIN V268 CAVE PRESSURE'),src.indexOf('// END V268 CAVE PRESSURE'));
+const api=new Function('arenaAcidClear','arenaBreakRefresh',code+';return {expCavePressureState,expCavePressureStep,expCavePressurePack,expCaveApplyRocks,expCaveInteriorRock}')((w,x,y,tx,ty,r)=>!w.obstacles.some(o=>tx>=o.x-r&&tx<=o.x+o.w+r&&ty>=o.y-r&&ty<=o.y+o.h+r),(b,w)=>{w.obstacles=b.baseObs.filter(o=>!b.caveRemoved?.has(o));w.classicProps=b.baseProps.filter(p=>!b.caveBroken?.has(p.seed))});
+const rock={type:'rock',r:29*.85,x:240,y:220,seed:101},outer={type:'rock',r:29*1.2,x:40,y:220,seed:102};
+const baseObs=[{kind:'caveWall',x:220,y:200,w:40,h:40},{kind:'caveWall',x:20,y:200,w:40,h:40}];const b={baseProps:[rock,outer],baseObs},w={w:1280,h:860,classicProps:b.baseProps,obstacles:baseObs};
+const z={id:2};const c=api.expCavePressureState(z);const p=new Map([['p1',{online:true,hp:100,x:400,y:220}]]),mobs=[{id:300,hp:100,x:500,y:500}];
+for(let i=1;i<1350;i++)api.expCavePressureStep(mobs,p,z,w,b,11,i);assert.equal(c.pending.length,0);assert.equal(mobs.length,1);
+api.expCavePressureStep(mobs,p,z,w,b,11,1350);assert.deepEqual(c.pending,[[101,1425]]);assert.equal(w.obstacles.length,2);
+for(let i=1351;i<=1425;i++)api.expCavePressureStep(mobs,p,z,w,b,11,i);assert.equal(mobs.length,2);assert.equal(mobs[1].kind,'caveSpider');assert(mobs[1].templePressure&&mobs[1].cavePressure);assert.deepEqual(c.broken,[101]);assert.equal(w.obstacles.length,1);assert.equal(w.classicProps[0],outer);
+assert(src.includes('applyCavePressurePacket(z,v[11])')&&src.includes('drawCavePressureFx(g,visible)')&&src.includes('z.caveSaved={')&&src.includes('z.cavePressure.visits>=3'));
+console.log('V268 SOLO cave timing, wall isolation, reward-free spider, packet/render/re-entry wiring PASS');

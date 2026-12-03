@@ -33,7 +33,9 @@ if(release>=267){
  assert.match(mpPointer,/const row=\{schema:265,account,match,seat,wave:/);
  assert.doesNotMatch(mpPointer,/sendSnapshot|ns132SendMotion|performAttack|coopXP|awardMP/);
 }
-const clientWithoutSoloCheckpoint=client.replace(soloCheckpoint,'').replace(preciseCheckpoint,'').replace(mpPointer,'');
+const timerPreferenceWrite="localStorage.setItem('ns268ShowTimer',arenaTimerVisible()?'0':'1')";
+assert(client.includes(timerPreferenceWrite),'V268 timer display preference is local only');
+const clientWithoutSoloCheckpoint=client.replace(soloCheckpoint,'').replace(preciseCheckpoint,'').replace(mpPointer,'').replace(timerPreferenceWrite,'');
 assert.doesNotMatch(clientWithoutSoloCheckpoint,/sendSnapshot|ns132SendMotion|performAttack|coopXP|awardMP|localStorage\.setItem/,
  'arena client cannot accidentally use legacy combat/netcode or award saved XP');
 assert.match(client,/N\.pending=N\.pending\.filter\(e=>e\.seq>ack\)/,'ACK-based input reconciliation');

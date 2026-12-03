@@ -3,7 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const html=fs.readFileSync('public/index.html','utf8');
 const arena=fs.readFileSync('public/v140-net-mode.js','utf8');
 const auth=fs.readFileSync('public/auth-v82.js','utf8');
-assert.match(html,/name="ns-release" content="26[3467]"/);
+assert.match(html,/name="ns-release" content="26[34678]"/);
 assert.match(html,/CONTINUE RUN · NOVA ZONA/);
 assert.match(html,/window\.NS140_ARENA\?\.resumeSolo\?\.\(\)===true/);
 assert.match(html,/window\.NS140_ARENA\?\.savedSolo\?\.\(\)/);
@@ -32,7 +32,7 @@ const env={N:game,B:()=>({getActiveAccount:()=>({id:account}),NET:{role:''}}),
  localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
  window,Event:class{constructor(type){this.type=type}},Date,Math,JSON,Number,Array,Object,String,RegExp,
  arenaRuleMode:m=>m,NS140_RELEASE:263,LAB:{enabled:false},arenaBreakPacket:()=>[0,[],[],0,0,0,0],
- arenaBreakRestore:()=>true,arenaExploreRestore:()=>{},startSolo:()=>true,
+ arenaBreakRestore:()=>true,expCaveApplyRocks:z=>{assert.equal(z.id,0);return false},arenaExploreRestore:()=>{},startSolo:()=>true,
  arenaSpellInit:()=>{},localArenaLook:()=>({heroClass:'warrior'}),clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),
  arenaAcidClear:()=>true,startSoloHorde:w=>{restoredWave=w},resetArenaMap:()=>{}};
 vm.createContext(env);vm.runInContext(script,env);
