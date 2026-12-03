@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const old='https://feature-v266-temple-maze-revival-nocna-straza-relay.stefanstevic1996.workers.dev';
 const named='https://feature-v267-persistent-mp-nocna-straza-relay.stefanstevic1996.workers.dev';
 const candidate='https://feature-v268-cave-pressure-nocna-straza-relay.stefanstevic1996.workers.dev';
-const candidateSha='aa381098ce8d8448031ee1ea5f783adeffbe5425';
+const candidateSha='6cf0107cf2c693c7cf7066d50ed148c35b11b77f';
 const candidateSuites=40;
 const version=Number(fs.readFileSync('public/index.html','utf8').match(/<meta name="ns-release" content="(\d+)"/)?.[1]);
 const config=fs.readFileSync('.github/workflows/v205-native-deployment-verify.yml','utf8');
