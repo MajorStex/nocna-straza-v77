@@ -34,6 +34,10 @@
     {
       "version": 268,
       "description": "Candidate addition: Dynamic Final Hunt, bounded straggler recovery with existing IDs and HP, minimap markers, persistent chase timer and unchanged heal."
+    },
+    {
+      "version": 268,
+      "description": "Fix wave 15 last-survivor stall: bounded close-range collision-safe recovery after failed pursuit, identity/HP preserved, three-second attack grace, SOLO/relay parity and 1/124 regression."
     }
   ],
   "role": "client"
