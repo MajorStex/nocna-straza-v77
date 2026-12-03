@@ -1,6 +1,6 @@
 # Registar izdanja Noćne straže
 
-Dopunjavati novim zapisima; ne brisati prethodne. Datum poslednje provere GitHub main grana: 2026-11-28.
+Dopunjavati novim zapisima; ne brisati prethodne. Datum poslednje provere GitHub main grana: 2026-12-03.
 
 ## V266 — stvarno objavljen 2026-11-28
 - Status: prethodno odobrena i tehnički verifikovana LIVE objava; ne tvrditi da su svi istorijski workflow-i zeleni. Konačno stabilno zatvaranje prema novom pravilu zahteva razjašnjenje preostalih provera.
@@ -32,3 +32,12 @@ Nema novog gameplay izdanja ili deploymenta samo zbog uvođenja ove procedure.
 - Client acb119e6165d6e90e7491ed0d57cd66481323cbb; relay bd14f9a89be7a5487ca07a00c41c229ca359fc94.
 - Production assets and compatible relay verified by Actions 46617302201 and 46617302139; 38 server suites.
 - V268 is an unpublished candidate; preserve V266 rollback references.
+
+## V268 — LIVE verified 2026-12-03
+- Klijent: f30962c7433f0b26f565dcb1c33f112a50ce1f50; relay: 91ec8ea57dfb4c2a3a494ac3e7fbfa1ed340d3f3.
+- LIVE klijent: https://nocna-straza-v77.stefanstevic1996.workers.dev/ ; relay: https://nocna-straza-relay.stefanstevic1996.workers.dev/health?clientRelease=268
+- Cloudflare client build f0a319e6-953f-4fcd-8429-85fc2f290886, version 038b4837-e89a-41e4-8e27-449aafb1b4ea; relay build fa7f24d9-47f7-416d-ad51-a9a5336f68e1, version a944ab7e-cdf0-40e5-a737-ec0b75810e9e. 100% traffic both.
+- 30/30 client PR workflows; 11/11 relay PR workflows; 40/40 production server suites. Candidate exact two/six legacy WebSockets, reconnect and host continuity, authenticated isolated MP and persistence tests. Actual production Chromium mobile 412x844 and desktop 1440x900 boot/SOLO/time/KILLS; actual production Classic 4-player stress.
+- Production proof: [exact deployed pair](https://github.com/MajorStex/nocna-straza-v77/actions/runs/47059386698), [production browser + exact assets](https://github.com/MajorStex/nocna-straza-v77/actions/runs/47059386593), [production four-player Classic](https://github.com/MajorStex/nocna-straza-v77/actions/runs/47059387039).
+- V267 rollback refs in both repositories: backup/pre-v268-v267-live; client acb119e6165d6e90e7491ed0d57cd66481323cbb, relay bd14f9a89be7a5487ca07a00c41c229ca359fc94. Cloudflare previous versions client 29082aa9-a4bc-4880-9fa1-7d317a9d249a, relay 4da7d616-fb1f-46ec-8e7c-5400ff6052c1.
+- Limits: no authenticated multi-phone live V268 New Zone session was executed. 21 historic main workflows also failed on V267; do not describe all CI as green. V168 old verifier release list updated after promotion; V108 rerun requested after browser shutdown on third viewport. Production secrets not exposed or replaced. No rollback performed.
