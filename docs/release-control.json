@@ -38,6 +38,14 @@
     {
       "version": 268,
       "description": "Fix wave 15 last-survivor stall: bounded close-range collision-safe recovery after failed pursuit, identity/HP preserved, three-second attack grace, SOLO/relay parity and 1/124 regression."
+    },
+    {
+      "version": 268,
+      "description": "Continuous Normal outdoor waves: up to three current-wave survivors carry forward with original HP and identity, bounded crowd and reserve limits; no forced kill-all gate."
+    },
+    {
+      "version": 268,
+      "description": "Persistent simulation-time HUD (default-on local toggle, unlimited HH:MM:SS), live personal kills and expanded end-of-run revive/down/death/rescue statistics; server-authoritative MP and legacy reward time preserved."
     }
   ],
   "role": "client"
