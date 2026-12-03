@@ -24,7 +24,8 @@ assert.match(source,/g\.arc\(0,0,53,from,to\)/);
 assert.doesNotMatch(source,/g\.arc\(p\.x,p\.y,54,-\.8,\.7\)/);
 assert.doesNotMatch(source,/coopXP|awardMP/);
 const pointer=source.match(/\/\/ BEGIN V265 AUTHENTICATED PERSISTENT MULTIPLAYER CLIENT[\s\S]*?\/\/ END V265 AUTHENTICATED PERSISTENT MULTIPLAYER CLIENT/)?.[0]||'';
-assert.equal((source.replace(pointer,'').match(/localStorage\.setItem\(/g)||[]).length,2,'only the two established solo checkpoint writers may save outside MP pointer helpers');
+const timerWrite="localStorage.setItem('ns268ShowTimer',arenaTimerVisible()?'0':'1')";assert(source.includes(timerWrite));
+assert.equal((source.replace(pointer,'').replace(timerWrite,'').match(/localStorage\.setItem\(/g)||[]).length,2,'only the two established solo checkpoint writers may save outside MP pointer helpers');
 if(pointer){
  assert.equal((pointer.match(/localStorage\.setItem\(/g)||[]).length,2,'only MP index and tombstone may write');
  assert.match(pointer,/localStorage\.setItem\(key,JSON\.stringify\(row\)\)/);
