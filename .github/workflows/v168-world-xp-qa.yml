@@ -29,7 +29,9 @@ jobs:
         run: node tests/v168-cloudflare-two-peers.test.mjs
       - name: Pinned release preview deployment two-device WebSocket synchronization
         run: |
-          if grep -q '<meta name="ns-release" content="267"' public/index.html; then
+          if grep -q '<meta name="ns-release" content="268"' public/index.html; then
+            export V168_RELAY_PREVIEW=https://feature-v268-cave-pressure-nocna-straza-relay.stefanstevic1996.workers.dev
+          elif grep -q '<meta name="ns-release" content="267"' public/index.html; then
             export V168_RELAY_PREVIEW=https://feature-v267-persistent-mp-nocna-straza-relay.stefanstevic1996.workers.dev
           elif grep -q '<meta name="ns-release" content="266"' public/index.html; then
             export V168_RELAY_PREVIEW=https://feature-v266-temple-maze-revival-nocna-straza-relay.stefanstevic1996.workers.dev
