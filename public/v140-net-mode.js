@@ -1006,22 +1006,49 @@ function arenaFinalHuntStep(mobs,players,world,nav,tick,total,reserve,enabled){
  const seats=[...players.values()].filter(p=>p.online!==false&&p.hp>0&&!p.knocked&&!p.finalDead&&!p.paused&&!p.background);
  const observers=[...players.values()].filter(p=>p.online!==false&&Number.isFinite(p.x)&&Number.isFinite(p.y));
  const ordinary=m=>!m.labFrozen&&!m.cageGuard&&!m.expSleeping&&!m.templePressure&&['goblin','crawler','skeleton','brute','worm','elephant','werewolf'].includes(m.kind);
- if(!enabled||reserve>0||!live.length||live.length>limit){for(const m of live){m.huntAge=0;m.huntStall=0;m.huntBoost=1;m.huntSample=null}return 0}
+ if(!enabled||reserve>0||!live.length||live.length>limit){for(const m of live){m.huntAge=0;m.huntStall=0;m.huntBoost=1;m.huntSample=null;m.huntCloseStall=0;m.huntCloseSample=null}return 0}
  if(!seats.length)return 0;
  let stage=0,moved=0;
  const nearest=(x,y,list)=>list.reduce((d,p)=>Math.min(d,Math.hypot(p.x-x,p.y-y)),Infinity);
  for(const m of live){
-  if(!ordinary(m))continue;
+  const regular=ordinary(m),last=live.length===1&&!m.labFrozen&&!m.cageGuard&&!m.expSleeping&&!m.templePressure;
+  if(!regular&&!last)continue;
   m.huntAge=Math.min(3600,(m.huntAge||0)+1);
   const age=m.huntAge,dist=nearest(m.x,m.y,seats),old=m.huntSample;
   const displacement=old?Math.hypot(m.x-old[0],m.y-old[1]):Infinity;
   m.huntStall=dist>220&&displacement<12?Math.min(120,(m.huntStall||0)+1):0;
   m.huntSample=[m.x,m.y];
   const level=age>=60?4:age>=45?3:age>=30?2:age>=15?1:0;stage=Math.max(stage,level);
-  m.huntBoost=level>=3?1.4:level>=2?1.2:1;
+  m.huntBoost=regular?(level>=3?1.4:level>=2?1.2:1):1;
   if(level>=1&&m.huntStall>=10){m.retargetAt=0;m.navSteered=false}
-  // Never move bosses, guards, sleeping or casting actors, or actors near a connected observer.
-  if(moved||level<4||age%5!==0||m.heavyCast||m.wormHold||m.wormWindup>tick||(!nav?.walkable)||(!nav?.clearPath))continue;
+  // Last survivor rescue: an enemy can be stranded INSIDE the distant-warp exclusion radius.
+  // Sample progress once per second. Preserve identity/HP, and never grant a free kill or spawn a replacement.
+  if(last&&nav?.walkable&&nav?.clearPath){
+   const p=seats.reduce((a,b)=>Math.hypot(a.x-m.x,a.y-m.y)<=Math.hypot(b.x-m.x,b.y-m.y)?a:b),r=Math.max(14,m.bodyRadius||14);
+   const oldClose=m.huntCloseSample,blocked=!nav.walkable(m.x,m.y,r)||!nav.clearPath(m.x,m.y,p.x,p.y,r);
+   const progress=oldClose&&oldClose[0]===p.id&&oldClose[1]-dist>=12;
+   const targetMoved=oldClose&&Math.hypot(p.x-oldClose[2],p.y-oldClose[3])>80;
+   m.huntCloseSample=[p.id,dist,p.x,p.y];
+   m.huntCloseStall=dist>145&&blocked&&!progress&&!targetMoved?Math.min(120,(m.huntCloseStall||0)+1):0;
+   if(m.huntCloseStall>=4){m.retargetAt=0;m.navSteered=false}
+   if(!moved&&age>=15&&m.huntCloseStall>=12&&nearest(m.x,m.y,observers)>145&&!m.heavyCast&&!m.wormHold&&!(m.wormWindup>tick)){
+    // A short, collision-safe recovery is allowed even inside the screen radius; attack grace protects every seat.
+    for(let j=0;j<32;j++){
+     const angle=m.id*2.399963+j*2.399963+Math.floor(age/3)*.31,rad=260+(j%4)*55;
+     const x=Math.round(p.x+Math.cos(angle)*rad),y=Math.round(p.y+Math.sin(angle)*rad);
+     if(nearest(x,y,observers)<240||Math.hypot(x-m.x,y-m.y)<90||!nav.walkable(x,y,r+3))continue;
+     if(!nav.clearPath(x,y,p.x,p.y,r)){
+      const d=Math.hypot(x-p.x,y-p.y),ax=p.x+(x-p.x)*75/d,ay=p.y+(y-p.y)*75/d;
+      if(!nav.walkable(ax,ay,r)||!nav.clearPath(x,y,ax,ay,r)||!nav.clearPath(ax,ay,p.x,p.y,3))continue;
+     }
+     m.x=m.prevX=m.sx=x;m.y=m.prevY=m.sy=y;m.vx=m.vy=0;m.targetId=p.id;m.retargetAt=0;m.navSteered=false;
+     m.attackAt=Math.max(m.attackAt||0,tick+90);m.heavyNext=Math.max(m.heavyNext||0,tick+90);
+     m.huntStall=0;m.huntSample=[x,y];m.huntCloseStall=0;m.huntCloseSample=null;m.huntWarp=(m.huntWarp||0)+1;moved++;stage=Math.max(stage,1);break;
+    }
+   }
+  }
+  // Ordinary long-range recovery remains invisible; boss recovery is only for a genuinely blocked last survivor.
+  if(!regular||moved||level<4||age%5!==0||m.heavyCast||m.wormHold||m.wormWindup>tick||(!nav?.walkable)||(!nav?.clearPath))continue;
   if(dist<1600&&m.huntStall<15)continue;
   if(nearest(m.x,m.y,observers)<1350)continue;
   const p=seats.reduce((a,b)=>Math.hypot(a.x-m.x,a.y-m.y)<=Math.hypot(b.x-m.x,b.y-m.y)?a:b);
