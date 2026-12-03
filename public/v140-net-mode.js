@@ -1029,7 +1029,7 @@ function arenaFinalHuntStep(mobs,players,world,nav,tick,total,reserve,enabled){
    const progress=oldClose&&oldClose[0]===p.id&&oldClose[1]-dist>=12;
    const targetMoved=oldClose&&Math.hypot(p.x-oldClose[2],p.y-oldClose[3])>80;
    m.huntCloseSample=[p.id,dist,p.x,p.y];
-   m.huntCloseStall=dist>145&&blocked&&!progress&&!targetMoved?Math.min(120,(m.huntCloseStall||0)+1):0;
+   m.huntCloseStall=dist>145&&(blocked||displacement<12)&&!progress&&!targetMoved?Math.min(120,(m.huntCloseStall||0)+1):0;
    if(m.huntCloseStall>=4){m.retargetAt=0;m.navSteered=false}
    if(!moved&&age>=15&&m.huntCloseStall>=12&&nearest(m.x,m.y,observers)>145&&!m.heavyCast&&!m.wormHold&&!(m.wormWindup>tick)){
     // A short, collision-safe recovery is allowed even inside the screen radius; attack grace protects every seat.
