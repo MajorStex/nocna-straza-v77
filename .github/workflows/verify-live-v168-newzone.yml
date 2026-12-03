@@ -1,5 +1,8 @@
 name: Verify V168 New Zone at permanent game link
 on:
+  pull_request:
+    branches: [main]
+    paths: ['scripts/verify-live-v168-newzone.mjs', '.github/workflows/verify-live-v168-newzone.yml']
   push:
     branches: [main]
     paths:

@@ -7,7 +7,7 @@ const files=['v140-net-mode.js','v157-arena-scenery.js','v152-arena-audio.js'];
 const hash=v=>crypto.createHash('sha256').update(v).digest('hex');
 const localHtml=fs.readFileSync('public/index.html','utf8');
 const expectedRelease=Number(localHtml.match(/<meta name="ns-release" content="(\d+)"/)?.[1]);
-if(![266,267].includes(expectedRelease))throw Error('Unsupported release');
+if(![266,267,268].includes(expectedRelease))throw Error('Unsupported release');
 const refs=Object.fromEntries(files.map(name=>{const prefix='./'+name+'?';const ref=[...localHtml.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(m=>m[1]).find(x=>x.startsWith(prefix));if(!ref)throw Error('Missing release asset '+name);return [name,ref]}));
 const expect=Object.fromEntries(files.map(name=>[name,hash(fs.readFileSync('public/'+name))]));
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -30,6 +30,13 @@ for(let attempt=1;attempt<=15;attempt++){
     throw Error(name+' hash mismatch: live '+actual[name].slice(0,12)+' GitHub '+expect[name].slice(0,12));
   if(health.arenaRelease!==expectedRelease||health.arenaBuild!==168||health.arenaWorld?.w!==4200||health.arenaXp!==true)
    throw Error('Relay is not running V168+ 4200 world/EXP: '+JSON.stringify(health));
+  if(expectedRelease===268){
+   const manifest=JSON.parse(fs.readFileSync('docs/release-control.json','utf8'));
+   const q=health.arenaQa||{};
+   if(health.actualServerRelease!==268||health.serverRelease!==268||health.cavePressure!==true||health.persistentMp!==true||q.ok!==true||q.releaseVersion!==268||q.commit!==manifest.productionCandidateRelay||q.suites!==40||new Set(q.passed||[]).size!==40||!['tests/v268-cave-pressure.test.mjs','tests/v268-final-hunt.test.mjs'].every(t=>q.passed.includes(t)))throw Error('V268 exact production relay proof missing');
+   const denied=await fetch(relay+'arena/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientRelease:268,authToken:'invalid-release-smoke-token',code:'QATEST',seats:['p1']}),signal:AbortSignal.timeout(10000)});
+   const error=await denied.json();if(denied.status!==403||error.error!=='verified_account_required')throw Error('Production V268 invalid identity not rejected before room allocation');
+  }
   console.log('V168 LIVE VERIFIED: SAME PERMANENT WORKER, NEW ZONE+SCENERY+AUDIO SHA256 MATCH, RELAY BUILD 168',
     JSON.stringify(Object.fromEntries(source.map(([n,h])=>[n,h.slice(0,12)]))));
   if(process.env.GITHUB_STEP_SUMMARY){
