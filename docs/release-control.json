@@ -1,11 +1,11 @@
 {
   "version": 268,
   "peerVersion": 268,
-  "publishedVersion": 267,
-  "publishedClient": "acb119e6165d6e90e7491ed0d57cd66481323cbb",
-  "publishedRelay": "bd14f9a89be7a5487ca07a00c41c229ca359fc94",
-  "backupClient": "534c46bd68ec766559e461f2a465515d8ba9c14e",
-  "backupRelay": "e254b42048c1d42d3609460418f4db98b7336704",
+  "publishedVersion": 268,
+  "publishedClient": "f30962c7433f0b26f565dcb1c33f112a50ce1f50",
+  "publishedRelay": "91ec8ea57dfb4c2a3a494ac3e7fbfa1ed340d3f3",
+  "backupClient": "acb119e6165d6e90e7491ed0d57cd66481323cbb",
+  "backupRelay": "bd14f9a89be7a5487ca07a00c41c229ca359fc94",
   "changes": [
     {
       "version": 266,
@@ -46,6 +46,10 @@
     {
       "version": 268,
       "description": "Persistent simulation-time HUD (default-on local toggle, unlimited HH:MM:SS), live personal kills and expanded end-of-run revive/down/death/rescue statistics; server-authoritative MP and legacy reward time preserved."
+    },
+    {
+      "version": 268,
+      "description": "Production release verified 2026-12-03: exact public assets and relay health, mobile/desktop browser gameplay, classic 4-player live combat; previous V267 retained for rollback."
     }
   ],
   "role": "client",
