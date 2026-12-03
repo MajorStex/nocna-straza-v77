@@ -29,7 +29,7 @@ jobs:
           node tests/v266-expedition-restore.test.cjs
 
   preview-browser:
-    if: github.head_ref == 'feature/v266-temple-maze-revival' || github.ref == 'refs/heads/feature/v266-temple-maze-revival'
+    if: contains(fromJSON('["feature/v266-temple-maze-revival","feature/v268-cave-pressure"]'), github.head_ref || github.ref_name)
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
