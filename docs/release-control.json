@@ -48,5 +48,6 @@
       "description": "Persistent simulation-time HUD (default-on local toggle, unlimited HH:MM:SS), live personal kills and expanded end-of-run revive/down/death/rescue statistics; server-authoritative MP and legacy reward time preserved."
     }
   ],
-  "role": "client"
+  "role": "client",
+  "productionCandidateRelay": "91ec8ea57dfb4c2a3a494ac3e7fbfa1ed340d3f3"
 }
