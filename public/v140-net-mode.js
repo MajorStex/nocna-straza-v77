@@ -2635,10 +2635,26 @@ function arenaIngressReinforce(mobs,reserve,wave,batch,tick,make){
  if(n<=0)return 0;
  const slots=new Set(mobs.map(m=>m.id)),free=[];for(let i=0;i<160;i++)if(i!==95&&!slots.has(i))free.push(i);
  const fresh=make(Math.min(n,free.length),batch+1),added=Math.min(fresh.length,free.length);
- for(let i=0;i<added;i++){const m=fresh[i];m.id=free[i];m.attackAt=tick+30+(i%3)*7;m.prevX=m.x;m.prevY=m.y;m.vx=m.vy=0;m.deadUntil=0;mobs.push(m)}
+ for(let i=0;i<added;i++){const m=fresh[i];m.id=free[i];m.bornWave=wave;m.attackAt=tick+30+(i%3)*7;m.prevX=m.x;m.prevY=m.y;m.vx=m.vy=0;m.deadUntil=0;mobs.push(m)}
  return added;
 }
 // END V211 STAGGERED INGRESS
+// BEGIN V268 CONTINUOUS WAVE
+function arenaCarryReady(mobs,reserve,wave){
+ if(reserve>0)return false;
+ let current=0,total=0;for(const m of mobs)if(m.hp>0){total++;if(!m.bornWave||m.bornWave===wave)current++}
+ return current<=3&&total<=Math.max(3,arenaIngressCap(wave+1)-arenaIngressFirst(wave+1));
+}
+function arenaCarryMerge(old,fresh,wave,tick){
+ const carry=old.filter(m=>m.hp>0);for(const m of carry){m.bornWave=m.bornWave||Math.max(1,wave-1);m.huntBoost=1;m.huntAge=0;m.huntStall=0;m.huntSample=null;m.huntCloseStall=0;m.huntCloseSample=null}
+ const used=new Set(carry.map(m=>m.id));for(const m of fresh){
+  if(used.has(m.id)){let id=0;while(id<160&&(id===95||used.has(id)))id++;if(id>=160)throw Error('carry slots exhausted');m.id=id}
+  used.add(m.id);m.bornWave=wave;m.attackAt=Math.max(m.attackAt||0,tick+30);
+ }
+ return carry.concat(fresh);
+}
+// END V268 CONTINUOUS WAVE
+
 function buildSoloWave(wave,requested=LAB.customCount===null?labDefaultCount(wave):LAB.customCount,batch=0,ingress=false){
  const points=soloHordePoints(),count=Math.min(160,requested,points.length);
  const alive=[...N.players.values()].filter(p=>p.hp>0&&!p.knocked);
@@ -2778,9 +2794,10 @@ function stepSoloAllies(){
   }
  }
 }
-function startSoloHorde(wave){
+function startSoloHorde(wave,keep=false){
+ const carry=keep?N.soloMobs.filter(m=>m.hp>0):[];
  N.finalHuntStage=0;
- N.acidShots=[];N.soloBatch=0;const progressive=!LAB.enabled&&LAB.customCount===null&&N.rule?.mode==='normal';N.soloTotal=progressive?arenaIngressTotal(wave):arenaRuleCount(N.rule,labDefaultCount(wave));N.soloMobs=buildSoloWave(wave,progressive?arenaIngressFirst(wave):LAB.customCount===null?arenaRuleCount(LAB.enabled?null:N.rule,labDefaultCount(wave)):LAB.customCount,0,progressive);if(!LAB.enabled&&N.rule?.mode!=='defense'&&!N.expedition?.id)arenaCageGuardsPlace(N.soloMobs,N.rescue,N.world,wave);if(LAB.enabled||LAB.customCount!==null)N.soloTotal=N.soloMobs.length;N.soloReserve=Math.max(0,N.soloTotal-N.soloMobs.length);
+ N.acidShots=[];N.soloBatch=0;const progressive=!LAB.enabled&&LAB.customCount===null&&N.rule?.mode==='normal';N.soloTotal=progressive?arenaIngressTotal(wave):arenaRuleCount(N.rule,labDefaultCount(wave));N.soloMobs=buildSoloWave(wave,progressive?arenaIngressFirst(wave):LAB.customCount===null?arenaRuleCount(LAB.enabled?null:N.rule,labDefaultCount(wave)):LAB.customCount,0,progressive);if(!LAB.enabled&&N.rule?.mode!=='defense'&&!N.expedition?.id)arenaCageGuardsPlace(N.soloMobs,N.rescue,N.world,wave);if(LAB.enabled||LAB.customCount!==null)N.soloTotal=N.soloMobs.length;N.soloReserve=Math.max(0,N.soloTotal-N.soloMobs.length);if(keep&&progressive){N.soloMobs=arenaCarryMerge(carry,N.soloMobs,wave,N.soloTick);N.soloTotal+=carry.length}
 }
 function nextSoloHorde(){
  if(!(N.soloReserve>0))return false;const next=buildSoloWave(N.soloWave,N.soloReserve,(N.soloBatch||0)+1);if(!next.length)return false;N.soloBatch=(N.soloBatch||0)+1;N.soloReserve-=next.length;N.acidShots=[];N.soloMobs=next;N.soloCrowd.clear();announceArena('STIŽE POJAČANJE · '+next.length);return true;
@@ -3137,7 +3154,7 @@ function stepSolo(dt){
   if(N.soloState==='between'){
    stepSoloXpCrystals();if(N.soloChoice)continue;
    if(Date.now()>=N.soloBetweenUntil){
-    N.soloWave++;startSoloHorde(N.soloWave);
+    N.soloWave++;startSoloHorde(N.soloWave,N.rule?.mode==='normal'&&!LAB.enabled);
     N.soloState='play';N.soloCrowd.clear();ns263PersistSolo();N.ns264LastSavedAt=Date.now();A()?.play('wave');
    }
    continue;
@@ -3217,7 +3234,7 @@ function stepSolo(dt){
     N.choiceUiId='';A()?.play('chest');
    }
   }
-  if(N.expedition?.id){if(expReward(N.expedition,N.soloMobs,N.players))announceArena('ZONA OČIŠĆENA · +3 ČVORIŠTA')}else if(!LAB.enabled&&N.soloState==='play'){if(N.rule?.mode==='normal'&&!LAB.freezeAI){const n=arenaIngressReinforce(N.soloMobs,N.soloReserve,N.soloWave,N.soloBatch,N.soloTick,(count,batch)=>buildSoloWave(N.soloWave,count,batch,true));if(n){N.soloReserve-=n;N.soloBatch++}}if(N.soloMobs.every(m=>m.hp<=0)){if(N.soloReserve>0){if(N.rule?.mode!=='normal')nextSoloHorde()}else soloWaveDone();}}
+  if(N.expedition?.id){if(expReward(N.expedition,N.soloMobs,N.players))announceArena('ZONA OČIŠĆENA · +3 ČVORIŠTA')}else if(!LAB.enabled&&N.soloState==='play'){if(N.rule?.mode==='normal'&&!LAB.freezeAI){const n=arenaIngressReinforce(N.soloMobs,N.soloReserve,N.soloWave,N.soloBatch,N.soloTick,(count,batch)=>buildSoloWave(N.soloWave,count,batch,true));if(n){N.soloReserve-=n;N.soloBatch++}}if(N.soloMobs.every(m=>m.hp<=0)||(!LAB.freezeAI&&N.rule?.mode==='normal'&&arenaCarryReady(N.soloMobs,N.soloReserve,N.soloWave))){if(N.soloReserve>0){if(N.rule?.mode!=='normal')nextSoloHorde()}else soloWaveDone();}}
   if(N.me.hp<=0||N.rule?.victory){finishSoloRun(N.me.hp<=0?'dead':'victory');return}
  }
 }
