@@ -165,6 +165,21 @@ function musicTick(){
 }
 // BEGIN V269 TEAM AUDIO
 function teamAudioGain(distance){return .12+.88*Math.exp(-Math.max(0,Number.isFinite(distance)?distance:0)/490)}
+// Bounded fallback for WebViews without speech synthesis: bundled non-personal battle barks.
+let teamBark=null;
+function stopTeamBark(){const old=teamBark;teamBark=null;if(old){try{old.source.stop()}catch{}try{old.source.disconnect();old.gain.disconnect();old.pan?.disconnect()}catch{}}}
+function playTeamBark(cue,distance,dx){
+ if(!soundOn||!ctx||ctx.state!=='running'||document.hidden||teamBark)return false;
+ const kind=cue==='dead'?'death':cue==='hurt'||cue==='lowHp'?'hurt':'attack',buffer=guardBuffers.get(kind);
+ const pref=window.__NS110_BRIDGE?.arenaGuardVoicePrefs?.(),volume=clamp(pref?.volume??.7,0,1);
+ if(!buffer||!volume||pref?.enabled===false)return false;
+ try{
+  const source=ctx.createBufferSource(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.();
+  source.buffer=buffer;gain.gain.value=volume*teamAudioGain(distance)*({attack:3,death:1.35,hurt:1}[kind]||1);
+  source.connect(gain);if(pan){pan.pan.value=clamp((Number(dx)||0)/680,-.65,.65);gain.connect(pan);pan.connect(master)}else gain.connect(master);
+  const voice={source,gain,pan};teamBark=voice;source.onended=()=>{if(teamBark===voice)teamBark=null;try{source.disconnect();gain.disconnect();pan?.disconnect()}catch{}};source.start();return true;
+ }catch{stopTeamBark();return false}
+}
 // END V269 TEAM AUDIO
 function play(kind,options={}){
  if(!soundOn||!ctx||ctx.state!=='running'||document.hidden)return false;
@@ -213,16 +228,16 @@ function play(kind,options={}){
 }
 
 function stop(){
- stopGuardVoice(true);
+ stopGuardVoice(true);stopTeamBark();
  if(timer){clearInterval(timer);timer=null}
  last.clear();
  if(ctx&&ctx.state==='running')ctx.suspend().catch(()=>{});
 }
 function set(kind,on){
- if(kind==='music')musicOn=!!on;else if(kind==='sound'){soundOn=!!on;if(!soundOn)stopGuardVoice()}
+ if(kind==='music')musicOn=!!on;else if(kind==='sound'){soundOn=!!on;if(!soundOn){stopGuardVoice();stopTeamBark()}}
  try{localStorage.setItem('ns152_'+kind,String(!!on))}catch{}
  if(ctx&&ctx.state==='running'&&kind==='music'){nextAt=ctx.currentTime+.05;}
 }
-window.NS152_AUDIO={unlock,play,stop,set,weaponFamily,teamAudioGain,playGuardVoice,stopGuardVoice,get cachedWeaponBuffers(){return weaponSamples.size},get music(){return musicOn},get sound(){return soundOn},
+window.NS152_AUDIO={unlock,play,stop,set,weaponFamily,teamAudioGain,playTeamBark,playGuardVoice,stopGuardVoice,get cachedWeaponBuffers(){return weaponSamples.size},get music(){return musicOn},get sound(){return soundOn},
  get running(){return !!ctx&&ctx.state==='running'}};
 })();
