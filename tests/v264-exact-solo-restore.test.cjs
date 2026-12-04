@@ -2,8 +2,8 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const arena=fs.readFileSync('public/v140-net-mode.js','utf8');
 const html=fs.readFileSync('public/index.html','utf8');
-assert.match(html,/name="ns-release" content="26[4678]"/);
-assert.match(html,/v140-net-mode\.js\?v=(264|266|267|268)&amp;release=\1/);
+assert.match(html,/name="ns-release" content="(?:26[4678]|270)"/);
+assert.match(html,/v140-net-mode\.js\?v=(264|266|267|268|270)&amp;release=\1/);
 assert.match(html,/CONTINUE RUN · NOVA ZONA/);
 assert.match(html,/XP '\+Math\.floor\(saved\.hero\?\.xp\|\|0\)/);
 assert.match(arena,/if\(N\.solo&&N\.phase==='running'\)ns264PersistSolo\(true\)/);

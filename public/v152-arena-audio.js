@@ -163,6 +163,24 @@ function musicTick(){
   index++;nextAt+=step;
  }
 }
+// BEGIN V270 TEAM AUDIO
+function teamAudioGain(distance){return .12+.88*Math.exp(-Math.max(0,Number.isFinite(distance)?distance:0)/490)}
+// Bounded fallback for WebViews without speech synthesis: bundled non-personal battle barks.
+let teamBark=null;
+function stopTeamBark(){const old=teamBark;teamBark=null;if(old){try{old.source.stop()}catch{}try{old.source.disconnect();old.gain.disconnect();old.pan?.disconnect()}catch{}}}
+function playTeamBark(cue,distance,dx){
+ if(!soundOn||!ctx||ctx.state!=='running'||document.hidden||teamBark)return false;
+ const kind=cue==='dead'?'death':cue==='hurt'||cue==='lowHp'?'hurt':'attack',buffer=guardBuffers.get(kind);
+ const pref=window.__NS110_BRIDGE?.arenaGuardVoicePrefs?.(),volume=clamp(pref?.volume??.7,0,1);
+ if(!buffer||!volume||pref?.enabled===false)return false;
+ try{
+  const source=ctx.createBufferSource(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.();
+  source.buffer=buffer;gain.gain.value=volume*teamAudioGain(distance)*({attack:3,death:1.35,hurt:1}[kind]||1);
+  source.connect(gain);if(pan){pan.pan.value=clamp((Number(dx)||0)/680,-.65,.65);gain.connect(pan);pan.connect(master)}else gain.connect(master);
+  const voice={source,gain,pan};teamBark=voice;source.onended=()=>{if(teamBark===voice)teamBark=null;try{source.disconnect();gain.disconnect();pan?.disconnect()}catch{}};source.start();return true;
+ }catch{stopTeamBark();return false}
+}
+// END V270 TEAM AUDIO
 function play(kind,options={}){
  if(!soundOn||!ctx||ctx.state!=='running'||document.hidden)return false;
  // Most sounds are entirely local. No network streams, MP audio packets or
@@ -170,13 +188,13 @@ function play(kind,options={}){
  const d=Number.isFinite(options.x)&&Number.isFinite(options.y)&&
   Number.isFinite(options.listenerX)&&Number.isFinite(options.listenerY)?
   Math.hypot(options.x-options.listenerX,options.y-options.listenerY):0;
- const spatial=clamp(1-d/430,0,1);
+ const spatial=options.heroRemote===true?teamAudioGain(d):clamp(1-d/430,0,1);
  if(spatial<=.015)return false;
  const gain=spatial*clamp(options.gain??1,0,1);
  if(gain<.018)return false;
  const now=performance.now(),cool={step:250,swing:170,hurt:240,enemy:380,
   goblinStep:620,hit:135,chest:600,wave:900,choose:200,xp:165,level:700};
- const key=['enemy','hit','goblinStep'].includes(kind)?kind:kind+(options.sourceId??'');
+ const key=options.heroRemote===true?'hero:'+kind+':'+(options.sourceId??''):['enemy','hit','goblinStep'].includes(kind)?kind:kind+(options.sourceId??'');
  if(now-(last.get(key)||-100000)<(cool[kind]||180))return false;
  // Don't create any new voices once the small FX pool is occupied.
  if(activeFx>=12)return false;
@@ -184,7 +202,7 @@ function play(kind,options={}){
  const at=ctx.currentTime+.003,weapon=String(options.weapon||'sword');
  const classic=window.__NS110_BRIDGE?.arenaClassicSfx;
  const classicName=kind==='swing'?(['axe','halberd','warhammer','mace','flail'].includes(weapon)?'axe':['spear','dagger'].includes(weapon)?'spear':'attack'):({hit:'hit',hurt:'enemyHit',enemy:'goblinAttack',kill:'kill',boss:'boss',xp:'xp',level:'level',chest:'chest',step:'step',goblinStep:'step'})[kind];
- if(classic&&classicName){classic(classicName,gain);return true}
+ if(classic&&classicName&&options.heroRemote!==true){classic(classicName,gain);return true}
  if(kind==='step'){hiss(at,.04,.080*gain,570);tone(78,at,.06,.04*gain,'sine',fxBus,.73)}
  else if(kind==='goblinStep'){hiss(at,.052,.034*gain,430);tone(63,at,.1,.034*gain,'sine',fxBus,.68)}
  else if(kind==='swing'){
@@ -196,6 +214,8 @@ function play(kind,options={}){
  else if(kind==='hurt'){
   hiss(at,.18,.18*gain,1200);tone(145,at,.22,.18*gain,'triangle',fxBus,.52);
  }
+ else if(kind==='kill'||kind==='revive'){tone(kind==='revive'?392:280,at,.14,.13*gain,'triangle',fxBus);tone(kind==='revive'?587:420,at+.09,.19,.1*gain,'triangle',fxBus)}
+ else if(kind==='death'){tone(145,at,.30,.17*gain,'triangle',fxBus,.48);hiss(at,.18,.09*gain,460)}
  else if(kind==='enemy')tone(95,at,.11,.075*gain,'sawtooth',fxBus,.65);
  else if(kind==='chest'){tone(392,at,.17,.16*gain,'triangle',fxBus);tone(587.3,at+.10,.27,.13*gain,'sine',fxBus)}
  else if(kind==='wave'){tone(220,at,.21,.13*gain,'triangle',fxBus);tone(293.66,at+.12,.3,.10*gain,'sine',fxBus)}
@@ -208,16 +228,16 @@ function play(kind,options={}){
 }
 
 function stop(){
- stopGuardVoice(true);
+ stopGuardVoice(true);stopTeamBark();
  if(timer){clearInterval(timer);timer=null}
  last.clear();
  if(ctx&&ctx.state==='running')ctx.suspend().catch(()=>{});
 }
 function set(kind,on){
- if(kind==='music')musicOn=!!on;else if(kind==='sound'){soundOn=!!on;if(!soundOn)stopGuardVoice()}
+ if(kind==='music')musicOn=!!on;else if(kind==='sound'){soundOn=!!on;if(!soundOn){stopGuardVoice();stopTeamBark()}}
  try{localStorage.setItem('ns152_'+kind,String(!!on))}catch{}
  if(ctx&&ctx.state==='running'&&kind==='music'){nextAt=ctx.currentTime+.05;}
 }
-window.NS152_AUDIO={unlock,play,stop,set,weaponFamily,playGuardVoice,stopGuardVoice,get cachedWeaponBuffers(){return weaponSamples.size},get music(){return musicOn},get sound(){return soundOn},
+window.NS152_AUDIO={unlock,play,stop,set,weaponFamily,teamAudioGain,playTeamBark,playGuardVoice,stopGuardVoice,get cachedWeaponBuffers(){return weaponSamples.size},get music(){return musicOn},get sound(){return soundOn},
  get running(){return !!ctx&&ctx.state==='running'}};
 })();
