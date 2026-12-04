@@ -1148,11 +1148,12 @@ function arenaCampSample(players,z,tick,enabled){
  const active=[...players.values()].filter(p=>p.online!==false&&p.hp>0&&!p.knocked&&!p.finalDead&&!p.paused&&!p.background&&!p.pendingWaveJoin);
  if(tick%30===0){
   for(const p of active){
-   if(p.campZone!==z.rev||!Number.isSafeInteger(p.campSampleAt)||tick-p.campSampleAt!==30){p.campZone=z.rev;p.campSampleAt=tick;p.campIdle=0;continue}
+   if(p.campZone!==z.rev||!Number.isSafeInteger(p.campSampleAt)){p.campZone=z.rev;p.campSampleAt=tick;p.campIdle=0;continue}
+   if(tick-p.campSampleAt!==30){p.campSampleAt=tick;continue}
    p.campSampleAt=tick;p.campIdle=tick-(p.campDamageAt??-1000)<30?0:Math.min(3600,(p.campIdle||0)+30);
   }
  }
- return active.reduce((a,p)=>!a||(p.campIdle||0)>(a.campIdle||0)?p:a,null);
+ return active.reduce((a,p)=>!a||(p.campIdle||0)>(a.campIdle||0)||((p.campIdle||0)===(a.campIdle||0)&&(p.campLastTarget||0)<(a.campLastTarget||0))?p:a,null);
 }
 function arenaCampSpawn(mobs,players,z,world,wave,tick,target){
  if(tick%30!==0||!target||target.campIdle<240||tick<(z.campNext||0))return 0;
@@ -1175,7 +1176,7 @@ function arenaCampSpawn(mobs,players,z,world,wave,tick,target){
   const m={kind,id,x,y,sx:x,sy:y,prevX:x,prevY:y,vx:0,vy:0,targetId:target.id,hp,maxHp:hp,bodyRadius:zone===2?20:15,moveSpeed:105+stage*12,attackAt:tick+60,heavyNext:tick+90,webAt:tick+90,attackTick:-100,hitTick:-100,retargetAt:0,deadUntil:0,templePressure:true,cavePressure:zone===2,bornWave:-1};
   mobs.push(m);live.push(m);added++;
  }
- if(!added)z.campNext=tick+60;
+ if(!added)z.campNext=tick+60;else target.campLastTarget=tick;
  return added;
 }
 // END V269 COMBAT PRESSURE
