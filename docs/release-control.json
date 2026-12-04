@@ -1,6 +1,6 @@
 {
-  "version": 268,
-  "peerVersion": 268,
+  "version": 270,
+  "peerVersion": 270,
   "publishedVersion": 268,
   "publishedClient": "f30962c7433f0b26f565dcb1c33f112a50ce1f50",
   "publishedRelay": "91ec8ea57dfb4c2a3a494ac3e7fbfa1ed340d3f3",
@@ -50,6 +50,10 @@
     {
       "version": 268,
       "description": "Production release verified 2026-12-03: exact public assets and relay health, mobile/desktop browser gameplay, classic 4-player live combat; previous V267 retained for rollback."
+    },
+    {
+      "version": 270,
+      "description": "Audio-only hotfix ported from unpublished V269; New Zone remote hero foley and built-in voice, distance floor 12%, WebView fallback. Preserve V268 combat and save mechanics."
     }
   ],
   "role": "client",

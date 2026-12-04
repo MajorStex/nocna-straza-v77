@@ -1,0 +1,16 @@
+name: V270 isolated multiplayer audio regression
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [hotfix/v270-mp-audio]
+permissions:
+  contents: read
+jobs:
+  team-audio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - run: node --check public/v140-net-mode.js && node --check public/v152-arena-audio.js && node tests/v270-team-audio.test.cjs && node tests/v268-cave-pressure.test.cjs && node tests/v268-final-hunt.test.cjs && node tests/current-deployment.test.cjs && node tests/v199-development-log.test.cjs
