@@ -47,7 +47,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   assert.equal(boot.release,String(expectedRelease));assert.match(boot.title,new RegExp('v'+expectedRelease));assert.match(boot.menu,new RegExp('V'+expectedRelease));
   assert(boot.started);assert.deepEqual(boot.world,[4200,4200]);assert(boot.canvas.every(x=>x>0));
   await page.waitForFunction(()=>window.NS140_ARENA.diagnostics.soloMobCount>3,null,{timeout:10000});
-  if(expectedRelease===268){
+  if([268,270].includes(expectedRelease)){
    const clock=page.locator('#ns268Timer');assert(await clock.isVisible());assert.match(await clock.innerText(),/\d{2,}:\d{2}:\d{2}/);
    assert(await page.locator('#ns268Kills').isVisible());
   }
