@@ -3508,7 +3508,7 @@ function attachVoiceToArena(){
  else window.addEventListener('ns159VoiceReady',start,{once:true});
 }
 // V196: explicitly opt in to isolated Cloudflare preview; guests inherit the same relay.
-const EXP_PREVIEW_RELAY='https://feature-v268-cave-pressure-nocna-straza-relay.stefanstevic1996.workers.dev';
+const EXP_PREVIEW_RELAY='https://feature-v269-combat-pressure-nocna-straza-relay.stefanstevic1996.workers.dev';
 function arenaPreviewRequested(){
  try{
   const host=String(location.hostname||'').toLowerCase();
