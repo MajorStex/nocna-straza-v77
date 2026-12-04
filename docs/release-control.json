@@ -54,6 +54,10 @@
     {
       "version": 269,
       "description": "Candidate: per-seat combat inactivity pressure in outdoor New Zone, Temple and Cave; accelerated telegraphed stone nests, bounded collision-safe fallback, no healing exploit, server authority and legacy compatibility."
+    },
+    {
+      "version": 269,
+      "description": "Candidate addition: New Zone multiplayer teammate audio from authoritative snapshots, per-seat foley, built-in voice reactions, 12% distance floor, bounded Android WebView fallback and no private audio transfer."
     }
   ],
   "role": "client",
