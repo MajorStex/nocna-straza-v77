@@ -2512,7 +2512,7 @@ function arenaTeammateVoice(type,look,distance,dx){
  const gain=Number(cfgSettings.sfxVolume);if(!Number.isFinite(gain)||gain<=0)return false;
  try{
   if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return window.NS152_AUDIO?.playTeamBark?.(type,distance,dx)===true;
-  if(window.speechSynthesis.speaking||window.speechSynthesis.pending)return false;
+  if(window.speechSynthesis.speaking||window.speechSynthesis.pending)return ['attack','hurt','lowHp','dead'].includes(type)&&window.NS152_AUDIO?.playTeamBark?.(type,distance,dx)===true;
   const u=new SpeechSynthesisUtterance(quote);u.lang='en-US';u.rate=clamp(Number(look?.voiceRate)||.95,.82,1.14);u.pitch=clamp(Number(look?.voicePitch)||.93,.78,1.1);
   u.volume=clamp(gain*(window.NS152_AUDIO?.teamAudioGain?.(distance)??(.12+.88*Math.exp(-Math.max(0,distance)/490))),0,1);
   const voices=window.speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith('en'));u.voice=voices.find(v=>v.lang==='en-US')||voices[0]||null;
