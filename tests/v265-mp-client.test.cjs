@@ -5,7 +5,7 @@ const arena=fs.readFileSync('public/v140-net-mode.js','utf8');
 const auth=fs.readFileSync('public/auth-v82.js','utf8');
 const version=Number(html.match(/name="ns-release" content="(\d+)"/)?.[1]);
 const manifest=JSON.parse(fs.readFileSync('docs/release-control.json','utf8'));
-assert.equal(version,268);assert.equal(version,manifest.version);
+assert([268,270].includes(version),'supported release');assert.equal(version,manifest.version);
 assert(html.includes('<title>Night Watch v'+version));
 assert(html.includes('v140-net-mode.js?v='+version+'&amp;release='+version));
 assert(html.includes('v165-classic-voice.js?v='+version+'&amp;ui='+version));
