@@ -1179,6 +1179,36 @@ function arenaCampSpawn(mobs,players,z,world,wave,tick,target){
  if(!added)z.campNext=tick+60;else target.campLastTarget=tick;
  return added;
 }
+
+// V269 pursuit and timed overlap. Distance is a server-safe viewport proxy, not a client claim.
+function arenaPressureSeats(players){
+ return [...players.values()].filter(p=>p.online!==false&&p.hp>0&&!p.knocked&&!p.finalDead&&!p.paused&&!p.background&&!p.pendingWaveJoin);
+}
+function arenaPressureIdle(players){
+ const seats=arenaPressureSeats(players);
+ return seats.length?Math.min(...seats.map(p=>p.campIdle||0)):0;
+}
+function arenaPressurePursuit(mobs,players,tick,enabled){
+ if(!enabled||tick%30!==0)return;
+ const seats=arenaPressureSeats(players);if(!seats.length)return;
+ for(const m of mobs){
+  if(m.hp<=0||m.labFrozen||m.expSleeping||(m.cageGuard&&!m.guardActive))continue;
+  let d2=Infinity;for(const p of seats)d2=Math.min(d2,(p.x-m.x)**2+(p.y-m.y)**2);
+  if(d2<650**2)continue;
+  const size=m.bodyRadius||14,base=Math.max(1,m.moveSpeed||98);
+  const target=size<=20?220:size<=30?185:150;
+  const boost=Math.max(1.25,Math.min(3.5,target/base));
+  m.huntBoost=Math.max(m.huntBoost||1,boost);
+ }
+}
+function arenaPressureNext(mobs,players,z,reserve,wave,tick,enabled){
+ if(!enabled||!z||z.id||reserve>0||tick%30!==0||tick<(z.pressureNextWave||0)||arenaPressureIdle(players)<240)return false;
+ const alive=mobs.reduce((n,m)=>n+(m.hp>0?1:0),0);
+ // Keep normal clear rewards intact. Allow bounded overlap of 4–10 survivors only.
+ const room=Math.min(38,arenaIngressCap(wave+1)+2)-arenaIngressFirst(wave+1)-1;
+ if(alive<4||alive>10||alive>room)return false;
+ z.pressureNextWave=tick+450;return true;
+}
 // END V269 COMBAT PRESSURE
 
 function expDrop(z,m,invalid){if(z&&!z.id&&!z.key&&!z.keyDrop&&!invalid&&m.kind==='troll')z.keyDrop={x:m.x,y:m.y}}
@@ -2680,12 +2710,12 @@ function arenaIngressPick(points,count,players,mobs,world,batch){
  }
  return out;
 }
-function arenaIngressReinforce(mobs,reserve,wave,batch,tick,make){
- if(reserve<=0||tick%arenaIngressInterval(wave)!==0)return 0;
+function arenaIngressReinforce(mobs,reserve,wave,batch,tick,make,urgent=false){
+ if(reserve<=0||tick%(urgent?30:arenaIngressInterval(wave))!==0)return 0;
  const alive=mobs.reduce((n,m)=>n+(m.hp>0?1:0),0);
  // Recycle expired corpses only after their interpolation history can no longer reference them.
  for(let i=mobs.length-1;i>=0;i--)if(mobs[i].hp<=0&&tick>(mobs[i].deadUntil||0)+30)mobs.splice(i,1);
- const n=Math.min(reserve,Math.max(0,arenaIngressCap(wave)-alive),arenaIngressBatch(wave));
+ const n=Math.min(reserve,Math.max(0,arenaIngressCap(wave)-alive),urgent?Math.max(3,arenaIngressBatch(wave)):arenaIngressBatch(wave));
  if(n<=0)return 0;
  const slots=new Set(mobs.map(m=>m.id)),free=[];for(let i=0;i<160;i++)if(i!==95&&!slots.has(i))free.push(i);
  const fresh=make(Math.min(n,free.length),batch+1),added=Math.min(fresh.length,free.length);
@@ -3231,6 +3261,7 @@ function stepSolo(dt){
   if(!LAB.freezeAI){
    if(!LAB.enabled&&!N.expedition?.id)arenaCageGuardsStep(N.soloMobs,N.players,N.world,N.soloTick);
    if(N.soloTick%30===0){const stage=arenaFinalHuntStep(N.soloMobs,N.players,N.world,N.soloCrowd,N.soloTick,N.soloTotal,N.soloReserve,!LAB.enabled&&!N.expedition?.id&&N.rule?.mode==='normal'&&!N.explore?.invalid);if(stage&&!N.finalHuntStage)announceArena('POSLEDNJI LOV · neprijatelji prilaze');N.finalHuntStage=stage}
+   arenaPressurePursuit(N.soloMobs,N.players,N.soloTick,campEnabled);
    const goblins=N.soloMobs.filter(m=>!m.cageGuard||m.guardActive);
    const locked=goblins.filter(m=>m.labFrozen).map(m=>[m,m.x,m.y]);
    const siege=!LAB.enabled&&!N.expedition?.id?arenaDefenseGroups(N.rule,goblins,N.soloTick):null;
@@ -3293,7 +3324,7 @@ function stepSolo(dt){
     N.choiceUiId='';A()?.play('chest');
    }
   }
-  if(N.expedition?.id){if(expReward(N.expedition,N.soloMobs,N.players))announceArena('ZONA OČIŠĆENA · +3 ČVORIŠTA')}else if(!LAB.enabled&&N.soloState==='play'){if(N.rule?.mode==='normal'&&!LAB.freezeAI){const n=arenaIngressReinforce(N.soloMobs,N.soloReserve,N.soloWave,N.soloBatch,N.soloTick,(count,batch)=>buildSoloWave(N.soloWave,count,batch,true));if(n){N.soloReserve-=n;N.soloBatch++}}if(N.soloMobs.every(m=>m.hp<=0)||(!LAB.freezeAI&&N.rule?.mode==='normal'&&arenaCarryReady(N.soloMobs,N.soloReserve,N.soloWave))){if(N.soloReserve>0){if(N.rule?.mode!=='normal')nextSoloHorde()}else soloWaveDone();}}
+  if(N.expedition?.id){if(expReward(N.expedition,N.soloMobs,N.players))announceArena('ZONA OČIŠĆENA · +3 ČVORIŠTA')}else if(!LAB.enabled&&N.soloState==='play'){if(N.rule?.mode==='normal'&&!LAB.freezeAI){const n=arenaIngressReinforce(N.soloMobs,N.soloReserve,N.soloWave,N.soloBatch,N.soloTick,(count,batch)=>buildSoloWave(N.soloWave,count,batch,true),campEnabled&&arenaPressureIdle(N.players)>=150);if(n){N.soloReserve-=n;N.soloBatch++}}if(N.soloMobs.every(m=>m.hp<=0)||(!LAB.freezeAI&&N.rule?.mode==='normal'&&arenaCarryReady(N.soloMobs,N.soloReserve,N.soloWave))){if(N.soloReserve>0){if(N.rule?.mode!=='normal')nextSoloHorde()}else soloWaveDone();}else if(!N.soloChoice&&arenaPressureNext(N.soloMobs,N.players,N.expedition,N.soloReserve,N.soloWave,N.soloTick,campEnabled&&N.rule?.mode==='normal')){N.soloWave++;startSoloHorde(N.soloWave,true);N.soloCrowd.clear();ns263PersistSolo();N.ns264LastSavedAt=Date.now();announceArena('NOVI TALAS · NEPRIJATELJI PRILAZE');A()?.play('wave');}}
   if(N.me.hp<=0||N.rule?.victory){finishSoloRun(N.me.hp<=0?'dead':'victory');return}
  }
 }
