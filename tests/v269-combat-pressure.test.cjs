@@ -1,0 +1,38 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const src=fs.readFileSync('public/v140-net-mode.js','utf8');
+
+const section=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);assert(i>=0&&j>i);return src.slice(i,j)};
+const code=section('// BEGIN V268 CAVE PRESSURE','// END V268 CAVE PRESSURE')+section('// BEGIN V269 COMBAT PRESSURE','// END V269 COMBAT PRESSURE');
+const clear=(w,x,y,tx,ty,r)=>!(w.obstacles||[]).some(o=>tx>=o.x-r&&tx<=o.x+o.w+r&&ty>=o.y-r&&ty<=o.y+o.h+r);
+const refresh=(b,w)=>{w.obstacles=b.baseObs.filter(o=>!b.caveRemoved?.has(o));w.classicProps=b.baseProps.filter(p=>!b.caveBroken?.has(p.seed))};
+const a=new Function('arenaAcidClear','arenaBreakRefresh','arenaIngressCap',code+';return {arenaCampSample,arenaCampSpawn,arenaCampDamage,expCavePressureState,expCavePressureStep,expCavePressurePack}')(clear,refresh,()=>38);
+const player=(id,x=500,y=400)=>({id,online:true,hp:100,x,y});
+const p=player('p1'),q=player('p2',900,500),players=new Map([[p.id,p],[q.id,q]]);
+const z={id:1,rev:1},world={w:1600,h:1200,obstacles:[]},mobs=[{id:1,hp:17,x:1400,y:800},{id:2,hp:22,x:1400,y:900}];
+for(let t=30;t<=240;t+=30){a.arenaCampDamage(q,mobs[0],5,t);a.arenaCampSample(players,z,t,true);assert.equal(a.arenaCampSpawn(mobs,players,z,world,15,t,p),0)}
+p.hp=100;
+a.arenaCampDamage(q,mobs[0],5,270);const target=a.arenaCampSample(players,z,270,true);
+assert.equal(target,p);assert.equal(p.campIdle,240);assert.equal(q.campIdle,0);
+assert.equal(a.arenaCampSpawn(mobs,players,z,world,15,270,target),1);assert.equal(mobs[0].hp,17);assert.equal(mobs[1].hp,22);
+assert(mobs[2].templePressure&&mobs[2].targetId==='p1'&&mobs[2].attackAt>=330);assert.equal(a.arenaCampSpawn(mobs,players,z,world,15,270,target),0);
+a.arenaCampDamage(p,{hp:5,expSleeping:true},5,271);assert.equal(p.campIdle,240);
+a.arenaCampDamage(p,mobs[0],0,272);assert.equal(p.campIdle,240);
+a.arenaCampDamage(p,mobs[0],5,273);assert.equal(p.campIdle,0);
+p.campIdle=210;p.paused=true;a.arenaCampSample(players,z,300,true);p.paused=false;a.arenaCampSample(players,z,330,true);assert.equal(p.campIdle,210);
+assert.equal(a.arenaCampSample(players,z,360,false),null);
+const outdoor={id:0,rev:2},crowd=Array.from({length:38},(_,id)=>({id,hp:10,x:1400,y:1000}));p.campIdle=900;assert.equal(a.arenaCampSpawn(crowd,players,outdoor,world,15,900,p),0);
+outdoor.campNext=0;crowd.length=2;assert.equal(a.arenaCampSpawn(crowd,players,outdoor,world,15,930,p),3);assert.equal(new Set(crowd.map(m=>m.id)).size,crowd.length);
+const rock={type:'rock',r:29*.85,x:240,y:220,seed:101},outer={type:'rock',r:29*1.2,x:40,y:220,seed:102};
+const baseObs=[{kind:'caveWall',x:220,y:200,w:40,h:40},{kind:'caveWall',x:20,y:200,w:40,h:40}];
+const b={baseProps:[rock,outer],baseObs},w={w:1280,h:860,classicProps:b.baseProps,obstacles:baseObs},cave={id:2,rev:3},c=a.expCavePressureState(cave),hero=player('p1',400,220),seats=new Map([[hero.id,hero]]),spiders=[{id:1,hp:33,x:800,y:800}];
+for(let t=1;t<240;t++)a.expCavePressureStep(spiders,seats,cave,w,b,11,t,0);
+a.expCavePressureStep(spiders,seats,cave,w,b,11,240,240);
+assert.deepEqual(c.pending,[[101,315]]);assert.equal(spiders.length,1);assert.equal(w.obstacles.length,2);
+for(let t=241;t<=315;t++)a.expCavePressureStep(spiders,seats,cave,w,b,11,t,240);
+assert.equal(spiders.length,2);assert.equal(spiders[1].kind,'caveSpider');assert.deepEqual(c.broken,[101]);assert.equal(w.obstacles.length,1);assert.equal(w.classicProps[0],outer);assert.equal(spiders[0].hp,33);
+assert.equal(a.expCavePressurePack(cave)[5][0][2],spiders[1].id);
+hero.campIdle=900;assert.equal(a.arenaCampSpawn(spiders,seats,cave,w,11,330,hero),0);
+cave.cavePressure.lastBirthAge=0;cave.cavePressure.pending=[];cave.cavePressure.age=900;assert(a.arenaCampSpawn(spiders,seats,cave,w,11,900,hero)>0);
+assert(spiders.slice(1).every(m=>m.kind==='caveSpider'&&m.templePressure));
+console.log('V269 PASS: real combat, heal/sleeper guards, pause, outdoor cap, Temple with survivors, Cave stone warning/burst and fallback');
