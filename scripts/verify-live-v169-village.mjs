@@ -10,8 +10,8 @@ const expectedRelay=Number(localHtml.match(/<meta name="ns-release" content="(\d
 if(!Number.isInteger(expectedRelay)||expectedRelay<168)throw Error('Missing expected production relay release');
 const cfg=fs.readFileSync('.github/workflows/v205-native-deployment-verify.yml','utf8');
 const manifest=JSON.parse(fs.readFileSync('docs/release-control.json','utf8'));
-const relayPin=expectedRelay===268?manifest.productionCandidateRelay:expectedRelay===267?(manifest.publishedVersion===267?manifest.publishedRelay:cfg.match(/EXPECTED_V267_PRODUCTION_RELAY_SHA: '([a-f0-9]{40})'/)?.[1]):null;
-if([267,268].includes(expectedRelay)&&!/^[a-f0-9]{40}$/.test(relayPin||''))throw Error('Missing exact production relay pin');
+const relayPin=[268,270].includes(expectedRelay)?manifest.productionCandidateRelay:expectedRelay===267?(manifest.publishedVersion===267?manifest.publishedRelay:cfg.match(/EXPECTED_V267_PRODUCTION_RELAY_SHA: '([a-f0-9]{40})'/)?.[1]):null;
+if([267,268,270].includes(expectedRelay)&&!/^[a-f0-9]{40}$/.test(relayPin||''))throw Error('Missing exact production relay pin');
 const refs=Object.fromEntries(files.map(file=>{
  const prefix='./'+file+'?';
  const raw=[...localHtml.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(m=>m[1]).find(src=>src.startsWith(prefix));
@@ -42,9 +42,10 @@ for(let attempt=1;attempt<=16;attempt++){
   if(backend.ok!==true||backend.arenaBuild!==168||backend.arenaXp!==true||backend.arenaWorld?.w!==4200||backend.arenaWorld?.h!==4200||backend.arenaRelease!==expectedRelay)
     throw Error('Production relay is not the expected compatible release V'+expectedRelay+': '+JSON.stringify(backend));
   if(backend.lateJoinBuild<249||backend.hostAlias!==true||backend.waitlistNextRound!==true||backend.soloArena!==true)throw Error('Production relay lacks V249 waiting-host migration support');
-  if(backend.arenaQa?.ok!==true||backend.arenaQa?.suites!==(expectedRelay===268?40:expectedRelay===267?38:13)||backend.arenaQa?.temple266!==true||!/^[a-f0-9]{40}$/i.test(backend.arenaQa?.commit||''))throw Error('Production relay full QA proof missing');
+  if(backend.arenaQa?.ok!==true||backend.arenaQa?.suites!==(expectedRelay===270?41:expectedRelay===268?40:expectedRelay===267?38:13)||backend.arenaQa?.temple266!==true||!/^[a-f0-9]{40}$/i.test(backend.arenaQa?.commit||''))throw Error('Production relay full QA proof missing');
   if(expectedRelay===267&&(backend.serverRelease!==267||backend.persistentMp!==true||backend.arenaQa?.commit!==relayPin||backend.arenaQa?.releaseVersion!==267||backend.arenaQa?.versionIntegrity!==true||new Set(backend.arenaQa?.passed||[]).size!==38))throw Error('V267 persistence QA proof missing');
   if(expectedRelay===268&&(backend.serverRelease!==268||backend.actualServerRelease!==268||backend.cavePressure!==true||backend.persistentMp!==true||backend.arenaQa?.commit!==relayPin||backend.arenaQa?.releaseVersion!==268||backend.arenaQa?.versionIntegrity!==true||new Set(backend.arenaQa?.passed||[]).size!==40||!['tests/v268-cave-pressure.test.mjs','tests/v268-final-hunt.test.mjs'].every(t=>backend.arenaQa.passed.includes(t))))throw Error('V268 production relay QA proof missing');
+  if(expectedRelay===270&&(backend.serverRelease!==270||backend.actualServerRelease!==270||backend.cavePressure!==true||backend.persistentMp!==true||backend.arenaQa?.commit!==relayPin||backend.arenaQa?.releaseVersion!==268||backend.arenaQa?.versionIntegrity!==true||new Set(backend.arenaQa?.passed||[]).size!==41||!['tests/v268-cave-pressure.test.mjs','tests/v268-final-hunt.test.mjs','tests/v270-team-audio.test.mjs'].every(t=>backend.arenaQa.passed.includes(t))))throw Error('V270 production relay QA proof missing');
   console.log('LIVE VERIFIED: SAME PERMANENT GAME WORKER · EXACT HTML + ASSET SHA256 MATCH · RELAY V'+expectedRelay+' QA '+backend.arenaQa.suites+'/'+backend.arenaQa.suites+' '+JSON.stringify(Object.fromEntries(checks)));
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
    '### ✅ Release live · existing Noćna Straža link\n\nExact HTML and runtime asset SHA-256 match the GitHub release; the compatible production relay reports full QA and 4200 × 4200 XP support.\n');
