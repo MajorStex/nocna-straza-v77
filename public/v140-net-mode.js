@@ -4662,12 +4662,12 @@ function arenaTeamAudioPulse(tick,now){
   const look=N.looks.get(p.id)?.look||{};
   if(look.voiceEnabled===false)continue;
   const ck=p.id+':'+cue,cool={attack:8500,hurt:6500,lowHp:14000,kill:7500,level:3000,wave:3000,dead:2000,revive:2000}[cue]||4000;
-  if(now-(teamAudioTimes.get(ck)??-Infinity)<cool||now-(teamAudioTimes.get(p.id)??-Infinity)<2300)continue;
+  if(now-(teamAudioTimes.get(ck)??-Infinity)<cool||(!['dead','revive'].includes(cue)&&now-(teamAudioTimes.get(p.id)??-Infinity)<2300))continue;
   candidates.push({p,look,cue,ck,distance,priority:{dead:9,revive:8,lowHp:7,hurt:6,kill:5,level:4,wave:3,attack:2}[cue]||1});
  }
  candidates.sort((a,b)=>b.priority-a.priority||a.distance-b.distance);
  const c=candidates[0];if(c&&now-teamAudioLast>=1250){
-  if(B().arenaTeammateVoice?.(c.cue,c.look,c.distance)===true){teamAudioLast=now;teamAudioTimes.set(c.ck,now);teamAudioTimes.set(c.p.id,now)}
+  if(B().arenaTeammateVoice?.(c.cue,c.look,c.distance,(c.p.tx??c.p.x)-listener.x)===true){teamAudioLast=now;teamAudioTimes.set(c.ck,now);teamAudioTimes.set(c.p.id,now)}
  }
 }
 // END V269 TEAM HERO CUES
