@@ -2505,18 +2505,20 @@ function playClip(kind){const clip=VoiceClips.clips.get(kind);if(!(clip instance
 function voiceLine(type,force=false,localOnly=false){if(!cfgSettings.voice||!heroStyle.voiceEnabled)return;const now=performance.now()/1000;if(!force&&now-AudioFX.voiceLast<9)return;AudioFX.voiceLast=now;const lines=QUOTES[type]||QUOTES.start;const quote=type==='preview'?heroStyle.customQuote:VOICE_PROMPTS[type]||lines[0];const subtitle=$('heroSubtitle');if(subtitle){subtitle.textContent='🎙 '+heroStyle.name+': '+quote;subtitle.classList.remove('hidden');clearTimeout(window.__quoteTimer);window.__quoteTimer=setTimeout(()=>subtitle.classList.add('hidden'),3400)}const recordedKind=VoiceClips.clips.has(type)?type:VoiceClips.clips.has('preview')?'preview':type;if(playClip(recordedKind)){if(!localOnly)coopVoiceLocalLine(recordedKind);return;}
  try{if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window))return;window.speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(quote);u.lang='en-US';u.rate=clamp(Number(heroStyle.rate)||.95,.82,1.14);u.pitch=clamp(Number(heroStyle.pitch)||.93,.78,1.1);u.volume=clamp(Number(cfgSettings.sfxVolume)||.4,.1,1);const voices=window.speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith('en'));let male=voices.find(v=>/male|david|daniel|mark|george|guy|eric|james/i.test(v.name));u.voice=male||voices.find(v=>v.lang==='en-US')||voices[0]||null;window.speechSynthesis.speak(u)}catch{}}
 // V269: built-in teammate cues are reconstructed from authoritative gameplay, never microphone audio.
-function arenaTeammateVoice(type,look,distance){
+function arenaTeammateVoice(type,look,distance,dx){
  if(!cfgSettings.voice||!CoopVoice.hear||look?.voiceEnabled===false||document.hidden||window.NS152_AUDIO?.sound===false)return false;
  const quote=type==='revive'?'Back on my feet!':VOICE_PROMPTS[type];
  if(!quote||!Number.isFinite(distance))return false;
  const gain=Number(cfgSettings.sfxVolume);if(!Number.isFinite(gain)||gain<=0)return false;
  try{
-  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance||window.speechSynthesis.speaking||window.speechSynthesis.pending)return false;
+  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return window.NS152_AUDIO?.playTeamBark?.(type,distance,dx)===true;
+  if(window.speechSynthesis.speaking||window.speechSynthesis.pending)return false;
   const u=new SpeechSynthesisUtterance(quote);u.lang='en-US';u.rate=clamp(Number(look?.voiceRate)||.95,.82,1.14);u.pitch=clamp(Number(look?.voicePitch)||.93,.78,1.1);
   u.volume=clamp(gain*(window.NS152_AUDIO?.teamAudioGain?.(distance)??(.12+.88*Math.exp(-Math.max(0,distance)/490))),0,1);
   const voices=window.speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith('en'));u.voice=voices.find(v=>v.lang==='en-US')||voices[0]||null;
+  u.onerror=e=>{if(e.error!=='canceled'&&e.error!=='interrupted'&&window.NS152_AUDIO?.running)window.NS152_AUDIO?.playTeamBark?.(type,distance,dx)};
   window.speechSynthesis.speak(u);return true;
- }catch{return false}
+ }catch{return window.NS152_AUDIO?.playTeamBark?.(type,distance,dx)===true}
 }
 function voiceSetNotice(message){VoiceClips.notice=message;refreshVoiceUI()}
 function refreshVoiceUI(){
