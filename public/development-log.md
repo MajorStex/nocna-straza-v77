@@ -38,7 +38,8 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 
 <!-- HISTORY -->
 
-### V269 — Combat Pressure (candidate, not LIVE)
+### V269 — Combat Pressure and teammate audio (candidate, not LIVE)
+- New Zone MP: derive remote hero voice cues, steps, swings, damage, death and revive from authoritative snapshots. Shared volume curve retains a 12% floor over the entire map; independently rate-limited per teammate. Built-in speech respects voice/hear settings, with bundled battle bark fallback on unsupported WebView. Private personal recordings are not transferred by this new path. Cache-bust audio asset; no new gameplay packets.
 - In New Zone outdoor, Temple and Cave, measure actual enemy damage per active seat, not time spent healing or swinging at scenery. Eight active seconds without damage starts bounded pressure. At 15/30 seconds the rate increases. Cave prefers synchronized warning and collapse with spiders, then collision-safe fallback if no valid stone nest. Keep reward-free pressure, existing cave entry limits, sleeper rules, wave carry and pause/reconnect protection. The authoritative server owns MP spawning; no new network packets. V268 remains LIVE until all tests pass.
 
 ### V268 — razvojni kandidat: Cave anti-camping + Final Hunt
