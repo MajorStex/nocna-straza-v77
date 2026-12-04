@@ -1,7 +1,12 @@
 # NOĆNA STRAŽA — prenos projekta / development handoff
-<!-- current-release: 268 -->
+<!-- current-release: 269 -->
 <!-- reviewed: 2026-11-29 -->
 Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izvoz razgovora ili rezervna kopija izvornog koda. Verzija navedena u dokumentu je razvojna verzija; ne dokaz produkcione objave. Ne sadrži pristupne tokene, lozinke, korisničke profile ni privatne razgovore.
+
+## V269 — dodatak: kontinuirani pritisak od prvog talasa
+- U SOLO i MP, udaljeni aktivni neprijatelji dobijaju jaču poteru prema veličini; na blizini važi postojeće ublažavanje brzine. Uspavani i zamrznuti neprijatelji ostaju netaknuti.
+- Na 5 s timske neaktivnosti ubrzava se postojeći spawn iz rezerve. Na 8 s neaktivnosti, uz 4–10 preživelih, praznu rezervu i dovoljno mesta, sledeći talas može početi bez čekanja ubistava. Stari neprijatelji zadržavaju HP i ID; vremenski prelaz ne daje nagradu za očišćen talas. Pauza između vremenskih prelaza najmanje 15 s.
+- Multiplayer koristi autoritativni tick i procenu udaljenosti (650 world jedinica), ne stvarni ekran uređaja. Postojeća ograničenja populacije i zaštita geometrije ostaju. Kandidat: testirati, ne objavljivati pre potvrde.
 
 ## BRZI PRESEK — prvo pročitaj ovo
 - Projekat: Noćna Straža / Night Watch, HTML/JavaScript mobilni browser, landscape i desktop. Glavni stalni URL: https://nocna-straza-v77.stefanstevic1996.workers.dev/
@@ -32,6 +37,10 @@ Ovaj dokument je jedan prenosivi Markdown fajl namenjen nastavku razvoja, ne izv
 - Test fajlovi: tests/v179-stability.test.cjs, tests/v180-browser-stress.test.cjs, tests/v199-network-watchdog.test.mjs, relay tests/v199-tactical-regression.test.mjs, v199-sync-hardening.test.mjs, v199-snapshot-soak.test.mjs, v199-spatial-spell-stress.test.mjs; klijent v199-fixed-memory.test.mjs i v199-development-log.test.cjs; stari v154-horde, v168-world-xp, arena-spells-v189.
 
 <!-- HISTORY -->
+
+### V269 — Combat Pressure and teammate audio (candidate, not LIVE)
+- New Zone MP: derive remote hero voice cues, steps, swings, damage, death and revive from authoritative snapshots. Shared volume curve retains a 12% floor over the entire map; independently rate-limited per teammate. Built-in speech respects voice/hear settings, with bundled battle bark fallback on unsupported WebView. Private personal recordings are not transferred by this new path. Cache-bust audio asset; no new gameplay packets.
+- In New Zone outdoor, Temple and Cave, measure actual enemy damage per active seat, not time spent healing or swinging at scenery. Eight active seconds without damage starts bounded pressure. At 15/30 seconds the rate increases. Cave prefers synchronized warning and collapse with spiders, then collision-safe fallback if no valid stone nest. Keep reward-free pressure, existing cave entry limits, sleeper rules, wave carry and pause/reconnect protection. The authoritative server owns MP spawning; no new network packets. V268 remains LIVE until all tests pass.
 
 ### V268 — razvojni kandidat: Cave anti-camping + Final Hunt
 - Final Hunt: poslednjih 10% (3–8), bez rezerve; 15 s predah, ubrzana potera nakon 30/45 s, ograničen bezbedan povratak udaljenih običnih neprijatelja nakon 60 s; crvene tačke na mapi; bez promene heal-a.
