@@ -1094,7 +1094,7 @@ function expCaveApplyRocks(z,b,world){
  arenaBreakRefresh(b,world);return true;
 }
 function expCavePressurePack(z){const c=z?.cavePressure;return c?[c.age,c.visits,c.nextEntry,c.broken,c.pending,c.bursts]:null}
-function expCavePressureStep(mobs,players,z,world,b,wave,tick){
+function expCavePressureStep(mobs,players,z,world,b,wave,tick,idle=0){
  if(z?.id!==2||!z.cavePressure||!b)return false;
  const c=z.cavePressure;
  const seats=[...players.values()].filter(p=>p.online&&p.hp>0&&!p.finalDead&&!p.knocked&&!p.background);
@@ -1102,8 +1102,9 @@ function expCavePressureStep(mobs,players,z,world,b,wave,tick){
  c.age++;let changed=false;
  // Only dedicated pressure slots count against the performance budget, never ordinary enemies.
  if(c.age%30===0)for(let i=mobs.length-1;i>=0;i--)if(mobs[i].cavePressure&&mobs[i].hp<=0&&tick>(mobs[i].deadUntil||0)+30)mobs.splice(i,1);
- if(c.age<1350)return false;
- const stage=c.age>=4500?2:c.age>=2700?1:0;
+ const fast=idle>=240;if(fast&&!c.campFast)c.next=Math.min(c.next,c.age);c.campFast=fast;
+ if(c.age<1350&&!fast&&!c.pending.length)return false;
+ const stage=Math.max(c.age>=4500?2:c.age>=2700?1:0,idle>=900?2:idle>=450?1:0);
  const near=p=>Math.min(...seats.map(a=>Math.hypot(a.x-p.x,a.y-p.y)));
  const rocks=b.baseProps.filter(expCaveInteriorRock);
  const used=new Set(mobs.map(m=>m.id));
@@ -1122,11 +1123,11 @@ function expCavePressureStep(mobs,players,z,world,b,wave,tick){
   const first=!c.broken.includes(p.seed);if(first){c.broken.push(p.seed);changed=expCaveApplyRocks(z,b,world)||changed}
   const id=slots.shift(),hp=Math.min(240,65+Math.max(0,wave-1)*9+stage*12);
   mobs.push({kind:'caveSpider',id,x:p.x,y:p.y,sx:p.x,sy:p.y,prevX:p.x,prevY:p.y,vx:0,vy:0,targetId:'',hp,maxHp:hp,bodyRadius:20,moveSpeed:85+stage*12,attackAt:tick+45,heavyNext:tick+90,attackTick:-100,hitTick:-100,retargetAt:0,deadUntil:0,cavePressure:true,templePressure:true});
-  c.bursts.push([p.seed,c.age,id,first?1:0]);if(c.bursts.length>12)c.bursts.shift();
+  c.lastBirthAge=c.age;c.bursts.push([p.seed,c.age,id,first?1:0]);if(c.bursts.length>12)c.bursts.shift();
  }
  c.pending=pending;
  if(c.age>=c.next){
-  c.next=c.age+[540,420,270][stage];
+  c.next=c.age+(fast?[300,210,150]:[540,420,270])[stage];
   const reserved=new Set(c.pending.map(q=>q[0]));
   const candidates=rocks.filter(p=>!reserved.has(p.seed)&&canSpawn(p))
    .sort((a,b)=>Number(c.broken.includes(a.seed))-Number(c.broken.includes(b.seed))||Math.abs(near(a)-190)-Math.abs(near(b)-190)||a.seed-b.seed);
@@ -1136,6 +1137,49 @@ function expCavePressureStep(mobs,players,z,world,b,wave,tick){
  return changed;
 }
 // END V268 CAVE PRESSURE
+// BEGIN V269 COMBAT PRESSURE
+// Sample real enemy damage once a second; healing, scenery, and empty swings do not reset inactivity.
+function arenaCampDamage(p,m,damage,tick){
+ if(p&&m?.hp>0&&!m.expSleeping&&!m.labFrozen&&damage>0){p.campDamageAt=tick;p.campIdle=0}
+ return damage;
+}
+function arenaCampSample(players,z,tick,enabled){
+ if(!z||!enabled)return null;
+ const active=[...players.values()].filter(p=>p.online!==false&&p.hp>0&&!p.knocked&&!p.finalDead&&!p.paused&&!p.background&&!p.pendingWaveJoin);
+ if(tick%30===0){
+  for(const p of active){
+   if(p.campZone!==z.rev||!Number.isSafeInteger(p.campSampleAt)||tick-p.campSampleAt!==30){p.campZone=z.rev;p.campSampleAt=tick;p.campIdle=0;continue}
+   p.campSampleAt=tick;p.campIdle=tick-(p.campDamageAt??-1000)<30?0:Math.min(3600,(p.campIdle||0)+30);
+  }
+ }
+ return active.reduce((a,p)=>!a||(p.campIdle||0)>(a.campIdle||0)?p:a,null);
+}
+function arenaCampSpawn(mobs,players,z,world,wave,tick,target){
+ if(tick%30!==0||!target||target.campIdle<240||tick<(z.campNext||0))return 0;
+ const zone=z.id||0,idle=target.campIdle,stage=idle>=900?2:idle>=450?1:0;
+ // Prefer the animated stone nests in Cave. Fallback only if there is no pending warning/recent birth.
+ if(zone===2&&(idle<450||z.cavePressure?.pending?.length||z.cavePressure?.age-(z.cavePressure?.lastBirthAge??-1000)<180))return 0;
+ z.campNext=tick+[300,210,150][stage];
+ const limit=zone===1?20:zone===2?12:6;
+ for(let i=mobs.length-1;i>=0;i--)if(mobs[i].templePressure&&mobs[i].hp<=0&&tick>(mobs[i].deadUntil||0)+30)mobs.splice(i,1);
+ const live=mobs.filter(m=>m.hp>0),used=new Set(mobs.map(m=>m.id)),observers=[...players.values()].filter(p=>p.online!==false&&Number.isFinite(p.x)&&Number.isFinite(p.y));
+ const slots=[];for(let id=270;id<270+limit;id++)if(!used.has(id))slots.push(id);
+ const available=zone?slots.length:Math.min(slots.length,Math.max(0,arenaIngressCap(wave)-live.length));
+ const count=Math.min(available,[1,2,3][stage]);let added=0;
+ for(let j=0;j<32&&added<count;j++){
+  const angle=(tick/30)*.73+j*2.399963,dist=(zone===2?145:230)+(j%4)*45;
+  const x=Math.round(target.x+Math.cos(angle)*dist),y=Math.round(target.y+Math.sin(angle)*dist);
+  if(x<30||y<30||x>world.w-30||y>world.h-30||observers.some(p=>Math.hypot(p.x-x,p.y-y)<(zone===2?130:180))||live.some(m=>Math.hypot(m.x-x,m.y-y)<65))continue;
+  if(!arenaAcidClear(world,x,y,x,y,23)||!arenaAcidClear(world,x,y,target.x,target.y,16))continue;
+  const id=slots[added],kind=zone===2?'caveSpider':id%2?'crawler':'skeleton',hp=Math.min(260,40+Math.max(0,wave-1)*7+stage*12);
+  const m={kind,id,x,y,sx:x,sy:y,prevX:x,prevY:y,vx:0,vy:0,targetId:target.id,hp,maxHp:hp,bodyRadius:zone===2?20:15,moveSpeed:105+stage*12,attackAt:tick+60,heavyNext:tick+90,webAt:tick+90,attackTick:-100,hitTick:-100,retargetAt:0,deadUntil:0,templePressure:true,cavePressure:zone===2,bornWave:-1};
+  mobs.push(m);live.push(m);added++;
+ }
+ if(!added)z.campNext=tick+60;
+ return added;
+}
+// END V269 COMBAT PRESSURE
+
 function expDrop(z,m,invalid){if(z&&!z.id&&!z.key&&!z.keyDrop&&!invalid&&m.kind==='troll')z.keyDrop={x:m.x,y:m.y}}
 function expCollect(z,players){if(!z||z.id||!z.keyDrop)return false;for(const p of players.values())if(p.online&&p.hp>0&&!p.knocked&&!p.paused&&!p.background&&expNear(p,z.keyDrop,32)){z.key=true;z.keyDrop=null;return true}return false}
 // V231: same chest eligibility in solo and authoritative MP.
@@ -3083,7 +3127,7 @@ function stepSoloXpCrystals(){
  }
 }
 
-function soloDamageRule(p,m,d){return arenaCombatDamage(N.rule,N.world,N.expedition?.id,p,m,d)}
+function soloDamageRule(p,m,d){return arenaCampDamage(p,m,arenaCombatDamage(N.rule,N.world,N.expedition?.id,p,m,d),N.soloTick)}
 // V206: one-shot Solo results; no per-frame DOM, no separate progression wallet.
 function arenaSoloResultStats(me,wave,ticks,bosses,chests,mode,blocked,reason){
  const count=(v,max,min=0)=>Number.isFinite(v)?Math.max(min,Math.min(max,Math.floor(v))):min;
@@ -3174,8 +3218,11 @@ function stepSolo(dt){
   const combatBefore=arenaCombatBefore(N.soloMobs,N.players);
   const extraKill=m=>{m.deadUntil=N.soloTick+105;if(m.templePressure)return;N.soloKills++;me.kills++;spawnSoloXpCrystal(m)};
   if(N.expedition?.id&&expWake(N.soloMobs,N.players,N.expedition,N.world,N.soloWave,N.soloTick)){N.soloTotal=N.expedition.templeTotal||N.soloMobs.length;announceArena('DIJAMANT UZET · ČUVARI SE BUDE');A()?.play('boss')}
-  if(N.expedition?.id===1)expTemplePressure(N.soloMobs,N.players,N.expedition,N.world,N.soloWave,N.soloTick);
-  if(N.expedition?.id===2){expCavePressureState(N.expedition);if(expCavePressureStep(N.soloMobs,N.players,N.expedition,N.world,N.breakState,N.soloWave,N.soloTick)){N.soloCrowd?.refreshObstacles?.([...N.breakState.removed]);arenaMapBase=null;ns264PersistSolo()}}
+  const campEnabled=Number(NS140_RELEASE)>=269&&!LAB.enabled&&!LAB.freezeAI&&!N.explore?.invalid;
+  const camper=arenaCampSample(N.players,N.expedition,N.soloTick,campEnabled);
+  if(!campEnabled&&N.expedition?.id===1)expTemplePressure(N.soloMobs,N.players,N.expedition,N.world,N.soloWave,N.soloTick);
+  if(N.expedition?.id===2){expCavePressureState(N.expedition);if(expCavePressureStep(N.soloMobs,N.players,N.expedition,N.world,N.breakState,N.soloWave,N.soloTick,camper?.campIdle||0)){N.soloCrowd?.refreshObstacles?.([...N.breakState.removed]);arenaMapBase=null;ns264PersistSolo()}}
+  if(campEnabled){const added=arenaCampSpawn(N.soloMobs,N.players,N.expedition,N.world,N.soloWave,N.soloTick,camper);if(added){N.soloTotal+=added;announceArena('NEPRIJATELJI PRILAZE')}}
   arenaCombatExtras(me,N.soloMobs,N.world,N.soloTick,extraKill,showArenaSpell,soloDamageRule);
   arenaPerkTick(me,N.soloTick);N.soloInvul=Math.max(N.soloInvul,me.shield||0);arenaSpellTick(me,N.looks.get('p1')?.look?.heroClass||'warrior');arenaSpellExpire(N.soloMobs,N.soloTick);
   // Fixed physics 30Hz, steering only at 15Hz, interpolation at display FPS.
@@ -3220,7 +3267,7 @@ function stepSolo(dt){
     me.attackAngle=Math.atan2(target.y-me.y,target.x-me.x);
     me.facingAngle=me.attackAngle;
     target.hitTick=N.soloTick;
-    target.hp=Math.max(0,target.hp-arenaRuleDamage(N.rule,me,target,arenaAttackDamage(me,N.soloTick),N.expedition?.id));
+    target.hp=Math.max(0,target.hp-arenaCampDamage(me,target,arenaRuleDamage(N.rule,me,target,arenaAttackDamage(me,N.soloTick),N.expedition?.id),N.soloTick));
     A()?.play('swing',{weapon:N.me?.activeWeapon||localArenaLook().weapon||'sword'});
     // Hit audio comes from confirmed HP-loss event.
     if(target.hp===0)extraKill(target);
