@@ -36,3 +36,28 @@ hero.campIdle=900;assert.equal(a.arenaCampSpawn(spiders,seats,cave,w,11,330,hero
 cave.cavePressure.lastBirthAge=0;cave.cavePressure.pending=[];cave.cavePressure.age=900;assert(a.arenaCampSpawn(spiders,seats,cave,w,11,900,hero)>0);
 assert(spiders.slice(1).every(m=>m.kind==='caveSpider'&&m.templePressure));
 console.log('V269 PASS: real combat, heal/sleeper guards, pause, outdoor cap, Temple with survivors, Cave stone warning/burst and fallback');
+
+ // V269 bounded pursuit and timed overlap: same pure logic in SOLO and relay.
+const pressureCode=section('// BEGIN V269 COMBAT PRESSURE','// END V269 COMBAT PRESSURE');
+const pressure=new Function('arenaIngressCap','arenaIngressFirst',pressureCode+';return {arenaPressurePursuit,arenaPressureNext,arenaPressureIdle}')(
+ w=>Math.min(38,12+Math.floor(Math.max(0,w-1)*1.5)),w=>Math.min(9,4+Math.floor((w-1)/4)+(w%10===0?3:0)));
+const runner={id:'r',online:true,hp:100,x:100,y:100,campIdle:240};
+const ally={id:'a',online:true,hp:100,x:200,y:100,campIdle:240};
+const team=new Map([[runner.id,runner],[ally.id,ally]]);
+const small={id:1,hp:10,x:1200,y:1200,bodyRadius:14,moveSpeed:80};
+const large={id:2,hp:100,x:1200,y:1200,bodyRadius:40,moveSpeed:80};
+const near={id:3,hp:10,x:220,y:100,bodyRadius:14,moveSpeed:80};
+const asleep={id:4,hp:10,x:1200,y:1200,expSleeping:true,moveSpeed:80};
+pressure.arenaPressurePursuit([small,large,near,asleep],team,30,true);
+assert(small.huntBoost>large.huntBoost&&large.huntBoost>1);
+assert.equal(near.huntBoost,undefined);assert.equal(asleep.huntBoost,undefined);
+ally.x=1200;ally.y=1200;const seen={...small,huntBoost:1};pressure.arenaPressurePursuit([seen],team,60,true);assert.equal(seen.huntBoost,1);
+const ten=Array.from({length:10},(_,id)=>({id,hp:10}));
+const outZone={id:0};ally.campIdle=0;
+assert.equal(pressure.arenaPressureNext(ten,team,outZone,0,1,240,true),false);
+ally.campIdle=240;assert.equal(pressure.arenaPressureNext(ten,team,outZone,1,1,240,true),false);
+assert.equal(pressure.arenaPressureNext(ten,team,{id:2},0,1,240,true),false);
+assert.equal(pressure.arenaPressureNext(ten,team,outZone,0,1,240,true),true);
+assert.equal(pressure.arenaPressureNext(ten,team,outZone,0,2,270,true),false);
+assert.equal(pressure.arenaPressureNext([...ten,{hp:10}],team,{id:0},0,1,240,true),false);
+console.log('V269 PASS: size-aware offscreen pursuit, all-seat guard, early wave overlap, reserve/cap and cooldown');
